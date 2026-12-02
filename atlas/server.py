@@ -252,9 +252,9 @@ def install(app, db, current, admin, get_post):
 def interpret(text,cat,s,cfg, *, recommend_only=False):
     if cfg.enabled:
         prompt = ('返回 JSON {"ops":[["操作","资源或查询词"]]}。用户只想找、推荐、比较或咨询时，'
-                  '只输出一个 recommend 操作，值为简短英文玩法搜索词；不要修改草稿。'
+                  '只输出一个 recommend 操作，值为简短英文玩法搜索词。未明确授权改包、只描述玩法、说“先别加”时也用 recommend。'
                   '明确要求按玩法或排除条件筛选并加入时用 search_add 和英文玩法搜索词，供后续比较候选。'
-                  '仅在点名具体本地资源时用 add/remove/lock/unlock 和准确 slug。撤销用 [["undo",""]]。')
+                  '明确要求改动且点名具体本地资源时用 add/remove/lock/unlock 和准确 slug。撤销用 [["undo",""]]。')
         if recommend_only:
             prompt = '只从玩家请求中提取英文玩法搜索词，输出 JSON {"ops":[["recommend","英文搜索词"]]}。'
         data={'messages':[{'role':'system','content':prompt},{'role':'user','content':json.dumps([text,s['mods'],s['locks'],s['messages'],{k:v['title'] for k,v in cat.items()}],ensure_ascii=False)}],'response_format':{'type':'json_object'}}
