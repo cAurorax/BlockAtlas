@@ -20,6 +20,7 @@ from backend.security import now
 
 Kind = Literal["text", "vision"]
 DEFAULT_TEXT = "https://api.deepseek.com/chat/completions"
+GEMINI_TEXT_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 HOSTS = {"api.deepseek.com", "api.openai.com", "dashscope.aliyuncs.com",
          "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com"}
 PATHS = {"/chat/completions", "/v1/chat/completions", "/compatible-mode/v1/chat/completions"}
@@ -51,6 +52,10 @@ class Config:
 def environment(kind):
     if kind == "vision":
         model, url, key = (os.getenv("ATLAS_VISION_"+n, "").strip() for n in ("MODEL", "URL", "KEY"))
+    elif os.getenv("GEMINI_MODEL", "").strip():
+        model = os.environ["GEMINI_MODEL"].strip()
+        key = os.getenv("GEMINI_API_KEY", "").strip()
+        url = GEMINI_TEXT_URL
     else:
         model = os.getenv("DEEPSEEK_MODEL", "").strip()
         key = os.getenv("DEEPSEEK_API_KEY", "").strip()
@@ -88,7 +93,9 @@ def validate_url(url, kind, allow_server_endpoint=True):
         u = urlsplit(url)
         region = re.fullmatch(r"[a-z0-9-]+\.(cn-beijing|ap-southeast-1|us-east-1)\.maas\.aliyuncs\.com", u.hostname or "")
         basic = u.scheme == "https" and u.hostname and not (u.username or u.password or u.query or u.fragment) and u.port in (None, 443)
-        if basic and ((u.hostname in HOSTS or region) and u.path in PATHS or allow_server_endpoint and url == trusted):
+        supported = (u.hostname in HOSTS or region) and u.path in PATHS
+        gemini = kind == "text" and url == GEMINI_TEXT_URL
+        if basic and (supported or gemini or (allow_server_endpoint and url == trusted)):
             return url
     except ValueError:
         pass

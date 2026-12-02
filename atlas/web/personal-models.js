@@ -3,8 +3,9 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, c =>
 const deepseek = ['DeepSeek', 'https://api.deepseek.com/chat/completions'];
 const bailian = ['阿里云百炼（北京）', 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions'];
 const openai = ['OpenAI', 'https://api.openai.com/v1/chat/completions'];
+const gemini = ['Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'];
 const channels = {
-  text: {name:'文本模型', info:'用于你的对话改包。模型需支持 JSON 输出。', presets:[deepseek,bailian,openai]},
+  text: {name:'文本模型', info:'用于你的对话改包。模型需支持 JSON 输出。', presets:[deepseek,gemini,bailian,openai]},
   vision: {name:'视觉模型', info:'用于你的截图圈选检索。请选择支持图片输入的模型。', presets:[bailian,openai]}
 };
 const own = c => c.has_personal || c.source === 'personal';
@@ -46,7 +47,7 @@ function formMarkup(kind, cfg) {
       <input id="${id}model" name="model" value="${escape(personal?cfg.model:'')}" maxlength="160" spellcheck="false" placeholder="填写你的服务商账户中已开通的模型 ID">
       <label for="${id}key">我的 API Key</label>
       <input type="password" id="${id}key" name="key" autocomplete="new-password" maxlength="4096" spellcheck="false" placeholder="${hasKey?'已保存个人密钥，留空保留':'填写你自己的 API Key'}">
-      <small>密钥由服务端保存，不会回显。</small>
+      <small>Windows 服务端加密保存个人密钥。macOS / Linux 服务端通过环境变量配置社区模型。</small>
       <details class="model-endpoint" ${presets.some(x=>x[1]===url)?'':'open'}><summary>自定义请求地址</summary><label for="${id}url">HTTPS 接口</label><input type="url" required id="${id}url" name="url" value="${escape(url)}" maxlength="500" spellcheck="false" placeholder="https://…/chat/completions"></details>
       <label class="model-switch"><input type="checkbox" name="enabled" ${!personal||cfg.enabled?'checked':''}>启用这个个人模型</label>
       <small>关闭后使用本地模式。</small>

@@ -236,8 +236,10 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
 
 **无需任何 API Key 即可完整体验本地模式。** 如需启用在线大模型推理：
 
+在整合包工作台输入「找一款小地图，不要世界地图」，点击「只推荐」。在线文本模型会比较 Modrinth 与库内候选的简介，工作台显示推荐理由，点击「加入」才会修改组件清单。也可以直接发送「帮我选一个并加入」。服务端检查所选正式版、依赖和已知冲突；候选证据不足时会提示无合适结果。
+
 ### 支持的服务商与两级配置
-- **内置预设服务商**：DeepSeek（`api.deepseek.com`）、阿里云百炼 DashScope（`dashscope.aliyuncs.com`）、OpenAI（`api.openai.com`）及受支持的阿里云百炼区域 MaaS HTTPS 端点。
+- **内置预设服务商**：DeepSeek（`api.deepseek.com`）、Google Gemini（文本）、阿里云百炼 DashScope（`dashscope.aliyuncs.com`）、OpenAI（`api.openai.com`）及受支持的阿里云百炼区域 MaaS HTTPS 端点。
 - **文本通道**：需兼容 Chat Completions 且支持 JSON 输出；用于玩家对话改包与后台举报摘要。
 - **视觉通道**：需支持多模态 `image_url` 输入；玩家主动勾选在线识图时仅发送重新编码的裁剪区域。
 - **Windows 网页实时配置**：
@@ -250,6 +252,11 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
   # 文本模型（对话改包 & 审核摘要）
   export DEEPSEEK_API_KEY="your-api-key"
   export DEEPSEEK_MODEL="deepseek-chat"
+
+  # Google Gemini 文本通道，模型 ID 从 Google AI Studio 的项目中选择。
+  # 配置 GEMINI_MODEL 后使用 Google 端点，密钥从服务进程环境读取。
+  export GEMINI_MODEL="<模型 ID>"
+  export GEMINI_API_KEY="<本机密钥>"
 
   # 视觉模型（截图找玩法，可选）
   export ATLAS_VISION_URL="https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"

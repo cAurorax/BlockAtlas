@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from .recommendations import select_mod
 from .resources import preview
 from .providers import CatalogService, ModrinthProvider
 from . import postpacks, ai_settings
@@ -19,7 +20,7 @@ class Import(BaseModel):
 class QuickAdd(BaseModel):
     slug:str=Field(min_length=1,max_length=250)
 class Action(BaseModel):
-    op:Literal["add","remove","lock","unlock","undo","chat"]
+    op:Literal["add","remove","lock","unlock","undo","chat","recommend"]
     value:str=Field(default="",max_length=400)
 def fail(msg):raise HTTPException(422,msg)
 
@@ -140,23 +141,49 @@ def install(app, db, current, admin, get_post):
     def action(b:Action,u=Depends(current)):
         with db.connect() as c:
             s=draft(c,u);cat={**allmods(c),**s.get('pins',{})};before=json.dumps(s);ops=[(b.op,b.value)]
-        if b.op=='chat':ops=interpret(b.value,cat,s,ai_settings.player_config(db,'text',u['id']))
-        pending_cache=[];online_notes={}
-        if any(op=='search_add' for op,_ in ops):
-            resolved_ops=[];seen_new=set()
-            with db.connect() as c:
-                for op,val in ops:
-                    if op=='search_add':
-                        target,newly=app.state.catalog_service.search_and_resolve(c,val)
-                        for item in newly:
-                            cat.setdefault(item['slug'],item)
-                            if item['slug'] not in seen_new:
-                                seen_new.add(item['slug']);pending_cache.append(item)
-                        online_notes[target['slug']]='联网匹配并加入 '+target['title']
-                        resolved_ops.append(('add',target['slug']))
-                    else:
-                        resolved_ops.append((op,val))
-            ops=resolved_ops
+        cfg = None
+        if b.op in ("chat", "recommend"):
+            cfg = ai_settings.player_config(db, "text", u["id"])
+            if b.op == "recommend" and not cfg.enabled:
+                fail("推荐功能需要启用文本模型")
+            ops = interpret(b.value, cat, s, cfg, recommend_only=b.op == "recommend")
+        pending_cache = []
+        online_notes = {}
+        recommendation = None
+        reply = ""
+        resolved_ops = []
+        service = app.state.catalog_service
+        for op, value in ops:
+            if op not in ("search_add", "recommend"):
+                resolved_ops.append((op, value))
+                continue
+            if op == "recommend" and len(ops) != 1:
+                fail("请将推荐和改包分为两次发送")
+            if not value.strip() or len(value) > 120:
+                fail("搜索关键词无效，请重新描述玩法")
+            if cfg.enabled:
+                target, newly, reason = select_mod(service.provider, cfg, b.value, value, cat, s,
+                                                   check_current_pack=len(ops) == 1)
+                if op == "recommend":
+                    reply = reason
+                    if target:
+                        recommendation = {"slug": target["slug"], "title": target["title"]}
+                        reply = f"推荐 {target['title']}。{reason}"
+                    continue
+                if not target:
+                    fail(reason)
+            else:
+                with db.connect() as c:
+                    target, newly = service.search_and_resolve(c, value)
+                reason = ""
+            for item in newly:
+                if item["slug"] not in cat:
+                    cat[item["slug"]] = item
+                    pending_cache.append(item)
+            slug = target["slug"]
+            online_notes[slug] = "联网匹配并加入 " + target["title"] + ("。"+reason if reason else "")
+            resolved_ops.append(("add", slug))
+        ops = resolved_ops
         changes=[];mods=s['mods'].copy();locks=s['locks'].copy()
         if ops==[('undo','')] or b.op=='undo':
             if not s['history']:fail('没有可撤销的修改')
@@ -167,7 +194,7 @@ def install(app, db, current, admin, get_post):
             else:
                 mods,locks=previous
             changes=['已撤销上一轮']
-        else:
+        elif ops:
             for op,k in ops:
                 if k not in cat or op not in ('lock','unlock','remove','add'):fail('未识别资源或操作，草稿未变更')
                 if op=='lock' and k not in mods:fail('只能锁定包内资源')
@@ -186,8 +213,14 @@ def install(app, db, current, admin, get_post):
                         mods.append(dep);changes.append('补齐依赖 '+dep)
                 if set(cat[k].get('conflicts',[]))&set(mods):fail(cat[k]['title']+' 有已声明的冲突')
             if changes:s['history']=(s['history']+[[s['mods'],s['locks']]])[-30:]
-        s.update(mods=mods,locks=locks,last='；'.join(changes) or '已符合要求')
-        if b.op=='chat':s['messages']=(s['messages']+[[b.value,s['last']]])[-10:]
+        if recommendation:
+            s["recommendation"] = recommendation
+        else:
+            s.pop("recommendation", None)
+        if not reply:
+            s.update(mods=mods,locks=locks,last='；'.join(changes) or '已符合要求')
+        if b.op in ("chat", "recommend"):
+            s["messages"] = (s["messages"] + [[b.value, reply or s["last"]]])[-10:]
         with db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
             if pending_cache:app.state.catalog_service.save_entries(c,pending_cache)
@@ -216,13 +249,22 @@ def install(app, db, current, admin, get_post):
     from .launcher import install as install_launcher
     install_launcher(app, db, current, admin, get_post, draft)
 
-def interpret(text,cat,s,cfg):
+def interpret(text,cat,s,cfg, *, recommend_only=False):
     if cfg.enabled:
-        prompt='只返回JSON {"ops":[["add/remove/lock/unlock/search_add","slug或英文关键词"]]}。本地候选已有资源用 add/remove/lock/unlock；需要本地列表之外的新玩法或 Mod 时用 ["search_add","英文关键词"]。撤销用 [["undo",""]]。不确定或咨询返回空数组。'
+        prompt = ('返回 JSON {"ops":[["操作","资源或查询词"]]}。用户只想找、推荐、比较或咨询时，'
+                  '只输出一个 recommend 操作，值为简短英文玩法搜索词；不要修改草稿。'
+                  '明确要求按玩法或排除条件筛选并加入时用 search_add 和英文玩法搜索词，供后续比较候选。'
+                  '仅在点名具体本地资源时用 add/remove/lock/unlock 和准确 slug。撤销用 [["undo",""]]。')
+        if recommend_only:
+            prompt = '只从玩家请求中提取英文玩法搜索词，输出 JSON {"ops":[["recommend","英文搜索词"]]}。'
         data={'messages':[{'role':'system','content':prompt},{'role':'user','content':json.dumps([text,s['mods'],s['locks'],s['messages'],{k:v['title'] for k,v in cat.items()}],ensure_ascii=False)}],'response_format':{'type':'json_object'}}
         try:
             o=json.loads(ai_settings.request_chat(cfg,data,timeout=25))['ops']
             if not isinstance(o,list) or len(o)>24 or not all(isinstance(x,list) and len(x)==2 and all(isinstance(y,str) for y in x) for x in o):raise ValueError()
+            if recommend_only and (len(o) != 1 or o[0][0] != "recommend"):
+                raise ValueError()
+            if sum(op in ("recommend", "search_add") for op, _ in o) > 4:
+                fail("每轮最多检索四种玩法，请拆分需求")
             if not o:fail('无法确定修改意图，请指定资源和操作')
             return [tuple(x) for x in o]
         except HTTPException:raise

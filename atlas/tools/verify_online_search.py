@@ -178,19 +178,81 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "demo-iris" in chat_online.json()["mods"]
     assert "联网匹配并加入 Demo Iris Shaders" in chat_online.json()["last"]
 
-    # 5. Online LLM mode returning search_add op
-    def mock_chat_response(req, timeout):
-        return io.BytesIO(
-            json.dumps({"choices": [{"message": {"content": json.dumps({"ops": [["search_add", "minimap"]]})}}]}).encode()
-        )
+    # 5. Exercise the full Gemini-compatible transport and both model decisions.
+    request_text = "帮我找一个只显示小地图的 Mod，不要世界地图"
+    candidates = [
+        {"slug": "world-atlas", "title": "Atlas", "description": "Minimap plus a world map"},
+        {"slug": "demo-minimap", "title": "Demo Minimap", "description": "Minimap overlay only"},
+    ]
+    selected_slugs = []
 
-    with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "fixture", "DEEPSEEK_MODEL": "deepseek-chat"}), patch.object(
+    def mock_chat_response(req, timeout):
+        body = json.loads(req.data)
+        assert req.full_url == ai_settings.GEMINI_TEXT_URL
+        assert req.get_header("Authorization") == "Bearer fixture"
+        assert body["model"] == "fixture-model"
+        content = json.loads(body["messages"][1]["content"])
+        if isinstance(content, list):
+            op = "search_add" if "加入" in content[0] else "recommend"
+            answer = {"ops": [[op, "minimap"]]}
+        else:
+            assert request_text in content["request"]
+            assert content["candidates"][0]["slug"] == "world-atlas"
+            matches = [item for item in content["candidates"] if item["description"] == "Minimap overlay only"]
+            selected_slugs.extend(item["slug"] for item in matches)
+            answer = {"matches": [{"slug": item["slug"], "reason": "简介说明仅提供小地图。"} for item in matches]}
+        return io.BytesIO(json.dumps({"choices": [{"message": {"content": json.dumps(answer)}}]}).encode())
+
+    with patch.dict(os.environ, {"GEMINI_API_KEY": "fixture", "GEMINI_MODEL": "fixture-model"}), patch.object(
         ai_settings.urllib.request.OpenerDirector, "open", side_effect=mock_chat_response
-    ):
-        llm_chat = bob.post("/api/pack/action", json={"op": "chat", "value": "帮我加个能看地图的插件"})
-        assert llm_chat.status_code == 200, llm_chat.text
-        assert "demo-minimap" in llm_chat.json()["mods"]
-        assert "demo-core-lib" in llm_chat.json()["mods"]
+    ), patch.object(fake, "search", return_value=candidates):
+        def action(op, value):
+            return bob.post("/api/pack/action", json={"op": op, "value": value})
+
+        before = bob.get("/api/pack").json()
+        for op in ("recommend", "chat"):
+            recommendation = action(op, request_text)
+            assert recommendation.is_success, recommendation.text
+            state = recommendation.json()
+            assert state["recommendation"]["slug"] == "demo-minimap"
+            assert "仅提供小地图" in state["messages"][-1][1]
+            assert all(state[key] == before[key] for key in ("mods", "locks", "history", "last"))
+
+        candidates.pop()
+        no_match = action("recommend", request_text).json()
+        assert "没有找到" in no_match["messages"][-1][1]
+        assert no_match["mods"] == before["mods"] and "recommendation" not in no_match
+        assert action("chat", request_text + "并加入").status_code == 422
+        candidates.append({"slug": "demo-minimap", "title": "Demo Minimap", "description": "Minimap overlay only"})
+        with patch.object(ai_settings, "request_chat", side_effect=[
+            '{"ops":[["recommend","minimap"]]}', '{"matches":[{"slug":"invented","reason":"x"}]}'
+        ]):
+            assert action("recommend", request_text).status_code == 502
+        with patch.object(ai_settings, "request_chat", return_value='{"ops":[["add","jei"]]}'):
+            assert action("recommend", request_text).status_code == 502
+        assert bob.get("/api/pack").json()["mods"] == before["mods"]
+        added = action("chat", request_text + "并加入")
+        assert added.is_success, added.text
+        assert selected_slugs == ["demo-minimap"] * 3
+        assert "demo-minimap" in added.json()["mods"] and "demo-core-lib" in added.json()["mods"]
+        assert "world-atlas" not in added.json()["mods"]
+        assert "仅提供小地图" in added.json()["last"]
+
+    # If the model ranks a conflicting or beta-only project first, try its next match.
+    from fastapi import HTTPException
+    from atlas.recommendations import select_mod
+
+    ranked = [{"slug": slug, "reason": "地图功能符合要求"} for slug in ("beta-only", "conflicting", "demo-minimap")]
+    catalog = {item["slug"]: item for item in bob.get("/api/library").json()}
+    conflict = _entry("conflicting", "Conflicting map")
+    conflict["conflicts"] = ["demo-core-lib"]
+    draft = {"mods": ["demo-core-lib"], "messages": []}
+    hits = [{"slug": item["slug"], "title": item["slug"], "description": "Mini map"} for item in ranked]
+    with patch.object(fake, "search", return_value=hits), patch.object(
+        fake, "resolve_release", side_effect=[HTTPException(422, "no release"), [conflict]]
+    ), patch.object(ai_settings, "request_chat", return_value=json.dumps({"matches": ranked})):
+        target, _, _ = select_mod(fake, None, request_text, "minimap", catalog, draft)
+        assert target["slug"] == "demo-minimap"
 
     # 6. Bookmarking an uncached cloud mod resolves metadata and saves it to bookmarks
     bm = client.put("/api/library/demo-hud/bookmark")
@@ -210,4 +272,4 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "mods/demo-minimap-1.20.1.jar" in paths
         assert "mods/demo-core-lib-1.20.1.jar" in paths
 
-    print("PASS: OOP ModProvider, cloud discovery, category filtering, cloud bookmarking, Chinese query mapping, online search, auto-dependency resolution, chat search_add (offline+LLM), and .mrpack export.")
+    print("PASS: OOP ModProvider, cloud discovery, category filtering, cloud bookmarking, Chinese query mapping, online search, auto-dependency resolution, offline search_add, ranked recommendations, explicit add, no match, unknown IDs, conflicts, Gemini transport and .mrpack export.")
