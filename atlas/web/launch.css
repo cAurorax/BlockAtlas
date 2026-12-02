@@ -43,6 +43,17 @@
 .launch-java-item .ok{color:#3d6b43;font-size:11px;font-weight:700;white-space:nowrap}
 .launch-java-item .old{color:#a8612c;font-size:11px;font-weight:700;white-space:nowrap}
 .launch-java-empty{border:1px dashed #cfd8c9;border-radius:7px;padding:16px;text-align:center;color:var(--muted);font-size:12px}
+.launch-jvm-chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0;min-height:30px;align-items:center}
+.launch-jvm-chip{display:inline-flex;align-items:center;gap:5px;background:#f1f5ec;border:1px solid #d7e2ce;border-radius:6px;padding:4px 6px 4px 8px;max-width:100%}
+.launch-jvm-chip code{font:11px/1.5 ui-monospace,Consolas,monospace;color:#33513a;overflow-wrap:anywhere}
+.launch-jvm-chip button{background:none;color:#7a8a7e;padding:0 2px;font-size:14px;line-height:1;border-radius:3px}
+.launch-jvm-chip button:hover{color:#a34f41;filter:none}
+.launch-jvm-empty{color:var(--muted);font-size:11px}
+.launch-jvm-add{display:flex;gap:8px}
+.launch-jvm-add input{flex:1;min-width:0;font:12px ui-monospace,Consolas,monospace;padding:9px 10px}
+.launch-jvm-add button{flex:none}
+.launch-jvm-error{margin:6px 0 0;font-size:11px;color:#9c3f2f}
+.launch-jvm code{font:11px ui-monospace,Consolas,monospace;background:#eef2e9;border-radius:4px;padding:1px 4px}
 
 .launch-status{display:grid;gap:10px}
 .launch-status .kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:7px 0;border-bottom:1px solid #edf1e8}
@@ -60,6 +71,35 @@
 
 .launch-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .launch-actions .spacer{flex:1}
+
+/* AI log analysis lives in its own full-width section below the two columns. */
+.launch-ai{margin-top:16px}
+.launch-ai-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px}
+.launch-ai-hint{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.launch-ai-log pre{max-height:320px}
+.launch-ai button[disabled]{cursor:progress;opacity:.75}
+.launch-ai button[disabled]::before{
+  content:"";display:inline-block;width:7px;height:7px;margin-right:7px;
+  border-radius:50%;background:currentColor;vertical-align:1px;
+  animation:launch-pulse 1s ease-in-out infinite
+}
+@keyframes launch-pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.launch-ai button[disabled]::before{animation:none;opacity:.8}}
+
+/* Failure dialog: one action reveals the saved log, one analyses it. */
+.launch-failure{
+  border:1px solid var(--line);border-radius:12px;padding:22px 24px;max-width:520px;width:92vw;
+  background:var(--paper);color:var(--ink);box-shadow:0 18px 48px #1c382233
+}
+.launch-failure::backdrop{background:#12201666;backdrop-filter:blur(2px)}
+.launch-failure h2{font-size:17px;margin:0 0 10px;color:#8c3527}
+.launch-failure p{margin:0 0 8px;font-size:13px;line-height:1.6}
+.launch-failure-path code{
+  display:block;background:#f4f6f0;border:1px solid var(--line);border-radius:6px;
+  padding:8px 10px;font:11px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:#41544a
+}
+.launch-failure-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.launch-failure-actions button{flex:none}
 
 /* Sticky action dock: the primary button stays reachable while scrolling. */
 .launch-dock{position:sticky;bottom:16px;z-index:4;display:flex;align-items:center;gap:10px;margin-top:18px;padding:11px 14px;background:#fffefaf5;border:1px solid var(--line);border-radius:10px;box-shadow:0 5px 16px #1c382215;backdrop-filter:blur(10px)}

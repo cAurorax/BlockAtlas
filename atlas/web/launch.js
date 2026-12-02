@@ -25,6 +25,8 @@ export async function launchView({ api, toast }) {
   let logOffset = -1; // byte cursor so the log appends instead of re-rendering
   let logLines = 0;
   let logBusy = false;
+  let aiBusy = false;
+  let shownFailureStamp = sessionStorage.getItem("atlas.launch.failure") || "";
   const LOG_LINE_CAP = 2000;
 
   // ---- helpers -----------------------------------------------------------
@@ -76,7 +78,54 @@ export async function launchView({ api, toast }) {
     paintStatus();
     paintInstall();
     if (status?.state && boot) boot.state = status.state;
+    maybeShowFailure();
     schedule();
+  }
+
+  /// A crash is announced once per failure stamp, with two next steps.
+  function maybeShowFailure() {
+    const failure = status?.failure;
+    if (!failure?.path || failure.stamp === shownFailureStamp) return;
+    shownFailureStamp = failure.stamp;
+    sessionStorage.setItem("atlas.launch.failure", failure.stamp);
+    showFailureDialog(failure);
+  }
+
+  function showFailureDialog(failure) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "launch-failure";
+    dialog.innerHTML = `<header><h2>游戏启动失败</h2></header>
+      <p>游戏进程已退出${failure.exit_code != null ? `（退出码 ${esc(failure.exit_code)}）` : ""}。日志已自动保存到：</p>
+      <p class="launch-failure-path"><code>${esc(failure.path || failure.log || "")}</code></p>
+      <div class="launch-failure-actions">
+        <button type="button" data-open>查看日志</button>
+        <button type="button" data-ai>AI 分析</button>
+        <button type="button" class="ghost" data-close>关闭</button>
+      </div>`;
+    document.body.appendChild(dialog);
+    const close = () => {
+      dialog.close();
+      dialog.remove();
+    };
+    dialog.querySelector("[data-close]").onclick = close;
+    dialog.querySelector("[data-open]").onclick = async () => {
+      try {
+        await api("/launch/logs/reveal", { method: "POST", body: { path: failure.path || "" } });
+        close();
+      } catch (error) {
+        toast(error.message);
+      }
+    };
+    dialog.querySelector("[data-ai]").onclick = () => {
+      close();
+      root.querySelector("#lv-ai-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      analyzeSource({ path: failure.path, label: "上次失败日志" });
+    };
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    dialog.showModal();
   }
 
   function schedule() {
@@ -129,6 +178,7 @@ export async function launchView({ api, toast }) {
           ${memoryMarkup(data, recommendation, limits)}
           ${windowMarkup(data, limits)}
           ${javaMarkup(data, boot?.java || [])}
+          ${jvmMarkup()}
           <div class="launch-section">
             <h3>离线身份</h3>
             <div class="launch-row">
@@ -139,6 +189,17 @@ export async function launchView({ api, toast }) {
         </section>
         <aside class="launch-card launch-status" id="lv-status"></aside>
       </div>
+      <section class="launch-card launch-ai" id="lv-ai-card">
+        <h2>AI 日志诊断</h2>
+        <p class="launch-sub">选择一份启动日志，让已配置的文本模型给出失败原因和修复建议。结果会显示在下方。</p>
+        <div class="launch-ai-bar">
+          <button type="button" id="lv-ai-pick">选择日志并分析</button>
+          <button type="button" class="small ghost" id="lv-ai-failure" hidden>分析上次失败日志</button>
+          <span class="launch-ai-hint" id="lv-ai-hint"></span>
+        </div>
+        <input type="file" id="lv-ai-file" accept=".log,.txt,text/plain" hidden>
+        <div class="launch-log launch-ai-log" id="lv-ai-wrap" hidden><pre id="lv-ai-text"></pre></div>
+      </section>
       <div class="launch-dock">
         <span class="launch-dock-note" id="lv-dock-note"></span>
         <button type="button" class="ghost" id="lv-save">保存配置</button>
@@ -146,6 +207,7 @@ export async function launchView({ api, toast }) {
       </div>`;
     bindInstall();
     bind();
+    bindAi();
     paintStatus();
   }
 
@@ -343,6 +405,126 @@ export async function launchView({ api, toast }) {
     </div>`;
   }
 
+  /// Mirror of the backend parser: whitespace separates tokens, quotes group.
+  function splitJvmText(text) {
+    const raw = String(text || "").trim();
+    if (!raw) return [];
+    const tokens = [];
+    let buffer = "";
+    let quote = null;
+    for (const char of raw) {
+      if (quote) {
+        if (char === quote) quote = null;
+        else buffer += char;
+      } else if (char === "'" || char === '"') {
+        quote = char;
+      } else if (/\s/.test(char)) {
+        if (buffer) {
+          tokens.push(buffer);
+          buffer = "";
+        }
+      } else {
+        buffer += char;
+      }
+    }
+    if (quote) throw new Error("引号未闭合");
+    if (buffer) tokens.push(buffer);
+    return tokens;
+  }
+
+  function joinJvmTokens(tokens) {
+    return tokens
+      .map((token) => (/\s/.test(token) ? `"${token}"` : token))
+      .join(" ");
+  }
+
+  function draftJvmTokens() {
+    try {
+      return splitJvmText(draft?.jvm_args || "");
+    } catch {
+      return [];
+    }
+  }
+
+  /// Reject the same options the server rejects, so the GUI explains itself.
+  function jvmProblem(token) {
+    if (!token.startsWith("-"))
+      return `「${token}」不是以 - 开头的 JVM 选项`;
+    if (/^-(Xms|Xmx|Xmn)/.test(token) || /^-XX:(Initial|Max|Min)HeapSize/.test(token))
+      return "堆内存请用上方「内存分配」设置，自定义参数不能包含 -Xms / -Xmx / -Xmn";
+    if (/^(-cp|-classpath|--class-path|-jar|-p|--module-path|-m|--module)/.test(token))
+      return `启动器保留的 ${token.split("=", 1)[0]} 选项不能自定义`;
+    if (token.includes('"') || token.includes("'"))
+      return "参数值里不能包含引号";
+    return "";
+  }
+
+  function setJvmError(message) {
+    const node = root.querySelector("#lv-jvm-error");
+    if (!node) return;
+    node.textContent = message || "";
+    node.hidden = !message;
+  }
+
+  function addJvmArgs(text) {
+    try {
+      const incoming = splitJvmText(text);
+      if (!incoming.length) return false;
+      const tokens = draftJvmTokens();
+      for (const token of incoming) {
+        const problem = jvmProblem(token);
+        if (problem) throw new Error(problem);
+        if (!tokens.includes(token)) tokens.push(token);
+      }
+      draft.jvm_args = joinJvmTokens(tokens);
+      setJvmError("");
+      paintJvmChips();
+      return true;
+    } catch (error) {
+      setJvmError(error.message);
+      return false;
+    }
+  }
+
+  /// Paint the chip list in place so typing in the add box keeps its focus.
+  function paintJvmChips() {
+    const box = root.querySelector("#lv-jvm-chips");
+    if (!box) return;
+    const tokens = draftJvmTokens();
+    if (!tokens.length) {
+      box.innerHTML = `<span class="launch-jvm-empty">还没有自定义参数</span>`;
+      return;
+    }
+    box.innerHTML = tokens
+      .map(
+        (token, index) =>
+          `<span class="launch-jvm-chip"><code>${esc(token)}</code><button type="button" data-jvm-remove="${index}" aria-label="移除 ${esc(token)}">×</button></span>`,
+      )
+      .join("");
+    box.querySelectorAll("[data-jvm-remove]").forEach((button) => {
+      button.onclick = () => {
+        const list = draftJvmTokens();
+        list.splice(Number(button.dataset.jvmRemove), 1);
+        draft.jvm_args = joinJvmTokens(list);
+        setJvmError("");
+        paintJvmChips();
+      };
+    });
+  }
+
+  function jvmMarkup() {
+    return `<div class="launch-section launch-jvm">
+      <h3>自定义 JVM 参数</h3>
+      <div class="launch-jvm-chips" id="lv-jvm-chips" aria-live="polite"></div>
+      <div class="launch-jvm-add">
+        <input id="lv-jvm-input" maxlength="500" spellcheck="false" placeholder="-XX:+UseG1GC 或 -Dfoo=bar，回车添加">
+        <button type="button" class="small" id="lv-jvm-add">添加</button>
+      </div>
+      <p class="launch-jvm-error" id="lv-jvm-error" hidden></p>
+      <p class="hint">输入任意 JVM 参数后回车或点「添加」。堆内存已由「内存分配」统一管理，<code>-Xms</code> / <code>-Xmx</code> / <code>-Xmn</code> 与 <code>-cp</code>、<code>-jar</code> 等启动器保留选项会被拒绝。</p>
+    </div>`;
+  }
+
   function paintStatus() {
     const host = root.querySelector("#lv-status");
     if (!host) return;
@@ -357,6 +539,7 @@ export async function launchView({ api, toast }) {
         <div class="kv" id="lv-sv-args-row" hidden><span>启动参数</span><b id="lv-sv-args"></b></div>
         <div class="launch-actions">
           <button type="button" class="small ghost" id="lv-log-toggle"></button>
+          <button type="button" class="small ghost" id="lv-export">日志导出</button>
           <button type="button" class="small ghost" id="lv-refresh">刷新</button>
         </div>
         <div class="launch-log" id="lv-log-wrap" hidden><pre id="lv-log-text"></pre></div>`;
@@ -366,6 +549,7 @@ export async function launchView({ api, toast }) {
       logLines = 0;
       host.querySelector("#lv-refresh").onclick = () => refreshStatus();
       host.querySelector("#lv-log-toggle").onclick = () => toggleLog();
+      host.querySelector("#lv-export").onclick = () => exportLog();
     }
     const game = status?.game;
     const running = Boolean(status?.running);
@@ -393,7 +577,10 @@ export async function launchView({ api, toast }) {
         setText(
           host,
           "#lv-sv-args",
-          `${game.settings?.memory_mb} MB · ${game.settings?.width}×${game.settings?.height}`,
+          `${game.settings?.memory_mb} MB · ${game.settings?.width}×${game.settings?.height}` +
+            (game.settings?.jvm_args?.length
+              ? ` · 自定义 JVM ${game.settings.jvm_args.length} 项`
+              : ""),
         );
     }
     const logButton = host.querySelector("#lv-log-toggle");
@@ -404,8 +591,242 @@ export async function launchView({ api, toast }) {
     }
     const wrap = host.querySelector("#lv-log-wrap");
     if (wrap) wrap.hidden = !showLog;
+    const failButton = root.querySelector("#lv-ai-failure");
+    if (failButton) failButton.hidden = !status?.failure?.path;
     syncToggle();
     if (showLog) paintLog();
+  }
+
+  // ---- AI diagnosis section ----------------------------------------------
+
+  /// Default folder shown in the native open dialog: the launcher logs dir.
+  function defaultLogFolder() {
+    const dir = state().minecraft_dir || "";
+    return dir ? dir.replace(/[\\/]+$/, "") + "\\logs" : "启动日志目录";
+  }
+
+  function bindAi() {
+    const card = root.querySelector("#lv-ai-card");
+    if (!card) return;
+    root.querySelector("#lv-ai-hint").textContent = "默认位置：" + defaultLogFolder();
+    root.querySelector("#lv-ai-pick").onclick = () => pickAnalysisLog();
+    root.querySelector("#lv-ai-failure").onclick = () => {
+      const failure = status?.failure;
+      if (failure?.path) analyzeSource({ path: failure.path, label: "上次失败日志" });
+    };
+    root.querySelector("#lv-ai-file").onchange = (event) => {
+      const file = event.target.files?.[0];
+      if (file) analyzeSource({ file });
+    };
+  }
+
+  /// Prefer the server-side native dialog (opens at the default folder).  On
+  /// platforms without it, fall back to the browser file picker.
+  async function pickAnalysisLog() {
+    const button = root.querySelector("#lv-ai-pick");
+    if (!button || aiBusy) return;
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = "等待选择…";
+    try {
+      const picked = await api("/launch/logs/pick", { method: "POST" });
+      if (picked.cancelled) return;
+      await analyzeSource({ path: picked.path, label: picked.name });
+    } catch (error) {
+      if (/仅支持 Windows|未找到 PowerShell|无法打开文件选择器|不支持/.test(error.message)) {
+        const input = root.querySelector("#lv-ai-file");
+        input.value = "";
+        input.click();
+      } else {
+        toast(error.message);
+      }
+    } finally {
+      if (button.isConnected) {
+        button.disabled = aiBusy;
+        button.textContent = original;
+      }
+    }
+  }
+
+  /// Stream one diagnosis into the AI section's own console.
+  async function analyzeSource(source) {
+    const button = root.querySelector("#lv-ai-pick");
+    const wrapEl = root.querySelector("#lv-ai-wrap");
+    const pre = root.querySelector("#lv-ai-text");
+    if (!pre || aiBusy) return;
+    aiBusy = true;
+    wrapEl.hidden = false;
+    pre.textContent = "";
+    if (button) {
+      button.disabled = true;
+      button.textContent = "分析中…";
+    }
+    append(`即将分析：${source.label || source.path || source.file?.name || "日志"}\n`);
+    let finished = false;
+    try {
+      const body = new FormData();
+      if (source.file) body.append("file", source.file, source.file.name);
+      else body.append("path", source.path);
+      body.append("use_latest", "false");
+      body.append("followup", "true");
+      const response = await fetch("/api/launch/logs/analyze", {
+        method: "POST",
+        body,
+        credentials: "same-origin",
+      });
+      if (!response.ok) {
+        let detail = "分析失败";
+        try {
+          const problem = await response.json();
+          if (typeof problem.detail === "string") detail = problem.detail;
+        } catch {
+          /* keep the generic message */
+        }
+        throw new Error(detail);
+      }
+      if (!response.body) throw new Error("浏览器不支持流式响应");
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop() || "";
+        for (const frame of frames) {
+          if (consumeFrame(frame) === "done") finished = true;
+        }
+      }
+      if (buffer.trim()) consumeFrame(buffer);
+    } catch (error) {
+      append(`\n[错误] ${error.message}\n`);
+    } finally {
+      aiBusy = false;
+      if (!root.isConnected) return;
+      const pick = root.querySelector("#lv-ai-pick");
+      if (pick) {
+        pick.disabled = false;
+        pick.textContent = "选择日志并分析";
+      }
+      if (!finished) append("\n（分析中断）\n");
+      pre.scrollTop = pre.scrollHeight;
+    }
+  }
+
+  function append(text) {
+    const pre = root.querySelector("#lv-ai-text");
+    if (!pre) return;
+    pre.append(document.createTextNode(text));
+    pre.scrollTop = pre.scrollHeight;
+  }
+
+  // ---- log export ---------------------------------------------------------
+
+  async function exportLog() {
+    const button = root.querySelector("#lv-export");
+    if (!button) return;
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = "等待选择…";
+    try {
+      const result = await api("/launch/logs/export", { method: "POST" });
+      if (result.cancelled) return;
+      toast(`日志已导出到 ${result.path}`);
+    } catch (error) {
+      if (/仅支持 Windows|未找到 PowerShell|无法打开文件选择器|不支持/.test(error.message)) {
+        window.location.href = "/api/launch/logs/download";
+      } else {
+        toast(error.message);
+      }
+    } finally {
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = original;
+      }
+    }
+  }
+
+  /// Parse one SSE frame and render it.  Returns "done" when the server ends.
+  function consumeFrame(frame) {
+    let event = "message";
+    const dataLines = [];
+    for (const line of frame.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+    }
+    if (!dataLines.length) return "";
+    let payload;
+    try {
+      payload = JSON.parse(dataLines.join("\n"));
+    } catch {
+      return "";
+    }
+    if (event === "start") {
+      append(
+        `\n── AI 日志解析 ──\n` +
+          `文件    ${payload.file}\n` +
+          `大小    ${Number(payload.bytes).toLocaleString()} 字节 · ${payload.lines} 行\n` +
+          `模式    ${payload.mode}${payload.model ? " · " + payload.model : ""}\n` +
+          (payload.offline_mode ? "离线    是（认证失败属正常现象）\n" : "") +
+          "\n",
+      );
+    } else if (event === "stage") {
+      append(`· ${payload.text}\n`);
+    } else if (event === "error") {
+      append(`\n[错误] ${payload.message}\n`);
+    } else if (event === "result") {
+      append(renderResult(payload));
+    } else if (event === "done") {
+      append(payload.ok ? "\n── 分析完成 ──\n" : "\n── 分析失败 ──\n");
+      return "done";
+    }
+    return "";
+  }
+
+  function renderResult(result) {
+    const lines = [];
+    const severity = String(result.severity || "unknown").toUpperCase();
+    lines.push(`结论    ${severity}${result.partial ? "（仅第一轮）" : ""}`);
+    if (result.model) lines.push(`模型    ${result.model}`);
+    lines.push("");
+    lines.push(wrap(result.summary || "（无摘要）"));
+    if (result.causes?.length) {
+      lines.push("");
+      lines.push("原因：");
+      result.causes.forEach((cause, index) => {
+        lines.push(`${index + 1}. ${cause.symptom || "未命名"}`);
+        if (cause.cause) lines.push(`   说明：${cause.cause}`);
+        if (cause.evidence) lines.push(`   证据：${cause.evidence}`);
+      });
+    }
+    if (result.next_steps?.length) {
+      lines.push("");
+      lines.push("建议：");
+      for (const step of result.next_steps) lines.push(`  · ${step}`);
+    }
+    if (result.benign_filtered) {
+      lines.push("");
+      lines.push(`（已忽略 ${result.benign_filtered} 条离线模式的正常提示）`);
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  /// Keep long model prose readable inside the <pre>.
+  function wrap(text, width = 72) {
+    const output = [];
+    for (const paragraph of String(text).split("\n")) {
+      let line = "";
+      for (const char of paragraph) {
+        line += char;
+        if (line.length >= width) {
+          output.push(line);
+          line = "";
+        }
+      }
+      output.push(line);
+    }
+    return output.join("\n");
   }
 
   function setText(host, selector, value) {
@@ -563,6 +984,25 @@ export async function launchView({ api, toast }) {
     if (height) height.oninput = () => (draft.height = Number(height.value) || draft.height);
     if (username) username.oninput = () => (draft.username = username.value);
 
+    const jvmInput = root.querySelector("#lv-jvm-input");
+    const jvmAdd = root.querySelector("#lv-jvm-add");
+    const addJvmFromInput = () => {
+      if (!jvmInput) return;
+      if (addJvmArgs(jvmInput.value)) {
+        jvmInput.value = "";
+        jvmInput.focus();
+      }
+    };
+    if (jvmAdd) jvmAdd.onclick = addJvmFromInput;
+    if (jvmInput)
+      jvmInput.onkeydown = (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          addJvmFromInput();
+        }
+      };
+    paintJvmChips();
+
     root.querySelectorAll('input[name="lv-java"]').forEach((input) => {
       input.onchange = () => {
         draft.java_path = input.value;
@@ -661,6 +1101,7 @@ export async function launchView({ api, toast }) {
       memory_mb: draft.memory_mb,
       width: draft.width,
       height: draft.height,
+      jvm_args: draft.jvm_args,
       java_path: draft.java_path,
       username: draft.username,
     };

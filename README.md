@@ -151,7 +151,7 @@ flowchart LR
 
 ### 7. 启动游戏（游戏本体安装 + 启动配置）
 - **一键安装游戏本体**：没有 Minecraft 的机器点一次按钮即可装好 1.20.1 + Fabric 0.19.4 与 Mojang Java 运行时，后台任务 + 阶段进度，装完直接可启动。
-- **启动配置**：内存支持自动（按 Mod 数量与本机内存估算）与手写两种模式；可设启动窗口宽高；自动扫描本机 Java 运行时并列表选择。
+- **启动配置**：内存支持自动（按 Mod 数量与本机内存估算）与手写两种模式；可设启动窗口宽高；自动扫描本机 Java 运行时并列表选择；支持自定义 JVM 参数（`-Xms` / `-Xmx` 等堆参数由内存设置统一管理，避免互相覆盖）。
 - **启动与停止**：同一按钮按状态切换，实时显示 PID；日志面板按字节游标增量追加，不整块重绘。
 - 详见 [docs/GAME_LAUNCH.md](docs/GAME_LAUNCH.md)。
 
@@ -283,7 +283,6 @@ BlockAtlas/
 ├── atlas/                      # 方块工坊核心应用
 │   ├── server.py               # 路由挂载、整合包工作台、AI 改包与 .mrpack 导出
 │   ├── resources.py            # Modrinth API v2 预览、依赖与冲突校验
-│   ├── launcher.py             # 启动游戏：本体安装、内存/窗口/Java 配置、启动与停止
 │   ├── postpacks.py            # 不可变整包版本快照、一键派生与版本实测墙
 │   ├── vision.py               # 截图裁剪、本地参考图检索与多模态视觉检索
 │   ├── ai_settings.py          # 个人/社区两级模型配置、DPAPI 加密与连通性探针
@@ -293,10 +292,27 @@ BlockAtlas/
 │   ├── seed.py                 # 首次运行示例社区数据初始化
 │   ├── sources.json            # 内置 5 款 Mod 描述与图标映射
 │   ├── start.cmd               # Windows 源码一键启动脚本
+│   ├── launcher.py             # 兼容入口：转发到 atlas/launch/ 包
+│   ├── log_analysis.py         # 兼容入口：转发到 atlas/launch/log_analysis.py
+│   ├── launch/                 # 启动游戏功能包（安装 → 配置 → 启动 → 日志诊断）
+│   │   ├── spec.py             #   版本钉死、目录布局、可选依赖加载
+│   │   ├── java.py             #   本机 Java 探测与运行时清单
+│   │   ├── memory.py           #   按物理内存与 Mod 数推荐堆大小
+│   │   ├── settings.py         #   启动配置表、自定义 JVM 参数、请求模型
+│   │   ├── runtime.py          #   本体安装任务、安装状态、启动命令组装
+│   │   ├── process.py          #   单实例进程注册表与失败日志留存
+│   │   ├── dialogs.py          #   Windows 原生文件对话框（DPI 感知）与导出命名
+│   │   ├── logs.py             #   日志文件路径白名单
+│   │   ├── log_analysis.py     #   纯标准库日志解析、证据包、规则与 AI 诊断
+│   │   ├── diagnosis.py        #   SSE 分析阶段的文案
+│   │   └── routes.py           #   全部 /api/launch/* 路由
 │   ├── web/                    # 玩家端与独立管理后台前端源码
 │   ├── miniprogram/            # 原生微信小程序源码（12 个页面）
 │   ├── desktop/                # Windows WinForms + WebView2 桌面壳 C# 源码与打包入口
-│   └── tools/                  # 后端隔离测试与校验脚本
+│   └── tools/                  # 后端隔离测试、校验脚本与日志工具
+│       ├── verify_*.py         #   各功能隔离验证
+│       ├── log_tui.py          #   日志诊断命令行工具
+│       └── dev_server.py       #   本地开发启动器（密钥只读环境变量）
 ├── backend/                    # 共享社交、鉴权、媒体权限、敏感词与 SQLite 底座
 ├── mc-demo/                    # 内置固定版本 Mod 清单（catalog.js）与示例动画（tree.mp4）
 ├── docs/screenshots/           # 项目实机界面截图
@@ -320,7 +336,8 @@ python -m atlas.tools.verify_studio
 python -m atlas.tools.verify_models
 python -m atlas.tools.verify_personal_ai
 python -m atlas.tools.verify_social
-python -m atlas.tools.verify_launch
+python -m atlas.tools.verify_launch   # 启动游戏：安装/配置/启动/日志导出
+python -m atlas.tools.verify_logs     # 日志诊断：解析/脱敏/规则/AI 两轮
 ```
 
 > `requirements-dev.txt` 使用 `httpx2`：当前 Starlette 的 `TestClient` 依赖该包名，装成 `httpx` 会在导入时报 `requires the httpx2 package`。
