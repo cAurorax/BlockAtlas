@@ -158,7 +158,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def request_chat(cfg, payload, timeout=30):
+def request_message(cfg, payload, timeout=30):
     if not cfg.enabled:
         raise HTTPException(409, "请先保存并启用此模型。")
     req = urllib.request.Request(cfg.url, data=json.dumps({**payload, "model":cfg.model}).encode(),
@@ -168,15 +168,22 @@ def request_chat(cfg, payload, timeout=30):
             data = response.read(2_000_001)
         if len(data)>2_000_000:
             raise ValueError()
-        text = json.loads(data)["choices"][0]["message"]["content"]
-        if not isinstance(text, str) or not text.strip():
+        message = json.loads(data)["choices"][0]["message"]
+        if not isinstance(message, dict):
             raise ValueError()
-        return text
+        return message
     except urllib.error.HTTPError as e:
         reasons = {400:"请求格式或模型能力不匹配",401:"密钥未通过认证",403:"账号无权使用此模型",404:"地址或模型不存在",429:"额度不足或调用过于频繁"}
         raise HTTPException(502, f"服务商返回 {e.code}：{reasons.get(e.code,'未成功完成请求')}。") from None
     except (OSError, ValueError, TypeError, KeyError, IndexError):
         raise HTTPException(502, "无法连接服务商或未收到有效模型回复，请检查配置与网络。") from None
+
+
+def request_chat(cfg, payload, timeout=30):
+    text = request_message(cfg, payload, timeout).get("content")
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(502, "服务商未返回文本")
+    return text
 
 
 def probe(cfg, kind):

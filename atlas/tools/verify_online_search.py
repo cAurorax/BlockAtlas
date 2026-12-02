@@ -192,9 +192,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert req.get_header("Authorization") == "Bearer fixture"
         assert body["model"] == "fixture-model"
         content = json.loads(body["messages"][1]["content"])
-        if isinstance(content, list):
-            op = "search_add" if "加入" in content[0] else "recommend"
-            answer = {"ops": [[op, "minimap"]]}
+        if "tools" in body:
+            op = "edit_pack" if "并加入" in content["request"] else "recommend"
+            args = {"operations":[{"op":"search_add","value":"minimap"}]} if op == "edit_pack" else {"query":"minimap"}
+            message = {"tool_calls": [{"function": {"name": op, "arguments": json.dumps(args)}}]}
+            return io.BytesIO(json.dumps({"choices": [{"message": message}]}).encode())
         else:
             assert request_text in content["request"]
             assert content["candidates"][0]["slug"] == "world-atlas"
@@ -224,11 +226,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert no_match["mods"] == before["mods"] and "recommendation" not in no_match
         assert action("chat", request_text + "并加入").status_code == 422
         candidates.append({"slug": "demo-minimap", "title": "Demo Minimap", "description": "Minimap overlay only"})
-        with patch.object(ai_settings, "request_chat", side_effect=[
-            '{"ops":[["recommend","minimap"]]}', '{"matches":[{"slug":"invented","reason":"x"}]}'
-        ]):
+        with patch.object(ai_settings, "request_chat", return_value='{"matches":[{"slug":"invented","reason":"x"}]}') as invalid:
             assert action("recommend", request_text).status_code == 502
-        with patch.object(ai_settings, "request_chat", return_value='{"ops":[["add","jei"]]}'):
+            assert invalid.call_count == 2
+        with patch.object(ai_settings, "request_message", return_value={"content":"hello"}):
             assert action("recommend", request_text).status_code == 502
         assert bob.get("/api/pack").json()["mods"] == before["mods"]
         added = action("chat", request_text + "并加入")
@@ -240,7 +241,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # If the model ranks a conflicting or beta-only project first, try its next match.
     from fastapi import HTTPException
-    from atlas.recommendations import select_mod
+    from atlas.recommendations import select_mods
 
     ranked = [{"slug": slug, "reason": "地图功能符合要求"} for slug in ("beta-only", "conflicting", "demo-minimap")]
     catalog = {item["slug"]: item for item in bob.get("/api/library").json()}
@@ -251,8 +252,43 @@ with tempfile.TemporaryDirectory() as tmp:
     with patch.object(fake, "search", return_value=hits), patch.object(
         fake, "resolve_release", side_effect=[HTTPException(422, "no release"), [conflict]]
     ), patch.object(ai_settings, "request_chat", return_value=json.dumps({"matches": ranked})):
-        target, _, _ = select_mod(fake, None, request_text, "minimap", catalog, draft)
+        matches, _ = select_mods(fake, None, request_text, "minimap", catalog, draft, 3)
+        target = matches[0][0]
         assert target["slug"] == "demo-minimap"
+
+    # Several real catalog IDs survive a conversational follow-up and an idempotent edit.
+    def tool(name, **args):
+        return {"tool_calls": [{"function": {"name":name, "arguments":json.dumps(args)}}]}
+
+    two = ["appleskin", "jei"]
+    hits = [catalog[slug] for slug in two]
+    before = bob.get("/api/pack").json()
+    with patch.dict(os.environ, {"GEMINI_API_KEY":"test", "GEMINI_MODEL":"test"}), patch.object(
+        fake, "search", return_value=hits
+    ), patch.object(ai_settings, "request_chat", return_value=json.dumps({
+        "matches":[{"slug":slug, "reason":catalog[slug]["description"]} for slug in two]
+    })), patch.object(ai_settings, "request_message", side_effect=[
+        {"content":"你好！"}, tool("recommend", query="utility", count=3),
+        {"content":"第二个可以查看配方。"}, tool("edit_pack", operations=[{"op":"choose","value":"2"}])
+    ]) as model:
+        plain = action("chat", "你好").json()
+        assert plain["messages"][-1][1] == "你好！" and plain["mods"] == before["mods"]
+        suggested = action("chat", "推荐三个实用工具").json()
+        assert [x["slug"] for x in suggested["recommendations"]] == two
+        followup = action("chat", "第二个有什么优势？").json()
+        assert followup["recommendations"] == suggested["recommendations"] and followup["mods"] == before["mods"]
+        payload = {"op":"chat","value":"把第二个加进去","request_id":"same-turn"}
+        applied = bob.post("/api/pack/action",json=payload).json()
+        assert applied["mods"] == before["mods"] + ["jei"]
+        assert bob.post("/api/pack/action",json=payload).json() == applied
+        assert action("undo", "").json()["mods"] == before["mods"]
+        assert bob.post("/api/pack/action",json=payload).json()["mods"] == before["mods"]
+        assert model.call_count == 4
+    with patch.dict(os.environ, {"GEMINI_API_KEY":"test", "GEMINI_MODEL":"test"}), patch.object(
+        ai_settings, "request_message", side_effect=[tool("unknown"), tool("edit_pack", operations=[{"op":"choose","value":"7"}])]
+    ):
+        missing = action("chat", "选第七个").json()
+        assert "名称" in missing["messages"][-1][1] and missing["mods"] == before["mods"]
 
     # 6. Bookmarking an uncached cloud mod resolves metadata and saves it to bookmarks
     bm = client.put("/api/library/demo-hud/bookmark")

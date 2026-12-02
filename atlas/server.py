@@ -5,7 +5,8 @@ from fastapi import Depends, HTTPException, Query
 from fastapi.responses import FileResponse, Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from .recommendations import select_mod
+from .conversation import interpret_online
+from .recommendations import select_mods
 from .resources import preview
 from .providers import CatalogService, ModrinthProvider
 from . import postpacks, ai_settings
@@ -20,7 +21,8 @@ class Import(BaseModel):
 class QuickAdd(BaseModel):
     slug:str=Field(min_length=1,max_length=250)
 class Action(BaseModel):
-    op:Literal["add","remove","lock","unlock","undo","chat","recommend"]
+    op:Literal["add","remove","lock","unlock","undo","chat","recommend","choose"]
+    request_id:str | None=Field(default=None,min_length=1,max_length=80)
     value:str=Field(default="",max_length=400)
 def fail(msg):raise HTTPException(422,msg)
 
@@ -28,6 +30,7 @@ def install(app, db, current, admin, get_post):
     with db.connect() as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS resources(slug TEXT PRIMARY KEY, data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS pack_requests(uid INTEGER REFERENCES users(id) ON DELETE CASCADE, request_id TEXT, op TEXT, value TEXT, PRIMARY KEY(uid,request_id));
         CREATE TABLE IF NOT EXISTS drafts(uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS bundles(code TEXT PRIMARY KEY,data TEXT NOT NULL,until INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS links(pid INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,slug TEXT,sec INTEGER);
@@ -139,21 +142,49 @@ def install(app, db, current, admin, get_post):
         with db.connect() as c:return postpacks.with_diff(draft(c,u))|{'online':ai_settings.player_config(db,'text',u['id']).enabled}
     @app.post('/api/pack/action')
     def action(b:Action,u=Depends(current)):
+        def replay(connection):
+            if not b.request_id:
+                return False
+            record = connection.execute("SELECT op,value FROM pack_requests WHERE uid=? AND request_id=?",
+                                        (u["id"], b.request_id)).fetchone()
+            if record and tuple(record) != (b.op, b.value):
+                raise HTTPException(409, "此请求编号已用于其他操作")
+            return bool(record)
         with db.connect() as c:
+            if replay(c):
+                return draft(c,u)
             s=draft(c,u);cat={**allmods(c),**s.get('pins',{})};before=json.dumps(s);ops=[(b.op,b.value)]
         cfg = None
         if b.op in ("chat", "recommend"):
             cfg = ai_settings.player_config(db, "text", u["id"])
             if b.op == "recommend" and not cfg.enabled:
                 fail("推荐功能需要启用文本模型")
-            ops = interpret(b.value, cat, s, cfg, recommend_only=b.op == "recommend")
+            if cfg.enabled:
+                ops, limit = interpret_online(b.value, cat, s, cfg, recommend_only=b.op == "recommend")
+            else:
+                ops = interpret_offline(b.value, cat)
         pending_cache = []
         online_notes = {}
-        recommendation = None
         reply = ""
+        listed = False
         resolved_ops = []
         service = app.state.catalog_service
         for op, value in ops:
+            if op == "reply":
+                reply = value
+                continue
+            if op == "choose":
+                shown = s.get("recommendations", [s["recommendation"]] if s.get("recommendation") else [])
+                if not any(item["slug"] == value for item in shown):
+                    fail("推荐列表已更新，请重新选择")
+                with db.connect() as c:
+                    target, newly = service.ensure_cached(c, value)
+                for item in newly:
+                    if item["slug"] not in cat:
+                        cat[item["slug"]] = item
+                        pending_cache.append(item)
+                resolved_ops.append(("add", target["slug"]))
+                continue
             if op not in ("search_add", "recommend"):
                 resolved_ops.append((op, value))
                 continue
@@ -162,16 +193,23 @@ def install(app, db, current, admin, get_post):
             if not value.strip() or len(value) > 120:
                 fail("搜索关键词无效，请重新描述玩法")
             if cfg.enabled:
-                target, newly, reason = select_mod(service.provider, cfg, b.value, value, cat, s,
-                                                   check_current_pack=len(ops) == 1)
+                matches, scope = select_mods(service.provider, cfg, b.value, value, cat, s, limit,
+                                             check_current_pack=len(ops) == 1)
+                no_match = "本轮没有找到有资料支持且兼容的 Mod。" + scope
                 if op == "recommend":
-                    reply = reason
-                    if target:
-                        recommendation = {"slug": target["slug"], "title": target["title"]}
-                        reply = f"推荐 {target['title']}。{reason}"
+                    cards = [{"slug": item["slug"], "title": item["title"], "reason": reason,
+                              "description": item.get("description", "")[:800]} for item, _, reason in matches]
+                    listed = bool(cards)
+                    s["recommendations"] = cards
+                    s.pop("recommendation", None)
+                    if cards:
+                        s["recommendation"] = cards[0]
+                    reply = "\n".join(f"{n}. {card['title']}：{card['reason']}"
+                                      for n, card in enumerate(cards, 1)) + scope if cards else no_match
                     continue
-                if not target:
-                    fail(reason)
+                if not matches:
+                    fail(no_match)
+                target, newly, reason = matches[0]
             else:
                 with db.connect() as c:
                     target, newly = service.search_and_resolve(c, value)
@@ -213,16 +251,19 @@ def install(app, db, current, admin, get_post):
                         mods.append(dep);changes.append('补齐依赖 '+dep)
                 if set(cat[k].get('conflicts',[]))&set(mods):fail(cat[k]['title']+' 有已声明的冲突')
             if changes:s['history']=(s['history']+[[s['mods'],s['locks']]])[-30:]
-        if recommendation:
-            s["recommendation"] = recommendation
-        else:
-            s.pop("recommendation", None)
         if not reply:
             s.update(mods=mods,locks=locks,last='；'.join(changes) or '已符合要求')
         if b.op in ("chat", "recommend"):
-            s["messages"] = (s["messages"] + [[b.value, reply or s["last"]]])[-10:]
+            message = [b.value, reply or s["last"]]
+            if listed:
+                message.append("recommendations")
+            s["messages"] = (s["messages"] + [message])[-10:]
         with db.connect() as c:
             c.execute("BEGIN IMMEDIATE")
+            if replay(c):
+                return draft(c,u)
+            if b.request_id:
+                c.execute("INSERT INTO pack_requests VALUES(?,?,?,?)",(u["id"],b.request_id,b.op,b.value))
             if pending_cache:app.state.catalog_service.save_entries(c,pending_cache)
             if json.dumps(draft(c,u))!=before:raise HTTPException(409,'另一端刚刚修改了草稿，请刷新重试')
             c.execute("INSERT OR REPLACE INTO drafts VALUES(?,?)",(u['id'],json.dumps(s)));return s
@@ -249,26 +290,7 @@ def install(app, db, current, admin, get_post):
     from .launcher import install as install_launcher
     install_launcher(app, db, current, admin, get_post, draft)
 
-def interpret(text,cat,s,cfg, *, recommend_only=False):
-    if cfg.enabled:
-        prompt = ('返回 JSON {"ops":[["操作","资源或查询词"]]}。用户只想找、推荐、比较或咨询时，'
-                  '只输出一个 recommend 操作，值为简短英文玩法搜索词。未明确授权改包、只描述玩法、说“先别加”时也用 recommend。'
-                  '明确要求按玩法或排除条件筛选并加入时用 search_add 和英文玩法搜索词，供后续比较候选。'
-                  '明确要求改动且点名具体本地资源时用 add/remove/lock/unlock 和准确 slug。撤销用 [["undo",""]]。')
-        if recommend_only:
-            prompt = '只从玩家请求中提取英文玩法搜索词，输出 JSON {"ops":[["recommend","英文搜索词"]]}。'
-        data={'messages':[{'role':'system','content':prompt},{'role':'user','content':json.dumps([text,s['mods'],s['locks'],s['messages'],{k:v['title'] for k,v in cat.items()}],ensure_ascii=False)}],'response_format':{'type':'json_object'}}
-        try:
-            o=json.loads(ai_settings.request_chat(cfg,data,timeout=25))['ops']
-            if not isinstance(o,list) or len(o)>24 or not all(isinstance(x,list) and len(x)==2 and all(isinstance(y,str) for y in x) for x in o):raise ValueError()
-            if recommend_only and (len(o) != 1 or o[0][0] != "recommend"):
-                raise ValueError()
-            if sum(op in ("recommend", "search_add") for op, _ in o) > 4:
-                fail("每轮最多检索四种玩法，请拆分需求")
-            if not o:fail('无法确定修改意图，请指定资源和操作')
-            return [tuple(x) for x in o]
-        except HTTPException:raise
-        except Exception:raise HTTPException(502,'模型不可用，本轮未改动')
+def interpret_offline(text,cat):
     if re.fullmatch('撤销(上一步|上一轮)?',text.strip()):return [('undo','')]
     aliases={'sodium':'性能优化','appleskin':'食物信息','jei':'配方查询','fabric-api':'基础依赖','fallingtree':'伐木'}
     ops=[]
