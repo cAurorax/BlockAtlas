@@ -23,3 +23,6 @@ data/
 .DS_Store
 Thumbs.db
 project.private.config.json
+
+# Local artifacts: hand-run launch logs and diagnosis output are never committed
+test-logs/
