@@ -1,4 +1,5 @@
 import { api, esc, openModal, toast, state } from './app.js';
+import { avatarUrl } from './avatars.js';
 
 let drawer = null;
 let poller = null;
@@ -7,7 +8,7 @@ let lastMessages = [];
 let lastMembers = [];
 let searchTerm = '';
 
-const portrait = (uid) => `/static/images/player-${Math.abs(Number(uid) || 0) % 3}.png`;
+const portrait = (uid) => avatarUrl(uid);
 
 function fmt(stamp) {
   if (!stamp) return '';
@@ -361,10 +362,20 @@ async function refresh() {
   renderMessages();
 }
 
-function paintHeader(avatarHtml, title, subtitle) {
+function paintHeader(avatarHtml, title, subtitle, profileHref = '') {
   const slot = drawer.querySelector('#chat-avatar');
-  slot.innerHTML = avatarHtml;
-  drawer.querySelector('#chat-name').textContent = title || '好友';
+  const nameEl = drawer.querySelector('#chat-name');
+  if (profileHref) {
+    const safeHref = esc(profileHref);
+    slot.innerHTML = `<a class="chat-profile-link" href="${safeHref}" aria-label="查看${esc(title || '好友')}的主页">${avatarHtml}</a>`;
+    nameEl.innerHTML = `<a class="chat-profile-link" href="${safeHref}">${esc(title || '好友')}</a>`;
+    drawer.querySelectorAll('.chat-profile-link').forEach((link) => {
+      link.addEventListener('click', () => closeChat());
+    });
+  } else {
+    slot.innerHTML = avatarHtml;
+    nameEl.textContent = title || '好友';
+  }
   drawer.querySelector('#chat-sub').textContent = subtitle || '';
 }
 
@@ -388,7 +399,7 @@ export async function openChat(uid, nickname) {
   ensureDrawer();
   resetConversation();
   active = { kind: 'dm', id: Number(uid), title: nickname };
-  paintHeader(`<img src="${portrait(uid)}" alt="" width="36" height="36">`, nickname, '好友 · 消息仅彼此可见');
+  paintHeader(`<img src="${esc(portrait(uid))}" alt="" width="36" height="36">`, nickname, '好友 · 消息仅彼此可见', `#player/${Number(uid)}`);
   drawer.classList.add('open');
   try {
     await refresh();

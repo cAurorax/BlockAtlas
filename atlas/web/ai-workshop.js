@@ -1,8 +1,9 @@
 import {modeLabel, openPersonalSettings} from './personal-models.js';
+import {bindTiltCards} from './voxel-3d.js';
 
 const tools = [
-  {kind:'text', view:'bench', name:'对话改整合包', action:'打开工作台', art:'tree.png', hint:'告诉助手想加什么、想留下什么，再一起检查改动。'},
-  {kind:'vision', view:'vision', name:'截图找玩法', action:'选择截图', art:'jei-scene.jpg', hint:'圈出截图里喜欢的细节，寻找能实现相似效果的 Mod。'}
+  {kind:'text', view:'bench', badge:'AI WORKBENCH · TEXT', name:'对话改整合包', action:'打开工作台', art:'tree.png', hint:'告诉助手想加什么、想留下什么，再一起检查改动。'},
+  {kind:'vision', view:'vision', badge:'VISION LENS · MODRINTH', name:'截图找玩法', action:'选择截图', art:'jei-scene.jpg', hint:'圈出截图里喜欢的细节，寻找能实现相似效果的 Mod。'}
 ];
 
 export async function workshop({api,navigate}) {
@@ -14,10 +15,11 @@ export async function workshop({api,navigate}) {
     <button class="ghost" id="my-model-settings">我的模型设置</button>
   </div>
   <div class="ai-tools">${tools.map(t=>`<article class="ai-tool">
-    <div class="ai-tool-art" aria-hidden="true"><img src="/static/images/${t.art}" alt=""></div>
+    <div class="ai-tool-art" aria-hidden="true"><img src="/static/images/${t.art}" alt=""><span class="ai-tool-badge">${t.badge}</span></div>
     <div class="ai-tool-body"><h2>${t.name}</h2><p>${t.hint}</p>
     <div class="ai-tool-bottom"><button data-use="${t.view}">${t.action} →</button><small class="ai-status" data-source="${t.kind}"></small></div></div>
   </article>`).join('')}</div>`;
+  bindTiltCards(root, '.ai-tool', 4.2);
   function paint(){
     for(const t of tools){
       const slot=config[t.kind], node=root.querySelector('[data-source="'+t.kind+'"]');

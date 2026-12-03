@@ -1,5 +1,8 @@
 // 启动游戏：固定 Minecraft 1.20.1 / Fabric 0.19.4，只暴露启动期可调项
 // （内存、窗口大小、窗口标题、Java），设置按用户存库，启动后轮询进程状态。
+import { mountVoxelDiorama, bindRangeSliders } from "./voxel-3d.js";
+import { avatarUrl } from "./avatars.js";
+
 const esc = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -9,9 +12,9 @@ const esc = (value) =>
       ],
   );
 
-const megabyte = (value) => `${Math.round(Number(value || 0) / 1024)} GB`;
+const formatGb = (value) => `${(Number(value || 0) / 1024).toFixed(1)} GB`;
 
-export async function launchView({ api, toast }) {
+export async function launchView({ api, toast, userId = 0 }) {
   const root = document.querySelector("#content");
   if (!root) return;
 
@@ -20,6 +23,9 @@ export async function launchView({ api, toast }) {
   let draft = null; // unsaved form state
   let timer = null;
   let installTimer = null;
+  let modSyncTimer = null;
+  let modSyncRemoveExtra = false;
+  let activeAdvTab = "java";
   let epoch = 0;
   let showLog = false;
   let logOffset = -1; // byte cursor so the log appends instead of re-rendering
@@ -53,6 +59,7 @@ export async function launchView({ api, toast }) {
     paint();
     await refreshStatus();
     scheduleInstallPoll();
+    scheduleModSyncPoll();
   }
 
   function preferJava(list) {
@@ -118,6 +125,7 @@ export async function launchView({ api, toast }) {
     };
     dialog.querySelector("[data-ai]").onclick = () => {
       close();
+      switchAdvTab("ai");
       root.querySelector("#lv-ai-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
       analyzeSource({ path: failure.path, label: "上次失败日志" });
     };
@@ -163,51 +171,115 @@ export async function launchView({ api, toast }) {
 
   // ---- paint -------------------------------------------------------------
 
+  function switchAdvTab(tab) {
+    activeAdvTab = tab || "java";
+    root.querySelectorAll("[data-adv-tab]").forEach((btn) => {
+      const on = btn.dataset.advTab === activeAdvTab;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-selected", String(on));
+    });
+    root.querySelectorAll("[data-adv-pane]").forEach((pane) => {
+      pane.hidden = pane.dataset.advPane !== activeAdvTab;
+    });
+  }
+
+  function syncScreenPreview() {
+    const w = Number(draft?.width || 1280);
+    const h = Number(draft?.height || 720);
+    const box = root.querySelector("#lv-screen-box");
+    const dimLabel = root.querySelector("#lv-screen-dim");
+    const ratioLabel = root.querySelector("#lv-screen-ratio");
+    if (box) {
+      const ratio = Math.max(1.1, Math.min(2.4, w / Math.max(1, h)));
+      box.style.setProperty("--aspect", ratio.toFixed(3));
+    }
+    if (dimLabel) dimLabel.textContent = `${w} × ${h}`;
+    if (ratioLabel) {
+      const r = w / Math.max(1, h);
+      ratioLabel.textContent = Math.abs(r - 16 / 9) < 0.05 ? "16:9 宽屏" : Math.abs(r - 16 / 10) < 0.05 ? "16:10" : "自定义比例";
+    }
+    root.querySelectorAll("[data-size-preset]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.sizePreset === `${w}x${h}`);
+    });
+  }
+
   function paint() {
     const data = settings();
     const version = boot?.pinned || {};
     const limits = boot?.limits || {};
     const recommendation = boot?.recommendation || {};
-    root.innerHTML = `<div class="page-head"><div><h1>启动游戏</h1><p>版本固定为 Minecraft ${esc(version.minecraft)} · ${esc(version.loader)} ${esc(version.loader_version)}。这里只调整启动方式，不改游戏内容。</p></div></div>
-      <div class="launch-layout">
-        <section class="launch-card">
-          <h2>启动配置 ${installBadge()}</h2>
-          <p class="launch-sub">设置会按账号保存，下次进入自动带回。</p>
-          <div class="launch-pin"><span>MINECRAFT ${esc(version.minecraft)}</span><span>${esc((version.loader || "").toUpperCase())} ${esc(version.loader_version)}</span><span>${esc(boot?.mods?.planning_count ?? 0)} 个 Mod</span></div>
-          <div id="lv-install-slot">${installMarkup()}</div>
-          ${memoryMarkup(data, recommendation, limits)}
-          ${windowMarkup(data, limits)}
-          ${javaMarkup(data, boot?.java || [])}
-          ${jvmMarkup()}
-          <div class="launch-section">
-            <h3>离线身份</h3>
-            <div class="launch-row">
-              <div class="launch-field"><label for="lv-username">游戏内用户名</label><input id="lv-username" maxlength="16" value="${esc(data.username)}" placeholder="1-16 位字母、数字或下划线"></div>
+    root.innerHTML = `<section class="launch-hero">
+        <div class="launch-hero-main">
+          <div class="launch-hero-top">
+            ${installBadge()}
+            <div class="launch-pin">
+              <span>MC ${esc(version.minecraft)}</span>
+              <span>${esc((version.loader || "").toUpperCase())} ${esc(version.loader_version)}</span>
+              <span>${esc(boot?.mods?.planning_count ?? 0)} MODS</span>
             </div>
-            <p class="hint">离线模式启动，仅本机回环地址可用；用户名决定本地存档与皮肤标识。</p>
           </div>
-        </section>
-        <aside class="launch-card launch-status" id="lv-status"></aside>
-      </div>
-      <section class="launch-card launch-ai" id="lv-ai-card">
-        <h2>AI 日志诊断</h2>
-        <p class="launch-sub">选择一份启动日志，让已配置的文本模型给出失败原因和修复建议。结果会显示在下方。</p>
-        <div class="launch-ai-bar">
-          <button type="button" id="lv-ai-pick">选择日志并分析</button>
-          <button type="button" class="small ghost" id="lv-ai-failure" hidden>分析上次失败日志</button>
-          <span class="launch-ai-hint" id="lv-ai-hint"></span>
+          <h1>启动控制台</h1>
+          <p class="launch-dock-note" id="lv-dock-note"></p>
+          <div class="launch-hero-actions">
+            <button type="button" id="lv-toggle">启动游戏</button>
+            <button type="button" class="ghost" id="lv-save">保存配置</button>
+          </div>
+          <div id="lv-install-slot">${installMarkup()}</div>
         </div>
-        <input type="file" id="lv-ai-file" accept=".log,.txt,text/plain" hidden>
-        <div class="launch-log launch-ai-log" id="lv-ai-wrap" hidden><pre id="lv-ai-text"></pre></div>
+        <div class="launch-beacon-stage" id="lv-beacon-stage" aria-label="3D 信标启动核心"></div>
       </section>
-      <div class="launch-dock">
-        <span class="launch-dock-note" id="lv-dock-note"></span>
-        <button type="button" class="ghost" id="lv-save">保存配置</button>
-        <button type="button" id="lv-toggle">启动游戏</button>
-      </div>`;
+
+      <div class="launch-bento">
+        <section class="launch-card launch-tile-ram">
+          ${memoryMarkup(data, recommendation, limits)}
+        </section>
+        <section class="launch-card launch-tile-display">
+          ${windowMarkup(data, limits)}
+        </section>
+        <section class="launch-card launch-tile-mods">
+          <div id="lv-mod-sync-slot">${modSyncMarkup()}</div>
+        </section>
+        <aside class="launch-card launch-status launch-tile-status" id="lv-status"></aside>
+      </div>
+
+      <section class="launch-card launch-advanced">
+        <div class="launch-adv-head">
+          <div class="launch-adv-tabs" role="tablist" aria-label="高级运行设置">
+            <button type="button" role="tab" data-adv-tab="java" aria-selected="true">☕ Java 环境</button>
+            <button type="button" role="tab" data-adv-tab="jvm" aria-selected="false">⚙ JVM 参数</button>
+            <button type="button" role="tab" data-adv-tab="ai" aria-selected="false">🤖 AI 日志诊断</button>
+          </div>
+        </div>
+        <div class="launch-adv-pane" data-adv-pane="java">
+          ${javaMarkup(data, boot?.java || [])}
+        </div>
+        <div class="launch-adv-pane" data-adv-pane="jvm" hidden>
+          ${jvmMarkup()}
+        </div>
+        <div class="launch-adv-pane" data-adv-pane="ai" hidden>
+          <section class="launch-ai" id="lv-ai-card">
+            <div class="launch-tile-head">
+              <div>
+                <h2>AI 日志诊断</h2>
+                <p class="launch-sub">挑选启动或崩溃日志，快速定位 Mod 冲突或环境报错。</p>
+              </div>
+              <div class="launch-ai-bar">
+                <button type="button" id="lv-ai-pick">选择日志并分析</button>
+                <button type="button" class="small ghost" id="lv-ai-failure" hidden>分析上次失败日志</button>
+              </div>
+            </div>
+            <span class="launch-ai-hint" id="lv-ai-hint"></span>
+            <input type="file" id="lv-ai-file" accept=".log,.txt,text/plain" hidden>
+            <div class="launch-log launch-ai-log" id="lv-ai-wrap" hidden><pre id="lv-ai-text"></pre></div>
+          </section>
+        </div>
+      </section>`;
+    mountVoxelDiorama(root.querySelector("#lv-beacon-stage"), { preset: "launcher" });
     bindInstall();
+    bindModSync();
     bind();
     bindAi();
+    switchAdvTab(activeAdvTab);
     paintStatus();
   }
 
@@ -217,18 +289,24 @@ export async function launchView({ api, toast }) {
     const running = task.status === "running";
     const st = state();
     if (st.state === "ready") {
-      return `<div class="launch-section launch-install"><h3>游戏本体</h3>
-        <p class="launch-install-ok">已就绪 · ${esc(st.launch_version || "")}</p>
-        <button type="button" class="small ghost" id="lv-reinstall">重新安装</button>
-        <p class="hint">安装目录：<code>${esc(st.minecraft_dir || "")}</code></p>
+      return `<div class="launch-install-strip is-ready">
+        <p class="launch-install-ok">✓ 游戏本体已就绪 · ${esc(st.launch_version || "")}</p>
+        <div class="launch-install-tools">
+          <span class="launch-path-pill" title="${esc(st.minecraft_dir || "")}">📁 安装目录</span>
+          <button type="button" class="small ghost" id="lv-reinstall">重装</button>
+        </div>
         <div id="lv-install-progress" hidden></div>
       </div>`;
     }
     const percent = Number(task.percent || 0);
-    return `<div class="launch-section launch-install"><h3>游戏本体</h3>
-      <div class="launch-callout"><b>${esc(st.detail || "游戏本体未就绪")}</b>。安装会下载 Minecraft ${esc(st.minecraft || "")}、${esc(st.loader || "")} ${esc(st.loader_version || "")} 与 Mojang Java 运行时，约 500 MB。</div>
-      <div class="launch-presets"><button type="button" class="small" id="lv-install" ${running ? "disabled" : ""}>${running ? "安装中…" : "安装游戏本体"}</button></div>
-      <p class="hint">安装目录：<code>${esc(st.minecraft_dir || "")}</code></p>
+    return `<div class="launch-install-strip">
+      <div class="launch-callout-row">
+        <span class="launch-callout-text"><b>${esc(st.detail || "游戏本体未就绪")}</b> · 需下载 MC ${esc(st.minecraft || "")} + Fabric + Java（约 500 MB）</span>
+        <div class="launch-install-tools">
+          <span class="launch-path-pill" title="${esc(st.minecraft_dir || "")}">📁 安装目录</span>
+          <button type="button" class="small" id="lv-install" ${running ? "disabled" : ""}>${running ? "安装中…" : "⬇ 安装游戏本体"}</button>
+        </div>
+      </div>
       <div id="lv-install-progress" ${running ? "" : "hidden"}>
         <div class="launch-install-bar"><i id="lv-install-fill" class="${running ? "is-running" : ""}" style="width:${running ? "" : percent + "%"}"></i></div>
         <p class="launch-install-line"><span id="lv-install-stage"></span><span id="lv-install-percent"></span></p>
@@ -286,6 +364,118 @@ export async function launchView({ api, toast }) {
     }
   }
 
+  function modSyncMarkup() {
+    const plan = boot?.mod_sync || {};
+    const task = boot?.mod_sync_task || {};
+    const running = task.status === "running";
+    const items = plan.items || [];
+    const extras = plan.extras || [];
+    const statusLabel = { synced: "已同步", missing: "待下载", outdated: "需更新", invalid: "无法下载" };
+    const pillClass = { synced: "ok", missing: "warn", outdated: "warn", invalid: "bad" };
+    const rowsHtml = items.length
+      ? items
+          .map(
+            (item) => `<div class="sync-mod-row" title="${esc(item.filename)}">
+              <div><strong>${esc(item.title)}</strong><small>${esc(item.version)}</small></div>
+              <span class="sync-pill ${pillClass[item.status] || ""}">${esc(statusLabel[item.status] || item.status)}</span>
+            </div>`,
+          )
+          .join("")
+      : '<div class="launch-java-empty">工作台草稿为空，添加 Mod 后即可同步</div>';
+    const percent = Number(task.percent || 0);
+    return `<div class="launch-mod-sync">
+      <div class="launch-tile-head">
+        <div>
+          <h3>📦 Mod 目录同步</h3>
+          <small class="launch-tile-sub">同步当前工作台草稿到运行目录</small>
+        </div>
+        <span class="launch-path-pill" title="${esc(plan.mods_dir || "")}">📁 mods 目录</span>
+      </div>
+      <div class="sync-summary-pills">
+        <span class="sync-pill">草稿 ${esc(plan.total_selected ?? 0)}</span>
+        <span class="sync-pill ok">已同步 ${esc(plan.synced_count ?? 0)}</span>
+        ${(plan.missing_count || 0) > 0 ? `<span class="sync-pill warn">待安装 ${esc(plan.missing_count)}</span>` : ""}
+        ${extras.length ? `<span class="sync-pill warn">旧文件 ${esc(extras.length)}</span>` : ""}
+      </div>
+      <div class="sync-mod-list">${rowsHtml}</div>
+      <div class="sync-controls">
+        <label class="sync-clean-opt mc-switch-row"><span class="mc-switch"><input type="checkbox" id="lv-sync-clean" ${modSyncRemoveExtra ? "checked" : ""}><i></i></span><span>清理不在草稿中的旧 .jar</span></label>
+        <button type="button" class="small" id="lv-sync-mods" ${running || !items.length ? "disabled" : ""}>${running ? "同步中…" : plan.in_sync && items.length ? "重新校验 ✓" : "同步 Mod"}</button>
+      </div>
+      <div id="lv-sync-progress" ${running || task.status === "failed" ? "" : "hidden"}>
+        <div class="launch-install-bar"><i id="lv-sync-fill" class="${running ? "is-running" : ""}" style="width:${running ? "" : percent + "%"}"></i></div>
+        <p class="launch-install-line"><span id="lv-sync-stage">${esc(task.status === "failed" ? "同步失败" : "同步进度")}</span><span id="lv-sync-percent">${running ? `${task.current || 0}/${task.total || items.length}` : ""}</span></p>
+        <p class="launch-install-detail" id="lv-sync-detail">${esc(task.status === "failed" ? task.error || "" : task.detail || "")}</p>
+      </div>
+    </div>`;
+  }
+
+  function paintModSync() {
+    const slot = root.querySelector("#lv-mod-sync-slot");
+    if (!slot || !boot) return;
+    slot.innerHTML = modSyncMarkup();
+    bindModSync();
+  }
+
+  function bindModSync() {
+    const cleanBox = root.querySelector("#lv-sync-clean");
+    if (cleanBox) {
+      cleanBox.onchange = () => {
+        modSyncRemoveExtra = Boolean(cleanBox.checked);
+      };
+    }
+    const btn = root.querySelector("#lv-sync-mods");
+    if (btn) {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        btn.textContent = "同步中…";
+        try {
+          const data = await api("/launch/mods/sync", {
+            method: "POST",
+            body: { remove_extra: modSyncRemoveExtra },
+          });
+          boot.mod_sync = data.plan;
+          boot.mod_sync_task = data.task;
+          paintModSync();
+          scheduleModSyncPoll(true);
+        } catch (error) {
+          toast(error.message);
+          paintModSync();
+        }
+      };
+    }
+  }
+
+  function scheduleModSyncPoll(force = false) {
+    clearTimeout(modSyncTimer);
+    const running = boot?.mod_sync_task?.status === "running";
+    if (!running && !force) return;
+    modSyncTimer = setTimeout(async () => {
+      try {
+        const data = await api("/launch/mods/plan");
+        if (!root.isConnected || !boot) return;
+        boot.mod_sync = data.plan;
+        boot.mod_sync_task = data.task;
+      } catch {
+        return;
+      }
+      paintModSync();
+      if (boot.mod_sync_task?.status === "running") {
+        scheduleModSyncPoll();
+      } else if (boot.mod_sync_task?.status === "success") {
+        toast(boot.mod_sync_task.detail || "Mod 已同步到游戏目录");
+        const latest = await api("/launch/settings");
+        if (root.isConnected) {
+          boot = latest;
+          paintModSync();
+          paintStatus();
+        }
+      } else if (boot.mod_sync_task?.status === "failed") {
+        toast(boot.mod_sync_task.error || "Mod 同步失败");
+      }
+    }, force ? 350 : 900);
+  }
+
   function bindInstall() {
     const install = root.querySelector("#lv-install");
     if (install)
@@ -322,59 +512,107 @@ export async function launchView({ api, toast }) {
         }
       };
   }
+  function memoryTier(mb) {
+    const val = Number(mb || 0);
+    if (val <= 2048) return ["轻量纯净", "ok"];
+    if (val <= 6144) return ["黄金推荐", "ok"];
+    if (val <= 10240) return ["大型整合", "warn"];
+    return ["光影极限", "warn"];
+  }
+
   function memoryMarkup(data, recommendation, limits) {
     const auto = data.memory_mode === "auto";
-    return `<div class="launch-section">
-      <h3>内存分配</h3>
-      <div class="launch-toggle" role="group" aria-label="内存分配模式">
-        <button type="button" data-memory-mode="auto" class="${auto ? "active" : ""}">自动</button>
-        <button type="button" data-memory-mode="manual" class="${auto ? "" : "active"}">手动</button>
+    return `<div class="launch-tile-head">
+        <div>
+          <h3>💾 内存分配</h3>
+          <small class="launch-tile-sub">JVM 最大堆 -Xmx</small>
+        </div>
+        <div class="launch-toggle" role="group" aria-label="内存分配模式">
+          <button type="button" data-memory-mode="auto" class="${auto ? "active" : ""}">自动</button>
+          <button type="button" data-memory-mode="manual" class="${auto ? "" : "active"}">手动</button>
+        </div>
       </div>
-      <div id="lv-memory-body"></div>
-      <p class="hint">调整的是 JVM 最大堆（-Xmx）。内存越大不等于越流畅，超过实际可用会反而拖慢。</p>
-    </div>`;
+      <div id="lv-memory-body"></div>`;
   }
 
   function memoryBodyMarkup(data, recommendation, limits) {
     const auto = data.memory_mode === "auto";
     const min = limits.memory_min || 1024;
     const max = limits.memory_max || 32768;
+    const suggested = Number(recommendation.suggested_mb || 4096);
     if (auto) {
-      const reasons = (recommendation.reasons || [])
-        .map((line) => `<li>${esc(line)}</li>`)
+      const [tierText, tierTone] = memoryTier(suggested);
+      const pct = Math.max(8, Math.min(100, Math.round((suggested / Math.min(16384, max)) * 100)));
+      const chips = (recommendation.reasons || [])
+        .slice(0, 3)
+        .map((line) => `<span class="launch-chip-mini">${esc(line)}</span>`)
         .join("");
-      return `<div class="launch-auto"><div><small>根据 ${esc(recommendation.mod_count ?? 0)} 个 Mod 与本机内存推荐</small><b>${esc(recommendation.suggested_mb)} MB</b><ul>${reasons}</ul></div><button type="button" class="small ghost" data-memory-adopt>改用手动</button></div>`;
+      return `<div class="launch-ram-display">
+          <strong id="lv-ram-gb">${esc(formatGb(suggested))}</strong>
+          <span class="launch-ram-mb" id="lv-ram-mb">${esc(suggested)} MB</span>
+          <span class="sync-pill ${tierTone}" id="lv-ram-tier">${esc(tierText)}</span>
+        </div>
+        <div class="launch-auto-gauge" aria-hidden="true"><i style="width:${pct}%"></i></div>
+        <div class="launch-ram-ticks"><span>1 GB</span><span>4 GB</span><span>8 GB</span><span>12 GB</span><span>16 GB+</span></div>
+        <div class="launch-auto-foot">
+          <div class="launch-reason-chips">${chips || `<span class="launch-chip-mini">已按 ${esc(recommendation.mod_count ?? 0)} 个 Mod 动态分配</span>`}</div>
+          <button type="button" class="small ghost" data-memory-adopt>切到手动滑条</button>
+        </div>`;
     }
-    return `<div class="launch-memory">
-        <input id="lv-memory-range" type="range" min="${min}" max="${max}" step="256" value="${esc(data.memory_mb)}" aria-label="内存大小">
-        <input id="lv-memory-number" type="number" min="${min}" max="${max}" step="256" value="${esc(data.memory_mb)}" aria-label="内存 MB">
-        <span class="launch-memory-unit">MB</span>
+    const mb = Number(data.memory_mb || suggested);
+    const [tierText, tierTone] = memoryTier(mb);
+    return `<div class="launch-ram-display">
+        <strong id="lv-ram-gb">${esc(formatGb(mb))}</strong>
+        <span class="launch-ram-mb" id="lv-ram-mb">${esc(mb)} MB</span>
+        <span class="sync-pill ${tierTone}" id="lv-ram-tier">${esc(tierText)}</span>
       </div>
+      <div class="launch-memory">
+        <input id="lv-memory-range" class="mc-slider" type="range" min="${min}" max="${max}" step="256" value="${esc(mb)}" aria-label="内存大小">
+        <div class="launch-num-wrap">
+          <input id="lv-memory-number" type="number" min="${min}" max="${max}" step="256" value="${esc(mb)}" aria-label="内存 MB">
+          <span class="launch-memory-unit">MB</span>
+        </div>
+      </div>
+      <div class="launch-ram-ticks"><span>${Math.round(min / 1024)} GB</span><span>4 GB</span><span>8 GB</span><span>16 GB</span><span>${Math.round(max / 1024)} GB</span></div>
       <div class="launch-presets">${[2048, 4096, 6144, 8192]
-        .map((value) => `<button type="button" data-memory-preset="${value}">${value}</button>`)
-        .join("")}<button type="button" data-memory-adopt>用推荐值 ${esc(recommendation.suggested_mb ?? 4096)}</button></div>`;
+        .map((value) => `<button type="button" data-memory-preset="${value}">${Math.round(value / 1024)}G · ${value}</button>`)
+        .join("")}<button type="button" data-memory-adopt>推荐 ${esc(suggested)}</button></div>`;
   }
 
   function windowMarkup(data, limits) {
-    return `<div class="launch-section">
-      <h3>启动窗口</h3>
-      <div class="launch-row">
-        <div class="launch-field"><label for="lv-width">窗口宽度</label><input id="lv-width" type="number" min="${limits.width_min || 640}" max="${limits.size_max || 7680}" step="1" value="${esc(data.width)}"></div>
-        <div class="launch-field"><label for="lv-height">窗口高度</label><input id="lv-height" type="number" min="${limits.height_min || 480}" max="${limits.size_max || 7680}" step="1" value="${esc(data.height)}"></div>
+    const resPresets = [
+      [1280, 720, "720P", "标清"],
+      [1600, 900, "900P", "均衡"],
+      [1920, 1080, "1080P", "高清"],
+      [2560, 1440, "2K", "高分"],
+    ];
+    return `<div class="launch-tile-head">
+        <div>
+          <h3>🖥️ 画面与玩家档案</h3>
+          <small class="launch-tile-sub">初始窗口比例 · 离线皮肤标识</small>
+        </div>
+        <span class="sync-pill" id="lv-screen-ratio">16:9 宽屏</span>
       </div>
-      <div class="launch-presets">${[
-        [1280, 720],
-        [1600, 900],
-        [1920, 1080],
-        [2560, 1440],
-      ]
-        .map(
-          ([w, h]) =>
-            `<button type="button" data-size-preset="${w}x${h}">${w} × ${h}</button>`,
-        )
-        .join("")}</div>
-      <p class="hint">宽度和高度会作为游戏的初始窗口尺寸；进入游戏后仍可按 F11 切换全屏。</p>
-    </div>`;
+      <div class="launch-display-stage">
+        <div class="launch-screen-box" id="lv-screen-box" style="--aspect:${(Number(data.width || 1280) / Math.max(1, Number(data.height || 720))).toFixed(3)}">
+          <span id="lv-screen-dim">${esc(data.width)} × ${esc(data.height)}</span>
+          <small>F11 全屏</small>
+        </div>
+        <div class="launch-res-grid">${resPresets
+          .map(
+            ([w, h, tag, sub]) =>
+              `<button type="button" class="${Number(data.width) === w && Number(data.height) === h ? "active" : ""}" data-size-preset="${w}x${h}"><b>${tag}</b><small>${w}×${h} · ${sub}</small></button>`,
+          )
+          .join("")}</div>
+      </div>
+      <div class="launch-row launch-compact-inputs">
+        <div class="launch-field"><label for="lv-width">宽度 px</label><input id="lv-width" type="number" min="${limits.width_min || 640}" max="${limits.size_max || 7680}" step="1" value="${esc(data.width)}"></div>
+        <div class="launch-field"><label for="lv-height">高度 px</label><input id="lv-height" type="number" min="${limits.height_min || 480}" max="${limits.size_max || 7680}" step="1" value="${esc(data.height)}"></div>
+        <div class="launch-field launch-id-field">
+          <label for="lv-username">游戏内 ID（仅本地离线）</label>
+          <div class="launch-id-box"><img src="${esc(avatarUrl(userId))}" alt="" width="28" height="28"><input id="lv-username" maxlength="16" value="${esc(data.username)}" placeholder="玩家 ID"></div>
+        </div>
+      </div>`;
   }
 
   function javaMarkup(data, list) {
@@ -382,8 +620,6 @@ export async function launchView({ api, toast }) {
       ? list
           .map((item) => {
             const active = item.path === data.java_path;
-            // Version is shown for reference only. Gating Java by version
-            // would need per-Minecraft-version rules, so the picker stays open.
             const tone = item.major
               ? `<span class="ok">Java ${esc(item.major)}</span>`
               : `<span class="ok">未探测</span>`;
@@ -394,15 +630,14 @@ export async function launchView({ api, toast }) {
             </label>`;
           })
           .join("")
-      : `<div class="launch-java-empty">还没有扫描过本机 Java，点上方「扫描本机 Java」。</div>`;
-    return `<div class="launch-section">
-      <h3>Java 运行环境</h3>
-      <div class="launch-java">
-        <div class="launch-presets"><button type="button" class="small" id="lv-java-scan">扫描本机 Java</button><button type="button" class="small ghost" id="lv-java-manual">手动填写路径</button></div>
+      : `<div class="launch-java-empty">尚未探测到 Java，点击「扫描本机 Java」或手动指定路径。</div>`;
+    return `<div class="launch-java">
+        <div class="launch-tile-head">
+          <div><h3>Java 运行环境</h3><small class="launch-tile-sub">推荐 Java 17 – 21 运行 Minecraft 1.20.1</small></div>
+          <div class="launch-presets"><button type="button" class="small" id="lv-java-scan">扫描本机 Java</button><button type="button" class="small ghost" id="lv-java-manual">手动路径</button></div>
+        </div>
         <div class="launch-java-list" id="lv-java-list">${rows}</div>
-      </div>
-      <p class="hint">启动游戏会使用选中的 Java。扫描会读取常见安装目录与 Mojang 自带运行时，结果存库供以后直接选择。</p>
-    </div>`;
+      </div>`;
   }
 
   /// Mirror of the backend parser: whitespace separates tokens, quotes group.
@@ -513,38 +748,41 @@ export async function launchView({ api, toast }) {
   }
 
   function jvmMarkup() {
-    return `<div class="launch-section launch-jvm">
-      <h3>自定义 JVM 参数</h3>
+    return `<div class="launch-jvm">
+      <div class="launch-tile-head">
+        <div><h3>自定义 JVM 参数</h3><small class="launch-tile-sub">内存（-Xms/-Xmx）由上方滑条统一托管</small></div>
+      </div>
       <div class="launch-jvm-chips" id="lv-jvm-chips" aria-live="polite"></div>
       <div class="launch-jvm-add">
         <input id="lv-jvm-input" maxlength="500" spellcheck="false" placeholder="-XX:+UseG1GC 或 -Dfoo=bar，回车添加">
         <button type="button" class="small" id="lv-jvm-add">添加</button>
       </div>
       <p class="launch-jvm-error" id="lv-jvm-error" hidden></p>
-      <p class="hint">输入任意 JVM 参数后回车或点「添加」。堆内存已由「内存分配」统一管理，<code>-Xms</code> / <code>-Xmx</code> / <code>-Xmn</code> 与 <code>-cp</code>、<code>-jar</code> 等启动器保留选项会被拒绝。</p>
     </div>`;
   }
 
   function paintStatus() {
     const host = root.querySelector("#lv-status");
     if (!host) return;
-    // Build the skeleton once, then only patch text nodes. Rebuilding the
-    // whole panel every poll made the log area flash on every refresh.
+    // Build the skeleton once, then only patch text nodes.
     if (!host.dataset.built) {
-      host.innerHTML = `<h2 style="font-size:14px;margin:0 0 10px">运行状态</h2>
-        <div class="kv"><span>版本</span><b id="lv-sv-version"></b></div>
-        <div class="kv"><span>本体</span><b id="lv-sv-state"></b></div>
-        <div class="kv"><span>Java</span><b id="lv-sv-java"></b></div>
-        <div class="kv"><span>进程</span><b id="lv-sv-process"></b></div>
-        <div class="kv" id="lv-sv-args-row" hidden><span>启动参数</span><b id="lv-sv-args"></b></div>
-        <div class="launch-actions">
-          <button type="button" class="small ghost" id="lv-log-toggle"></button>
-          <button type="button" class="small ghost" id="lv-export">日志导出</button>
-          <button type="button" class="small ghost" id="lv-refresh">刷新</button>
+      host.innerHTML = `<div class="launch-tile-head">
+          <div><h3>📡 运行遥测</h3><small class="launch-tile-sub">本地进程与实时日志</small></div>
+          <div class="launch-actions">
+            <button type="button" class="small ghost" id="lv-log-toggle"></button>
+            <button type="button" class="small ghost" id="lv-export">导出</button>
+            <button type="button" class="small ghost" id="lv-refresh">刷新</button>
+          </div>
         </div>
+        <div class="launch-status-grid">
+          <div class="kv"><span>版本</span><b id="lv-sv-version"></b></div>
+          <div class="kv"><span>本体</span><b id="lv-sv-state"></b></div>
+          <div class="kv"><span>Java</span><b id="lv-sv-java"></b></div>
+          <div class="kv"><span>进程</span><b id="lv-sv-process"></b></div>
+        </div>
+        <div class="kv launch-sv-args-line" id="lv-sv-args-row" hidden><span>本次启动</span><b id="lv-sv-args"></b></div>
         <div class="launch-log" id="lv-log-wrap" hidden><pre id="lv-log-text"></pre></div>`;
       host.dataset.built = "1";
-      // A fresh panel has an empty <pre>, so the next log read must start over.
       logOffset = -1;
       logLines = 0;
       host.querySelector("#lv-refresh").onclick = () => refreshStatus();
@@ -554,6 +792,9 @@ export async function launchView({ api, toast }) {
     const game = status?.game;
     const running = Boolean(status?.running);
     const st = status?.state || state();
+    root.querySelector("#lv-beacon-stage")?._setLauncherState?.(
+      running ? "running" : st.state === "ready" ? "ready" : "not_installed",
+    );
     setText(host, "#lv-sv-version", `${st.minecraft} / ${st.loader} ${st.loader_version}`);
     setText(host, "#lv-sv-state", st.detail || "");
     setText(host, "#lv-sv-java", settings().java_path || "未选择");
@@ -909,6 +1150,7 @@ export async function launchView({ api, toast }) {
     const data = settings();
     host.innerHTML = memoryBodyMarkup(data, boot.recommendation || {}, boot.limits || {});
     bindMemory();
+    bindRangeSliders(host);
   }
 
   function bindMemory() {
@@ -944,14 +1186,30 @@ export async function launchView({ api, toast }) {
   function syncMemoryInputs() {
     const range = root.querySelector("#lv-memory-range");
     const number = root.querySelector("#lv-memory-number");
-    if (range) range.value = draft.memory_mb;
+    const gbEl = root.querySelector("#lv-ram-gb");
+    const mbEl = root.querySelector("#lv-ram-mb");
+    const tierEl = root.querySelector("#lv-ram-tier");
+    if (range) {
+      range.value = draft.memory_mb;
+      bindRangeSliders(range.parentElement || root);
+    }
     if (number) number.value = draft.memory_mb;
+    if (gbEl) gbEl.textContent = formatGb(draft.memory_mb);
+    if (mbEl) mbEl.textContent = `${draft.memory_mb} MB`;
+    if (tierEl) {
+      const [label, tone] = memoryTier(draft.memory_mb);
+      tierEl.textContent = label;
+      tierEl.className = `sync-pill ${tone}`;
+    }
     root.querySelectorAll("[data-memory-preset]").forEach((button) => {
       button.classList.toggle("active", Number(button.dataset.memoryPreset) === draft.memory_mb);
     });
   }
 
   function bind() {
+    root.querySelectorAll("[data-adv-tab]").forEach((button) => {
+      button.onclick = () => switchAdvTab(button.dataset.advTab);
+    });
     root.querySelectorAll("[data-memory-mode]").forEach((button) => {
       button.onclick = () => {
         if (draft.memory_mode === button.dataset.memoryMode) return;
@@ -975,13 +1233,23 @@ export async function launchView({ api, toast }) {
         const height = root.querySelector("#lv-height");
         if (width) width.value = w;
         if (height) height.value = h;
+        syncScreenPreview();
       };
     });
     const width = root.querySelector("#lv-width");
     const height = root.querySelector("#lv-height");
     const username = root.querySelector("#lv-username");
-    if (width) width.oninput = () => (draft.width = Number(width.value) || draft.width);
-    if (height) height.oninput = () => (draft.height = Number(height.value) || draft.height);
+    if (width)
+      width.oninput = () => {
+        draft.width = Number(width.value) || draft.width;
+        syncScreenPreview();
+      };
+    if (height)
+      height.oninput = () => {
+        draft.height = Number(height.value) || draft.height;
+        syncScreenPreview();
+      };
+    syncScreenPreview();
     if (username) username.oninput = () => (draft.username = username.value);
 
     const jvmInput = root.querySelector("#lv-jvm-input");
@@ -1112,10 +1380,11 @@ export async function launchView({ api, toast }) {
   }
 
   await load();
-  // Stop both pollers when the user leaves the page.
+  // Stop all pollers when the user leaves the page.
   const stop = () => {
     clearTimeout(timer);
     clearTimeout(installTimer);
+    clearTimeout(modSyncTimer);
   };
   window.addEventListener("hashchange", stop, { once: true });
 }

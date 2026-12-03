@@ -1,10 +1,10 @@
 import {itemSvg} from './items.js';
+import {avatarUrl} from './avatars.js';
 
 export function avatarDock(user, escape){
-  const portrait = Math.abs(Number(user.id)||0)%3;
   return `<div class="player-dock">
     <button type="button" id="account-home" class="player-trigger" aria-controls="player-pouch" aria-expanded="false" aria-label="打开账号菜单" title="账号菜单">
-      <span class="portrait-slot"><img src="/static/images/player-${portrait}.png" alt="" width="36" height="36"></span>
+      <span class="portrait-slot"><img src="${escape(avatarUrl(user.id))}" alt="" width="36" height="36"></span>
       <span class="player-name"><b>${escape(user.nickname)}</b><small>@${escape(user.username)}</small></span>
     </button>
     <div id="player-pouch" hidden role="group" aria-label="账号操作">

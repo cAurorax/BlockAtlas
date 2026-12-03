@@ -1,12 +1,12 @@
 import {itemSvg} from './items.js';
 export const mark=itemSvg('brand',40);
 const mainItems=[['feed','玩家广场','广场'],['library','发现 Mod','Mod'],['ai','AI 工坊','AI'],['bench','整合包工作台','整合包'],['launch','启动游戏','启动'],['friends','好友','好友']];
-function navItem([key,title,short],active){
-  return `<button type="button" data-view="${key}" aria-label="${title}" title="${title}" ${key===active?'aria-current="page" class="active"':''}><span class="item-slot">${itemSvg(key,28)}</span><span class="nav-label">${title}</span><span class="nav-mini" aria-hidden="true">${short}</span></button>`;
+function navItem([key,title,short],active,index){
+  return `<button type="button" data-view="${key}" aria-label="${title}" title="${title}（快捷键 ${index+1}）" ${key===active?'aria-current="page" class="active"':''}><span class="hotbar-idx" aria-hidden="true">${index+1}</span><span class="item-slot">${itemSvg(key,28)}</span><span class="nav-label">${title}</span><span class="nav-mini" aria-hidden="true">${short}</span></button>`;
 }
 export function sidebar(active){
   const section=({friendsFeed:"friends",vision:"ai"})[active]||active;
-  return `<div class="navgroup primary-pages">${mainItems.map(item=>navItem(item,section)).join('')}</div>`;
+  return `<div class="navgroup primary-pages">${mainItems.map((item,index)=>navItem(item,section,index)).join('')}</div>`;
 }
 const compact=window.matchMedia('(max-width: 900px)');
 export function closeRail(restore=false){

@@ -10,6 +10,7 @@ Layout
 ``process``       running-game registry and failure-log retention
 ``dialogs``       native Windows file dialogs and export naming
 ``logs``          path whitelist for log files picked in the dialog
+``mods_sync``     sync the active pack draft into ``.minecraft/mods``
 ``log_analysis``  stdlib-only log parsing, evidence packs and AI diagnosis
 ``diagnosis``     labels for streamed diagnosis stages
 ``routes``        all HTTP route registration
@@ -21,6 +22,7 @@ from . import (
     log_analysis,
     logs,
     memory,
+    mods_sync,
     process,
     routes,
     runtime,
