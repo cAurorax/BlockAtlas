@@ -2,6 +2,7 @@ import {avatarDock,bindAvatar} from './avatar-dock.js';
 import {workshop} from './ai-workshop.js';
 import {mark,sidebar,bindRail,closeRail} from './shell.js';
 import {visionView} from './vision.js';
+import {launchView} from './launch.js';
 import {packCard,packEditor} from './pack-posts.js';
 import {openConflictGraph} from './conflicts.js';
 import {openChat,openRoom,openSharePackTo,openCreateRoom} from './chat.js';
@@ -74,7 +75,7 @@ async function api(path, options = {}) {
   }
   return result;
 }
-const pages=new Set(['feed','friends','friendsFeed','mine','library','vision','ai','bench','settings']);
+const pages=new Set(['feed','friends','friendsFeed','mine','library','vision','ai','bench','launch','settings']);
 function landing(){
   const hash=location.hash.slice(1),match=/^(player|post)\/([1-9]\d*)$/.exec(hash);
   if(match){state.entity=Number(match[2]);return match[1]}
@@ -160,7 +161,7 @@ async function renderView() {
   if (!target) return;
   target.innerHTML = '<div class="loading">正在加载工坊数据…</div>';
   const titles = {
-    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"发现 Mod",bench:"整合包工作台",feed: "玩家广场",
+    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"发现 Mod",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
     mine: "我的帖子",
     friendsFeed: "好友动态",
     friends: "我的好友",
@@ -174,7 +175,7 @@ async function renderView() {
   document.title=(titles[state.view]||"玩家端")+" · 方块工坊";
   try {
     await {
-      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,bench:benchView, feed: feedView,
+      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,bench:benchView,launch:()=>launchView({api,toast}), feed: feedView,
       mine: feedView,
       friendsFeed: feedView,
       friends: friendsView,
@@ -983,8 +984,35 @@ async function libraryView(){
 }
 async function benchView(){
  const [s,rows]=await Promise.all([api('/pack'),api('/library')]);const dict=Object.fromEntries(rows.map(x=>[x.slug,x]));
- $('#content').innerHTML=head('我的整合包','私人草稿 · Java 1.20.1 / Fabric 0.19.4','<button id="pack-export">生成最终包 ↓</button> <button class="small ghost" id="share-pack">分享给好友</button>')+`<div class="pack-origin"><b>草稿来源 · ${esc(s.origin?.label||"初始轻量生存包")}</b><small>新增：${esc(s.diff?.added.join("、")||"无")}　移除：${esc(s.diff?.removed.join("、")||"无")}</small></div><div class="benches"><section class="panel"><h3>组件清单 · ${s.mods.length}</h3>${s.mods.map(k=>`<div class="packrow"><img src="${asset(dict[k]?.icon)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(dict[k]?.title||k)}<small>${esc(dict[k]?.version||'')}</small></strong><button class="small ghost" data-op="${s.locks.includes(k)?'unlock':'lock'}" data-k="${esc(k)}">${s.locks.includes(k)?'已锁定':'锁定'}</button><button class="small ghost" data-op="remove" data-k="${esc(k)}">移除</button></div>`).join('')||'还没有组件'}<p>改动：${esc(s.last)}</p><button class="small ghost" data-op="undo" ${s.history.length?'':'disabled'}>撤销上一轮</button> <button id="go-library" class="small ghost">发现更多 Mod</button></section><section class="panel"><h3>AI 对话改包 <small>${s.online?'在线模型':'离线指令 + 联网查库'}</small></h3>${s.messages.map(([q,a])=>`<p><b>你：</b>${esc(q)}<br>工坊：${esc(a)}</p>`).join('')}<form id="adjust"><label>还想怎么改？</label><input name="q" required maxlength="400" placeholder="加上配方查询，或联网加入新玩法（如：加上小地图）"><button>应用修改</button></form><p class="hint">支持添加、移除、锁定与撤销；直接输入想加的玩法，后台会自动联网检索 Modrinth 并补齐必需依赖。<br><a href="#ai" class="ai-inline">查看 AI 模型与配置入口 →</a></p></section></div>`;
- $('#go-library').onclick=()=>navigate('library');async function act(op,value=''){try{await api('/pack/action',{method:'POST',body:{op,value}});await benchView()}catch(e){toast(e.message)}}document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>act(b.dataset.op,b.dataset.k));$('#adjust').onsubmit=e=>{e.preventDefault();act('chat',e.target.q.value)};$('#share-pack').onclick=()=>openSharePackTo().catch(e=>toast(e.message));$('#pack-export').onclick=async()=>{try{const x=await api('/pack/export',{method:'POST'});openModal('已生成整合包',`<p>取包码（24 小时有效）</p><h2>${esc(x.code)}</h2><p>电脑上打开 <a href="/pickup">取包页</a>，或直接下载。</p><a class="download" download href="${esc(x.url)}">下载最终 .mrpack ↓</a><p class="hint">启动器首次安装需要联网获取对应版本。取包码仅分享给需要的人。</p>`)}catch(e){toast(e.message)}}}
+ const choices = s.recommendations || (s.recommendation ? [s.recommendation] : []);
+ const cards = choices.map((item,index)=>{
+   const added = s.mods.includes(item.slug);
+   return `<li><strong>${esc(item.title)}</strong><p>${esc(item.reason||'')}</p><button class="small" data-op="choose" data-k="${esc(item.slug)}" aria-label="${added?'已加入':'加入'}第 ${index+1} 项 ${esc(item.title)}" ${added?'disabled':''}>${added?'已加入':'加入草稿'}</button></li>`;
+ }).join('');
+ const latestList = s.messages.map(message=>message[2]).lastIndexOf('recommendations');
+ const choiceList = cards ? `<ol aria-label="最近推荐的 Mod">${cards}</ol>` : '';
+ const messages = s.messages.map(([question,answer],index)=>{
+   const showCards = choiceList && index===latestList;
+   return `<p><b>你：</b>${esc(question)}<br>工坊：${showCards?'':esc(answer).replaceAll("\n","<br>")}</p>${showCards?choiceList:''}`;
+ }).join('');
+ $('#content').innerHTML=head('我的整合包','私人草稿 · Java 1.20.1 / Fabric 0.19.4','<button id="pack-export">生成最终包 ↓</button> <button class="small ghost" id="share-pack">分享给好友</button>')+`<div class="pack-origin"><b>草稿来源 · ${esc(s.origin?.label||"初始轻量生存包")}</b><small>新增：${esc(s.diff?.added.join("、")||"无")}　移除：${esc(s.diff?.removed.join("、")||"无")}</small></div><div class="benches"><section class="panel"><h3>组件清单 · ${s.mods.length}</h3>${s.mods.map(k=>`<div class="packrow"><img src="${asset(dict[k]?.icon)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(dict[k]?.title||k)}<small>${esc(dict[k]?.version||'')}</small></strong><button class="small ghost" data-op="${s.locks.includes(k)?'unlock':'lock'}" data-k="${esc(k)}">${s.locks.includes(k)?'已锁定':'锁定'}</button><button class="small ghost" data-op="remove" data-k="${esc(k)}">移除</button></div>`).join('')||'还没有组件'}<p>改动：${esc(s.last)}</p><button class="small ghost" data-op="undo" ${s.history.length?'':'disabled'}>撤销上一轮</button> <button id="go-library" class="small ghost">发现更多 Mod</button></section><section class="panel"><h3>AI 对话改包 <small>${s.online?'在线模型':'离线指令 + 联网查库'}</small></h3>${messages}${latestList===-1?choiceList:''}<form id="adjust"><label>想找什么，或怎么改包？</label><input name="q" required maxlength="400" placeholder="${s.online?'例如：找一个只显示小地图的 Mod':'例如：加上配方查询'}"><button type="submit">发送</button></form><p class="hint">${s.online?'问「推荐一个小地图」会先显示理由，由你点加入。说「帮我选一个小地图并加入」会直接修改草稿。':'离线模式支持添加、移除、锁定与撤销。'}<br><a href="#ai" class="ai-inline">查看 AI 模型与配置入口 →</a></p></section></div>`;
+ $('#go-library').onclick=()=>navigate('library');let pendingRequest;
+ async function act(op,value=''){
+   if(!pendingRequest || pendingRequest.op!==op || pendingRequest.value!==value){
+     pendingRequest={op,value,request_id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')};
+   }
+   try{await api('/pack/action',{method:'POST',body:pendingRequest});await benchView()}catch(e){toast(e.message)}
+ }
+ document.querySelectorAll('[data-op]').forEach(b=>b.onclick=()=>act(b.dataset.op,b.dataset.k));
+ $('#adjust').onsubmit=async e=>{
+   e.preventDefault();
+   const form=e.currentTarget, send=form.querySelector('button');
+   if(send.disabled)return;
+   send.disabled=true;
+   send.textContent='处理中…';
+   try{await act('chat',form.elements.q.value)}finally{send.disabled=false;send.textContent='发送'}
+ };
+ $('#share-pack').onclick=()=>openSharePackTo().catch(e=>toast(e.message));$('#pack-export').onclick=async()=>{try{const x=await api('/pack/export',{method:'POST'});openModal('已生成整合包',`<p>取包码（24 小时有效）</p><h2>${esc(x.code)}</h2><p>电脑上打开 <a href="/pickup">取包页</a>，或直接下载。</p><a class="download" download href="${esc(x.url)}">下载最终 .mrpack ↓</a><p class="hint">启动器首次安装需要联网获取对应版本。取包码仅分享给需要的人。</p>`)}catch(e){toast(e.message)}}}
 
 
 try {

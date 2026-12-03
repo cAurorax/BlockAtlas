@@ -62,6 +62,7 @@ async function settings(){return head('STAFF / ACCOUNT','账号设置','更换�
 const aiPresets = {
   text: [
     ['DeepSeek', 'https://api.deepseek.com/chat/completions'],
+    ['Google Gemini', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'],
     ['阿里云百炼（北京）', 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions'],
     ['OpenAI', 'https://api.openai.com/v1/chat/completions'],
   ],

@@ -149,6 +149,12 @@ flowchart LR
 - 提供完全独立的 `/admin` 后台界面与管理员会话，覆盖运营统计概览、举报审核闭环、帖子下架/恢复、用户停用/删除、资源说明维护、敏感词库、AI 社区模型设置与完整操作审计日志。
 - 举报审核支持主动生成 **AI 辅助证据摘要**（离线时自动降级为本地证据整理），辅助审核员核对原帖并人工作出保留或下架决定。
 
+### 7. 启动游戏（游戏本体安装 + 启动配置）
+- **一键安装游戏本体**：没有 Minecraft 的机器点一次按钮即可装好 1.20.1 + Fabric 0.19.4 与 Mojang Java 运行时，后台任务 + 阶段进度，装完直接可启动。
+- **启动配置**：内存支持自动（按 Mod 数量与本机内存估算）与手写两种模式；可设启动窗口宽高；自动扫描本机 Java 运行时并列表选择；支持自定义 JVM 参数（`-Xms` / `-Xmx` 等堆参数由内存设置统一管理，避免互相覆盖）。
+- **启动与停止**：同一按钮按状态切换，实时显示 PID；日志面板按字节游标增量追加，不整块重绘。
+- 详见 [docs/GAME_LAUNCH.md](docs/GAME_LAUNCH.md)。
+
 ---
 
 ## 🚀 快速开始
@@ -230,8 +236,10 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
 
 **无需任何 API Key 即可完整体验本地模式。** 如需启用在线大模型推理：
 
+在整合包工作台可以直接提问或追问，也可以发送「推荐三个小地图」。模型根据真实候选给出有序列表和理由，默认最多三项，指定数量时最多五项。继续问「第二个有什么优势？」会沿用这份列表；点击对应的「加入」或发送「把第二个加进去」才会修改草稿。也支持直接要求筛选并加入。服务端检查正式版本、必需依赖和已知冲突，工作台支持撤销。
+
 ### 支持的服务商与两级配置
-- **内置预设服务商**：DeepSeek（`api.deepseek.com`）、阿里云百炼 DashScope（`dashscope.aliyuncs.com`）、OpenAI（`api.openai.com`）及受支持的阿里云百炼区域 MaaS HTTPS 端点。
+- **内置预设服务商**：DeepSeek（`api.deepseek.com`）、Google Gemini（文本）、阿里云百炼 DashScope（`dashscope.aliyuncs.com`）、OpenAI（`api.openai.com`）及受支持的阿里云百炼区域 MaaS HTTPS 端点。
 - **文本通道**：需兼容 Chat Completions 且支持 JSON 输出；用于玩家对话改包与后台举报摘要。
 - **视觉通道**：需支持多模态 `image_url` 输入；玩家主动勾选在线识图时仅发送重新编码的裁剪区域。
 - **Windows 网页实时配置**：
@@ -244,6 +252,11 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
   # 文本模型（对话改包 & 审核摘要）
   export DEEPSEEK_API_KEY="your-api-key"
   export DEEPSEEK_MODEL="deepseek-chat"
+
+  # Google Gemini 文本通道，模型 ID 从 Google AI Studio 的项目中选择。
+  # 配置 GEMINI_MODEL 后使用 Google 端点，密钥从服务进程环境读取。
+  export GEMINI_MODEL="<模型 ID>"
+  export GEMINI_API_KEY="<本机密钥>"
 
   # 视觉模型（截图找玩法，可选）
   export ATLAS_VISION_URL="https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
@@ -286,10 +299,27 @@ BlockAtlas/
 │   ├── seed.py                 # 首次运行示例社区数据初始化
 │   ├── sources.json            # 内置 5 款 Mod 描述与图标映射
 │   ├── start.cmd               # Windows 源码一键启动脚本
+│   ├── launcher.py             # 兼容入口：转发到 atlas/launch/ 包
+│   ├── log_analysis.py         # 兼容入口：转发到 atlas/launch/log_analysis.py
+│   ├── launch/                 # 启动游戏功能包（安装 → 配置 → 启动 → 日志诊断）
+│   │   ├── spec.py             #   版本钉死、目录布局、可选依赖加载
+│   │   ├── java.py             #   本机 Java 探测与运行时清单
+│   │   ├── memory.py           #   按物理内存与 Mod 数推荐堆大小
+│   │   ├── settings.py         #   启动配置表、自定义 JVM 参数、请求模型
+│   │   ├── runtime.py          #   本体安装任务、安装状态、启动命令组装
+│   │   ├── process.py          #   单实例进程注册表与失败日志留存
+│   │   ├── dialogs.py          #   Windows 原生文件对话框（DPI 感知）与导出命名
+│   │   ├── logs.py             #   日志文件路径白名单
+│   │   ├── log_analysis.py     #   纯标准库日志解析、证据包、规则与 AI 诊断
+│   │   ├── diagnosis.py        #   SSE 分析阶段的文案
+│   │   └── routes.py           #   全部 /api/launch/* 路由
 │   ├── web/                    # 玩家端与独立管理后台前端源码
 │   ├── miniprogram/            # 原生微信小程序源码（12 个页面）
 │   ├── desktop/                # Windows WinForms + WebView2 桌面壳 C# 源码与打包入口
-│   └── tools/                  # 后端隔离测试与校验脚本
+│   └── tools/                  # 后端隔离测试、校验脚本与日志工具
+│       ├── verify_*.py         #   各功能隔离验证
+│       ├── log_tui.py          #   日志诊断命令行工具
+│       └── dev_server.py       #   本地开发启动器（密钥只读环境变量）
 ├── backend/                    # 共享社交、鉴权、媒体权限、敏感词与 SQLite 底座
 ├── mc-demo/                    # 内置固定版本 Mod 清单（catalog.js）与示例动画（tree.mp4）
 ├── docs/screenshots/           # 项目实机界面截图
@@ -313,9 +343,14 @@ python -m atlas.tools.verify_studio
 python -m atlas.tools.verify_models
 python -m atlas.tools.verify_personal_ai
 python -m atlas.tools.verify_social
+python -m atlas.tools.verify_launch   # 启动游戏：安装/配置/启动/日志导出
+python -m atlas.tools.verify_logs     # 日志诊断：解析/脱敏/规则/AI 两轮
 ```
 
+> `requirements-dev.txt` 使用 `httpx2`：当前 Starlette 的 `TestClient` 依赖该包名，装成 `httpx` 会在导入时报 `requires the httpx2 package`。
+
 ### 使用范围与已知边界
+- **关于启动游戏**：版本固定为 Minecraft Java 1.20.1 + Fabric 0.19.4，与资源库的版本钉死保持一致。游戏本体与 Mojang Java 运行时由「启动游戏」页一键安装到 `%LOCALAPPDATA%\BlockAtlas\mvp`（可用 `ATLAS_MVP_ROOT` 覆盖），首次约 500 MB。仅允许本机回环地址启动；同一时间只允许一个游戏进程与一个安装任务。仅支持离线启动，不接入正版账号登录。
 - **关于 `.mrpack` 导出**：导出的 `.mrpack` 包含 `modrinth.index.json` 元数据、文件校验哈希与官方 CDN 下载链接，不包含 Mod JAR 本体；在支持 Modrinth 格式的启动器（Modrinth App、Prism Launcher、HMCL、PCL2 等）首次导入安装时需联网，建议使用独立的 Minecraft Java 1.20.1 + Java 17 实例。
 - **关于兼容性校验**：导入与工作台依赖检查基于 Modrinth 固定版本声明的必需前置与冲突字段，生成整合包不等于已完成进游戏实机启动测试；暂不支持 CurseForge 抓取。
 - **关于演示素材**：示例帖中的伐木短片为原创像素动画示意，并非 Minecraft 实机录屏；截图找玩法返回的是资源库候选 Mod 与推理依据。
