@@ -6,6 +6,8 @@ conflicting pair (or a mod that would conflict if added).
 """
 from fastapi import Depends
 
+from . import pack_profiles
+
 
 def build(catalog: dict, draft: list) -> dict:
     slugs = sorted(catalog)
@@ -128,7 +130,6 @@ def install(app, db, current, all_mods, draft_of):
         reaches for when they want to see the damage before deciding.
         """
         from fastapi import HTTPException
-        import json
 
         slug = str(body.get("slug", ""))
         with db.connect() as con:
@@ -145,7 +146,7 @@ def install(app, db, current, all_mods, draft_of):
                         mods.append(dep)
             draft["history"] = (draft.get("history") or [])[-29:] + [[draft["mods"], draft["locks"]]]
             draft.update(mods=mods, last="强制加入 " + catalog[slug]["title"] + "（已声明冲突）")
-            con.execute("INSERT OR REPLACE INTO drafts VALUES(?,?)", (user["id"], json.dumps(draft)))
+            pack_profiles.save(con, user["id"], draft)
             return {"mods": mods, "last": draft["last"]}
 
     @app.post("/api/conflicts/resolve")
@@ -173,5 +174,5 @@ def install(app, db, current, all_mods, draft_of):
             locks = [s for s in draft["locks"] if s != drop]
             draft["history"] = (draft.get("history") or [])[-29:] + [[draft["mods"], draft["locks"]]]
             draft.update(mods=mods, locks=locks, last="按冲突建议移除 " + catalog[drop]["title"], stamp=stamp())
-            con.execute("INSERT OR REPLACE INTO drafts VALUES(?,?)", (user["id"], __import__("json").dumps(draft)))
+            pack_profiles.save(con, user["id"], draft)
             return {"mods": mods, "last": draft["last"]}

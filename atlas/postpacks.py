@@ -7,6 +7,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.security import now
+from . import pack_profiles
 
 
 class Trial(BaseModel):
@@ -104,7 +105,8 @@ def install(app, db, current, get_post, catalog, draft):
             label=(post["content"].splitlines()[0][:48] if post["content"] else "整合包")+f" · v{v['rev']}"
             s={"mods":list(pins),"locks":[],"pins":pins,"history":[packed_draft(old)],"messages":[],
                "origin":{"label":label,"post_id":pid,"version_id":vid,"mods":list(pins)},"last":"已派生："+label}
-            c.execute("INSERT OR REPLACE INTO drafts VALUES(?,?)",(u["id"],json.dumps(s)))
+            s["profile_id"] = old["profile_id"]
+            pack_profiles.save(c, u["id"], s)
             return with_diff(s)
 
     @app.post('/api/posts/{pid}/packs/{vid}/trials')

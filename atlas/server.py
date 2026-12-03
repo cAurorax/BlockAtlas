@@ -9,7 +9,7 @@ from .conversation import interpret_online
 from .recommendations import select_mods
 from .resources import preview
 from .providers import CatalogService, ModrinthProvider
-from . import postpacks, ai_settings
+from . import postpacks, ai_settings, pack_profiles
 ROOT=Path(__file__).resolve().parent
 BASE=ROOT.parent
 os.environ.setdefault("ATLAS_SERVICE_ONLY", "1")
@@ -20,9 +20,11 @@ class Import(BaseModel):
     link:str=Field(min_length=1,max_length=250)
 class QuickAdd(BaseModel):
     slug:str=Field(min_length=1,max_length=250)
+    profile_id:int | None=Field(default=None,ge=0,le=pack_profiles.MAX_ID)
 class Action(BaseModel):
     op:Literal["add","remove","lock","unlock","undo","chat","recommend","choose"]
     request_id:str | None=Field(default=None,min_length=1,max_length=80)
+    profile_id:int | None=Field(default=None,ge=0,le=pack_profiles.MAX_ID)
     value:str=Field(default="",max_length=400)
 def fail(msg):raise HTTPException(422,msg)
 
@@ -53,9 +55,9 @@ def install(app, db, current, admin, get_post):
     ai_settings.install(app,db,current,admin)
     vision(app,db,current); moderation(app,db,admin)
     def allmods(c):return {k:json.loads(v) for k,v in c.execute("SELECT slug,data FROM resources")}
+    pack_profiles.install(app, db, current)
     def draft(c,u):
-        r=c.execute("SELECT data FROM drafts WHERE uid=?",(u['id'],)).fetchone()
-        return json.loads(r[0]) if r else dict(mods=['fabric-api','sodium'],locks=[],history=[],last='初始轻量生存包',messages=[])
+        return pack_profiles.load(c,u['id'])
     postpacks.install(app,db,current,get_post,allmods,draft)
 
     def merge_shared(c,u,slugs,label):
@@ -80,7 +82,7 @@ def install(app, db, current, admin, get_post):
             s.update(mods=mods,locks=locks,origin=origin,last='并入「'+label+'」：'+'；'.join(changes[:4]))
         else:
             s.update(last='好友分享的组件都已在草稿中')
-        c.execute("INSERT OR REPLACE INTO drafts VALUES(?,?)",(u['id'],json.dumps(s)))
+        pack_profiles.save(c,u['id'],s)
         return {'mods':s['mods'],'locks':s['locks'],'last':s['last'],'added':changes}
 
     from .conflicts import install as conflict_graph
@@ -116,6 +118,7 @@ def install(app, db, current, admin, get_post):
     def quick_add(b:QuickAdd,u=Depends(current)):
         with db.connect() as c:
             s=draft(c,u);cat={**allmods(c),**s.get('pins',{})};before=json.dumps(s)
+            pack_profiles.require_current(s,b.profile_id)
             target,newly=app.state.catalog_service.ensure_cached(c,b.slug)
         for item in newly:cat.setdefault(item['slug'],item)
         mods=s['mods'].copy();locks=s['locks'].copy();changes=[]
@@ -135,7 +138,7 @@ def install(app, db, current, admin, get_post):
             c.execute("BEGIN IMMEDIATE")
             if newly:app.state.catalog_service.save_entries(c,newly)
             if json.dumps(draft(c,u))!=before:raise HTTPException(409,'另一端刚刚修改了草稿，请刷新重试')
-            c.execute("INSERT OR REPLACE INTO drafts VALUES(?,?)",(u['id'],json.dumps(s)))
+            pack_profiles.save(c,u['id'],s)
             return postpacks.with_diff(s)|{'online':ai_settings.player_config(db,'text',u['id']).enabled,'added':target['title'],'auto_deps':auto_deps}
     @app.get('/api/pack')
     def pack(u=Depends(current)):
@@ -151,9 +154,11 @@ def install(app, db, current, admin, get_post):
                 raise HTTPException(409, "此请求编号已用于其他操作")
             return bool(record)
         with db.connect() as c:
+            s=draft(c,u)
+            pack_profiles.require_current(s,b.profile_id)
             if replay(c):
-                return draft(c,u)
-            s=draft(c,u);cat={**allmods(c),**s.get('pins',{})};before=json.dumps(s);ops=[(b.op,b.value)]
+                return s
+            cat={**allmods(c),**s.get('pins',{})};before=json.dumps(s);ops=[(b.op,b.value)]
         cfg = None
         if b.op in ("chat", "recommend"):
             cfg = ai_settings.player_config(db, "text", u["id"])
@@ -266,11 +271,12 @@ def install(app, db, current, admin, get_post):
                 c.execute("INSERT INTO pack_requests VALUES(?,?,?,?)",(u["id"],b.request_id,b.op,b.value))
             if pending_cache:app.state.catalog_service.save_entries(c,pending_cache)
             if json.dumps(draft(c,u))!=before:raise HTTPException(409,'另一端刚刚修改了草稿，请刷新重试')
-            c.execute("INSERT OR REPLACE INTO drafts VALUES(?,?)",(u['id'],json.dumps(s)));return s
+            pack_profiles.save(c,u['id'],s);return s
     @app.post('/api/pack/export')
-    def export(u=Depends(current)):
+    def export(u=Depends(current),profile_id:int | None=Query(default=None,ge=0,le=pack_profiles.MAX_ID)):
         with db.connect() as c:
             s=draft(c,u);cat={**allmods(c),**s.get('pins',{})}
+            pack_profiles.require_current(s,profile_id)
             if not s['mods']:fail('当前整合包为空')
             m=dict(formatVersion=1,game='minecraft',name='Block Atlas Survival',versionId='1.0',dependencies={'minecraft':'1.20.1','fabric-loader':'0.19.4'},files=[cat[k]['file'] for k in s['mods']]);code=secrets.token_urlsafe(12)
             c.execute("DELETE FROM bundles WHERE until<?",(int(time.time()),));c.execute("INSERT INTO bundles VALUES(?,?,?)",(code,json.dumps(m),int(time.time())+86400));return {'code':code,'url':'/download/'+code}

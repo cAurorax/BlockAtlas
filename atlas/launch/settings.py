@@ -207,6 +207,7 @@ class LaunchInput(BaseModel):
     height: int = Field(default=0)
     java_path: str = Field(default="", max_length=500)
     username: str = Field(default="", max_length=16)
+    trial_profile_id: int | None = Field(default=None, ge=0, le=2**63 - 1)
 
 
 class JavaScanInput(BaseModel):

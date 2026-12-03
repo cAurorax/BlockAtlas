@@ -175,7 +175,11 @@ async function renderView() {
   document.title=(titles[state.view]||"玩家端")+" · 方块工坊";
   try {
     await {
-      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,bench:benchView,launch:()=>launchView({api,toast}), feed: feedView,
+      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,bench:benchView,launch:()=>{
+        const trialProfileId=state.trialProfileId ?? null;
+        state.trialProfileId=null;
+        return launchView({api,toast,trialProfileId});
+      }, feed: feedView,
       mine: feedView,
       friendsFeed: feedView,
       friends: friendsView,
@@ -867,7 +871,7 @@ async function libraryView(){
    const slug=b.dataset.quickAdd,orig=b.textContent;
    b.disabled=true;b.textContent='解析依赖中…';
    try{
-    const out=await api('/library/quick-add',{method:'POST',body:{slug}});
+    const out=await api('/library/quick-add',{method:'POST',body:{slug,profile_id:packData.profile_id}});
     draftMods=new Set(out.mods||[...draftMods,slug]);
     syncDraftButtons();
     toast(out.auto_deps?.length?`已加入 ${out.added}（自动补齐依赖：${out.auto_deps.join('、')}）`:out.last);
@@ -978,7 +982,17 @@ async function libraryView(){
  await loadDiscover('','');
 }
 async function benchView(){
- const [s,rows]=await Promise.all([api('/pack'),api('/library')]);const dict=Object.fromEntries(rows.map(x=>[x.slug,x]));
+ const [s,rows,profiles]=await Promise.all([api('/pack'),api('/library'),api('/pack/drafts')]);
+ if(state.view!=='bench')return;
+
+ const dict=Object.fromEntries(rows.map(x=>[x.slug,x]));
+ const profileOptions=profiles.items.map(item=>`<option value="${item.id}" ${item.id===s.profile_id?'selected':''}>${esc(item.name)}</option>`).join('');
+ const profileControls=`<section class="panel pack-profiles" aria-label="草稿管理">
+   <label for="pack-profile">当前草稿</label><select id="pack-profile">${profileOptions}</select>
+   <button class="small ghost" id="new-pack-profile">新建草稿</button>
+   <button class="small ghost" id="copy-pack-profile">复制草稿</button>
+   <button class="small" id="trial-pack-profile">独立试玩</button>
+ </section>`;
  const choices = s.recommendations || (s.recommendation ? [s.recommendation] : []);
  const cards = choices.map((item,index)=>{
    const added = s.mods.includes(item.slug);
@@ -990,11 +1004,43 @@ async function benchView(){
    const showCards = choiceList && index===latestList;
    return `<p><b>你：</b>${esc(question)}<br>工坊：${showCards?'':esc(answer).replaceAll("\n","<br>")}</p>${showCards?choiceList:''}`;
  }).join('');
- $('#content').innerHTML=head('我的整合包','私人草稿 · Java 1.20.1 / Fabric 0.19.4','<button id="pack-export">生成最终包 ↓</button> <button class="small ghost" id="share-pack">分享给好友</button>')+`<div class="pack-origin"><b>草稿来源 · ${esc(s.origin?.label||"初始轻量生存包")}</b><small>新增：${esc(s.diff?.added.join("、")||"无")}　移除：${esc(s.diff?.removed.join("、")||"无")}</small></div><div class="benches"><section class="panel"><h3>组件清单 · ${s.mods.length}</h3>${s.mods.map(k=>`<div class="packrow"><img src="${asset(dict[k]?.icon)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(dict[k]?.title||k)}<small>${esc(dict[k]?.version||'')}</small></strong><button class="small ghost" data-op="${s.locks.includes(k)?'unlock':'lock'}" data-k="${esc(k)}">${s.locks.includes(k)?'已锁定':'锁定'}</button><button class="small ghost" data-op="remove" data-k="${esc(k)}">移除</button></div>`).join('')||'还没有组件'}<p>改动：${esc(s.last)}</p><button class="small ghost" data-op="undo" ${s.history.length?'':'disabled'}>撤销上一轮</button> <button id="go-library" class="small ghost">发现更多 Mod</button></section><section class="panel"><h3>AI 对话改包 <small>${s.online?'在线模型':'离线指令 + 联网查库'}</small></h3>${messages}${latestList===-1?choiceList:''}<form id="adjust"><label>想找什么，或怎么改包？</label><input name="q" required maxlength="400" placeholder="${s.online?'例如：找一个只显示小地图的 Mod':'例如：加上配方查询'}"><button type="submit">发送</button></form><p class="hint">${s.online?'问「推荐一个小地图」会先显示理由，由你点加入。说「帮我选一个小地图并加入」会直接修改草稿。':'离线模式支持添加、移除、锁定与撤销。'}<br><a href="#ai" class="ai-inline">查看 AI 模型与配置入口 →</a></p></section></div>`;
+ $('#content').innerHTML=head('我的整合包','私人草稿 · Java 1.20.1 / Fabric 0.19.4','<button id="pack-export">生成最终包 ↓</button> <button class="small ghost" id="share-pack">分享给好友</button>')+profileControls+`<div class="pack-origin"><b>草稿来源 · ${esc(s.origin?.label||"初始轻量生存包")}</b><small>新增：${esc(s.diff?.added.join("、")||"无")}　移除：${esc(s.diff?.removed.join("、")||"无")}</small></div><div class="benches"><section class="panel"><h3>组件清单 · ${s.mods.length}</h3>${s.mods.map(k=>`<div class="packrow"><img src="${asset(dict[k]?.icon)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(dict[k]?.title||k)}<small>${esc(dict[k]?.version||'')}</small></strong><button class="small ghost" data-op="${s.locks.includes(k)?'unlock':'lock'}" data-k="${esc(k)}">${s.locks.includes(k)?'已锁定':'锁定'}</button><button class="small ghost" data-op="remove" data-k="${esc(k)}">移除</button></div>`).join('')||'还没有组件'}<p>改动：${esc(s.last)}</p><button class="small ghost" data-op="undo" ${s.history.length?'':'disabled'}>撤销上一轮</button> <button id="go-library" class="small ghost">发现更多 Mod</button></section><section class="panel"><h3>AI 对话改包 <small>${s.online?'在线模型':'离线指令 + 联网查库'}</small></h3>${messages}${latestList===-1?choiceList:''}<form id="adjust"><label>想找什么，或怎么改包？</label><input name="q" required maxlength="400" placeholder="${s.online?'例如：找一个只显示小地图的 Mod':'例如：加上配方查询'}"><button type="submit">发送</button></form><p class="hint">${s.online?'问「推荐一个小地图」会先显示理由，由你点加入。说「帮我选一个小地图并加入」会直接修改草稿。':'离线模式支持添加、移除、锁定与撤销。'}<br><a href="#ai" class="ai-inline">查看 AI 模型与配置入口 →</a></p></section></div>`;
+ const profilePicker=$('#pack-profile');
+ profilePicker.onchange=async()=>{
+   profilePicker.disabled=true;
+   try{
+     await api('/pack/drafts/'+profilePicker.value+'/activate',{method:'POST'});
+     await benchView();
+   }catch(e){
+     profilePicker.value=String(s.profile_id);
+     toast(e.message);
+   }finally{profilePicker.disabled=false}
+ };
+ function showProfileForm(copy){
+   openModal(copy?'复制草稿':'新建草稿',`<form id="pack-profile-form">
+     <label for="pack-profile-name">草稿名称</label><input id="pack-profile-name" name="name" maxlength="40" required>
+     <p class="hint">${copy?'复制当前 Mod、锁定状态及指定版本。':'从包含 Fabric API 和 Sodium 的基础配置开始。'}</p>
+     <button type="submit">${copy?'复制并切换':'新建并切换'}</button>
+   </form>`);
+   $('#pack-profile-name').focus();
+   $('#pack-profile-form').onsubmit=async e=>{
+     e.preventDefault();
+     const form=e.currentTarget, button=form.querySelector('button');
+     button.disabled=true;
+     try{
+       await api('/pack/drafts',{method:'POST',body:{name:form.elements.name.value,copy_current:copy,source_id:s.profile_id}});
+       modal.close();
+       await benchView();
+     }catch(error){toast(error.message)}finally{button.disabled=false}
+   };
+ }
+ $('#new-pack-profile').onclick=()=>showProfileForm(false);
+ $('#copy-pack-profile').onclick=()=>showProfileForm(true);
+ $('#trial-pack-profile').onclick=()=>{state.trialProfileId=s.profile_id;navigate('launch')};
  $('#go-library').onclick=()=>navigate('library');let pendingRequest;
  async function act(op,value=''){
    if(!pendingRequest || pendingRequest.op!==op || pendingRequest.value!==value){
-     pendingRequest={op,value,request_id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')};
+     pendingRequest={op,value,profile_id:s.profile_id,request_id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')};
    }
    try{await api('/pack/action',{method:'POST',body:pendingRequest});await benchView()}catch(e){toast(e.message)}
  }
@@ -1007,7 +1053,7 @@ async function benchView(){
    send.textContent='处理中…';
    try{await act('chat',form.elements.q.value)}finally{send.disabled=false;send.textContent='发送'}
  };
- $('#share-pack').onclick=()=>openSharePackTo().catch(e=>toast(e.message));$('#pack-export').onclick=async()=>{try{const x=await api('/pack/export',{method:'POST'});openModal('已生成整合包',`<p>取包码（24 小时有效）</p><h2>${esc(x.code)}</h2><p>电脑上打开 <a href="/pickup">取包页</a>，或直接下载。</p><a class="download" download href="${esc(x.url)}">下载最终 .mrpack ↓</a><p class="hint">启动器首次安装需要联网获取对应版本。取包码仅分享给需要的人。</p>`)}catch(e){toast(e.message)}}}
+ $('#share-pack').onclick=()=>openSharePackTo().catch(e=>toast(e.message));$('#pack-export').onclick=async()=>{try{const x=await api('/pack/export?profile_id='+s.profile_id,{method:'POST'});openModal('已生成整合包',`<p>取包码（24 小时有效）</p><h2>${esc(x.code)}</h2><p>电脑上打开 <a href="/pickup">取包页</a>，或直接下载。</p><a class="download" download href="${esc(x.url)}">下载最终 .mrpack ↓</a><p class="hint">启动器首次安装需要联网获取对应版本。取包码仅分享给需要的人。</p>`)}catch(e){toast(e.message)}}}
 
 
 try {

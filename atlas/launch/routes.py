@@ -15,7 +15,7 @@ from fastapi import Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 
 from backend.security import now
-from .. import ai_settings
+from .. import ai_settings, pack_profiles
 from . import (
     diagnosis,
     dialogs,
@@ -27,6 +27,7 @@ from . import (
     runtime,
     settings as settings_store,
     spec,
+    trial,
 )
 
 
@@ -51,6 +52,7 @@ def _require_loopback(request: Request) -> None:
 
 
 def install(app, db, current, admin, get_post, draft):
+    launch_lock = threading.Lock()
     with db.connect() as c:
         c.executescript(settings_store.SCHEMA)
         settings_store.ensure_columns(c)
@@ -60,7 +62,9 @@ def install(app, db, current, admin, get_post, draft):
     @app.get("/api/launch/settings")
     def read_settings(user=Depends(current)):
         with db.connect() as c:
-            stats = runtime.mod_stats(c, draft, user)
+            state = draft(c, user)
+            stats = runtime.mod_stats(c, lambda *_: state, user)
+            profile_id = state["profile_id"]
             settings = settings_store.load_settings(c, user["id"])
             machine = ram.machine_info()
             ceiling = ram.memory_ceiling(machine)
@@ -74,6 +78,8 @@ def install(app, db, current, admin, get_post, draft):
                 "java": java_env.java_catalog(c),
                 "state": runtime.install_state(),
                 "mods": stats,
+                "trial": {"profile_id": profile_id, "name": pack_profiles.profile_name(c, user["id"], profile_id),
+                          "mod_count": len(state["mods"])},
                 "limits": {
                     "memory_min": spec.MEMORY_MIN,
                     "memory_max": ceiling,
@@ -192,6 +198,10 @@ def install(app, db, current, admin, get_post, draft):
     @app.post("/api/launch/start")
     def start(request: Request, body: settings_store.LaunchInput, user=Depends(current)):
         _require_loopback(request)
+        with launch_lock:
+            return start_game(body, user)
+
+    def start_game(body, user):
         if game_proc.GAMES.running():
             raise HTTPException(409, "已有游戏在运行，请先停止")
         state = runtime.install_state()
@@ -199,6 +209,8 @@ def install(app, db, current, admin, get_post, draft):
             raise HTTPException(409, state["detail"])
         with db.connect() as c:
             stored = settings_store.load_settings(c, user["id"])
+            selected = draft(c, user)
+            pack_profiles.require_current(selected, body.trial_profile_id)
             java = java_env.resolve_java(c, body.java_path or stored["java_path"])
             if not java:
                 raise HTTPException(
@@ -225,8 +237,21 @@ def install(app, db, current, admin, get_post, draft):
         if not spec.USERNAME_RE.fullmatch(settings["username"]):
             raise HTTPException(422, "离线用户名需为 1-16 位字母、数字或下划线")
 
+        game_directory = spec.minecraft_dir()
+        trial_name = None
+        trial_mod_count = None
+        if body.trial_profile_id is not None:
+            with db.connect() as c:
+                catalog = app.state.catalog_service.list_cached(c)
+                trial_name = pack_profiles.profile_name(c, user["id"], body.trial_profile_id)
+            files = trial.manifest(selected, catalog)
+            game_directory = trial.prepare(user["id"], body.trial_profile_id, files)
+            trial_mod_count = len(files)
         with db.connect() as c:
-            command, effective = runtime.build_command(c, settings, draft, java, user)
+            command, effective = runtime.build_command(c, settings, draft, java, user,
+                                                       game_dir=game_directory, trial_mod_count=trial_mod_count)
+        if trial_name is not None:
+            effective["trial"] = {"name": trial_name, "profile_id": body.trial_profile_id}
         executable = Path(command[0]) if command else None
         if executable and executable.is_absolute() and not executable.is_file():
             raise HTTPException(409, f"Java 不存在：{executable}")
@@ -253,7 +278,7 @@ def install(app, db, current, admin, get_post, draft):
             )
             process = subprocess.Popen(
                 command,
-                cwd=str(spec.minecraft_dir()),
+                cwd=str(game_directory),
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
             )

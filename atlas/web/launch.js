@@ -11,7 +11,7 @@ const esc = (value) =>
 
 const megabyte = (value) => `${Math.round(Number(value || 0) / 1024)} GB`;
 
-export async function launchView({ api, toast }) {
+export async function launchView({ api, toast, trialProfileId = null }) {
   const root = document.querySelector("#content");
   if (!root) return;
 
@@ -26,6 +26,8 @@ export async function launchView({ api, toast }) {
   let logLines = 0;
   let logBusy = false;
   let aiBusy = false;
+  let trialMode = trialProfileId !== null;
+  let changingGame = false;
   let shownFailureStamp = sessionStorage.getItem("atlas.launch.failure") || "";
   const LOG_LINE_CAP = 2000;
 
@@ -47,6 +49,10 @@ export async function launchView({ api, toast }) {
     const mine = ++epoch;
     const data = await api("/launch/settings");
     if (mine !== epoch || !root.isConnected) return;
+    if (!boot && trialMode && data.trial?.profile_id !== trialProfileId) {
+      trialMode = false;
+      toast('当前草稿已切换，请返回工作台确认试玩草稿');
+    }
     boot = data;
     if (!draft) draft = { ...data.settings };
     if (!draft.java_path) draft.java_path = preferJava(data.java);
@@ -168,13 +174,23 @@ export async function launchView({ api, toast }) {
     const version = boot?.pinned || {};
     const limits = boot?.limits || {};
     const recommendation = boot?.recommendation || {};
-    root.innerHTML = `<div class="page-head"><div><h1>启动游戏</h1><p>版本固定为 Minecraft ${esc(version.minecraft)} · ${esc(version.loader)} ${esc(version.loader_version)}。这里只调整启动方式，不改游戏内容。</p></div></div>
+    root.innerHTML = `<div class="page-head"><div><h1>启动游戏</h1><p>版本固定为 Minecraft ${esc(version.minecraft)} · ${esc(version.loader)} ${esc(version.loader_version)}。可以常规启动，也可以独立试玩当前草稿。</p></div></div>
       <div class="launch-layout">
         <section class="launch-card">
           <h2>启动配置 ${installBadge()}</h2>
           <p class="launch-sub">设置会按账号保存，下次进入自动带回。</p>
           <div class="launch-pin"><span>MINECRAFT ${esc(version.minecraft)}</span><span>${esc((version.loader || "").toUpperCase())} ${esc(version.loader_version)}</span><span>${esc(boot?.mods?.planning_count ?? 0)} 个 Mod</span></div>
           <div id="lv-install-slot">${installMarkup()}</div>
+          ${boot?.trial ? `<div class="launch-section">
+            <h3>启动方式</h3>
+            <div class="launch-field"><label for="lv-mode">游戏实例</label>
+              <select id="lv-mode">
+                <option value="normal" ${trialMode ? "" : "selected"}>常规启动</option>
+                <option value="trial" ${trialMode ? "selected" : ""}>独立试玩 · ${esc(boot.trial.name)}</option>
+              </select>
+            </div>
+            <p class="hint">独立试玩将准备当前草稿的 ${esc(boot.trial.mod_count)} 个 Mod，使用此草稿自己的 Mod、存档和配置目录。</p>
+          </div>` : ""}
           ${memoryMarkup(data, recommendation, limits)}
           ${windowMarkup(data, limits)}
           ${javaMarkup(data, boot?.java || [])}
@@ -846,7 +862,7 @@ export async function launchView({ api, toast }) {
   function syncToggle() {
     const button = root.querySelector("#lv-toggle");
     const note = root.querySelector("#lv-dock-note");
-    if (!button) return;
+    if (!button || changingGame) return;
     const running = Boolean(status?.running);
     const game = status?.game;
     if (running) {
@@ -854,10 +870,10 @@ export async function launchView({ api, toast }) {
       button.className = "danger";
       button.disabled = false;
       if (note)
-        note.textContent = `PID ${game.pid} · ${game.settings?.memory_mb ?? ""} MB · ${game.settings?.width ?? ""}×${game.settings?.height ?? ""}`;
+        note.textContent = `${game.settings?.trial ? '试玩 · ' + game.settings.trial.name + ' · ' : ''}PID ${game.pid} · ${game.settings?.memory_mb ?? ""} MB · ${game.settings?.width ?? ""}×${game.settings?.height ?? ""}`;
       return;
     }
-    button.textContent = "启动游戏";
+    button.textContent = trialMode ? "启动试玩" : "启动游戏";
     button.className = "";
     button.disabled = !state().launchable;
     if (note)
@@ -1061,13 +1077,21 @@ export async function launchView({ api, toast }) {
         }
       };
 
+    const mode = root.querySelector("#lv-mode");
+    if (mode) mode.onchange = () => {
+      trialMode = mode.value === "trial";
+      syncToggle();
+    };
+
     // One dock button drives both start and stop; the label decides the action.
     const toggle = root.querySelector("#lv-toggle");
     if (toggle)
       toggle.onclick = async () => {
         const stopping = Boolean(status?.running);
+        changingGame = true;
         toggle.disabled = true;
-        toggle.textContent = stopping ? "正在停止…" : "正在启动…";
+        if (mode) mode.disabled = true;
+        toggle.textContent = stopping ? "正在停止…" : trialMode ? "正在准备试玩 Mod…" : "正在启动…";
         try {
           if (stopping) {
             const result = await api("/launch/stop", { method: "POST" });
@@ -1082,6 +1106,7 @@ export async function launchView({ api, toast }) {
                 height: draft.height,
                 java_path: draft.java_path,
                 username: draft.username,
+                trial_profile_id: trialMode ? boot.trial.profile_id : null,
               },
             });
             toast(`已启动，PID ${result.game.pid}`);
@@ -1090,8 +1115,13 @@ export async function launchView({ api, toast }) {
         } catch (error) {
           toast(error.message);
         }
-        await refreshStatus();
-        syncToggle();
+        try {
+          await refreshStatus();
+        } finally {
+          changingGame = false;
+          if (mode) mode.disabled = false;
+          syncToggle();
+        }
       };
   }
 

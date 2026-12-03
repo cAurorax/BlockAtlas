@@ -242,12 +242,12 @@ def mod_stats(c=None, draft=None, user=None) -> dict:
     }
 
 
-def build_command(c, settings: dict, draft, java: str, user=None) -> tuple[list[str], dict]:
+def build_command(c, settings: dict, draft, java: str, user=None, *, game_dir=None, trial_mod_count=None) -> tuple[list[str], dict]:
     """Assemble the launch command and the effective settings behind it."""
     mcl = spec._mcl()
-    stats = mod_stats(c, draft, user)
+    mod_count = mod_stats(c, draft, user)["planning_count"] if trial_mod_count is None else trial_mod_count
     if settings["memory_mode"] == "auto":
-        plan = ram.recommend_memory(stats["planning_count"])
+        plan = ram.recommend_memory(mod_count)
         memory = int(plan["suggested_mb"])
     else:
         memory = int(settings["memory_mb"])
@@ -261,7 +261,7 @@ def build_command(c, settings: dict, draft, java: str, user=None) -> tuple[list[
         "username": username,
         "uuid": spec.offline_uuid(username),
         "token": "",
-        "gameDirectory": str(spec.minecraft_dir()),
+        "gameDirectory": str(spec.minecraft_dir() if game_dir is None else game_dir),
         "launcherName": "BlockAtlas",
         "launcherVersion": "1.0",
         "customResolution": True,
@@ -278,7 +278,7 @@ def build_command(c, settings: dict, draft, java: str, user=None) -> tuple[list[
     effective = {
         "memory_mb": memory,
         "memory_mode": settings["memory_mode"],
-        "mod_count": stats["planning_count"],
+        "mod_count": mod_count,
         "width": int(settings["width"]),
         "height": int(settings["height"]),
         "jvm_args": custom_jvm,
