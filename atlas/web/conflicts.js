@@ -73,6 +73,43 @@ function summaryBlock(graph) {
     .join('')}</div>`;
 }
 
+function reportPayload(graph) {
+  const mods = graph.nodes
+    .filter((node) => node.in_draft)
+    .map((node) => ({
+      slug: node.slug,
+      title: node.title,
+      version: node.version,
+      icon: node.icon,
+    }));
+  const issues = graph.draft_conflicts.map((edge) => ({
+    ...edge,
+    drop: edge.b,
+    drop_title: edge.b_title,
+  }));
+  for (const risk of graph.risks) {
+    if (!mods.some((mod) => mod.slug === risk.slug)) {
+      mods.push({ slug: risk.slug, title: risk.title });
+    }
+    issues.push({
+      a: risk.with,
+      b: risk.slug,
+      a_title: risk.with_title,
+      b_title: risk.title,
+      drop: risk.slug,
+      drop_title: risk.title,
+    });
+  }
+  const count = graph.draft_conflicts.length || graph.risks.length;
+  return {
+    title: `冲突报告 · ${count} 组`,
+    detail: count ? '按建议处理后导入，避免把冲突带进草稿。' : '当前草稿没有冲突或风险。',
+    mods,
+    issues,
+    summary: graph.summary,
+  };
+}
+
 function issuesBlock(graph) {
   const rows = [];
   for (const edge of graph.draft_conflicts) {
@@ -103,10 +140,12 @@ function issuesBlock(graph) {
 
 export async function openConflictGraph() {
   const graph = await api('/conflicts');
+  const report = reportPayload(graph);
   openModal(
     '冲突图',
     `<p class="hint">红色连线＝声明互斥；灰色虚线＝必需依赖。绿点是草稿里的组件，红点是当前已经构成冲突的两个组件。</p>
      ${summaryBlock(graph)}
+     <div class="conflict-actions"><button class="small ghost" id="send-conflict" type="button">把冲突报告发到聊天</button></div>
      <div class="conflict-canvas">${render(graph)}</div>
      <div class="conflict-detail" id="conflict-detail"><p class="hint">点一个节点看它的依赖与冲突。</p></div>
      <h4>待处理</h4>
@@ -114,6 +153,14 @@ export async function openConflictGraph() {
   );
   const modal = document.querySelector('#modal');
   const detail = modal.querySelector('#conflict-detail');
+  modal.querySelector('#send-conflict').onclick = async () => {
+    try {
+      const { sendConflictCard } = await import('./chat.js');
+      await sendConflictCard(report);
+    } catch (error) {
+      toast(error.message);
+    }
+  };
   modal.querySelectorAll('.node').forEach((node) => {
     const show = () => {
       const info = graph.nodes.find((n) => n.slug === node.dataset.slug);
