@@ -531,7 +531,12 @@ async function showComments(id) {
   }
 }
 async function friendsView() {
-  const [list, rooms] = await Promise.all([api("/friends"), api("/rooms").catch(() => [])]);
+  const [list, rooms, threads] = await Promise.all([
+    api("/friends"),
+    api("/rooms").catch(() => []),
+    api("/chat/threads").catch(() => []),
+  ]);
+  const unreadByUid = Object.fromEntries((threads || []).map((t) => [t.user.id, t.unread]));
   $("#content").innerHTML =
     head("好友", "", '<button id="new-room">＋ 创建群聊</button>') +
     (rooms.length
@@ -542,7 +547,7 @@ async function friendsView() {
           )
           .join("")}</div></section>`
       : "") +
-    `<div class="split"><div class="panel"><h3>好友与申请</h3>${list.length ? list.map((f) => `<div class="friend"><img class="avatar avatar-pic" src="${avatarUrl(f.other_id)}" alt=""><div class="info"><strong>${esc(f.nickname)}</strong><small>@${esc(f.username)} · ${f.status === "accepted" ? "已成为好友" : f.requester === state.user.id ? "等待对方确认" : "请求添加你为好友"}</small></div>${f.status === "pending" && f.receiver === state.user.id ? `<button class="small" data-accept="${f.id}">接受</button>` : ""}${f.status === "accepted" ? `<button class="small" data-chat="${f.other_id}" data-nickname="${esc(f.nickname)}">聊天</button>` : ""}<button class="small ghost" data-remove-friend="${f.id}">${f.status === "accepted" ? "移除" : f.receiver === state.user.id ? "拒绝" : "取消"}</button></div>`).join("") : '<p class="muted">还没有好友，试试搜索用户名。</p>'}</div><div class="panel"><h3>发现朋友</h3><form id="find-friend" class="filter"><input name="q" placeholder="搜索昵称或用户名" aria-label="搜索好友"><button>搜索</button></form><div id="friend-results"><p class="hint">演示账号：alice、bob、carol。</p></div></div></div>`;
+    `<div class="split"><div class="panel"><h3>好友与申请</h3>${list.length ? list.map((f) => `<div class="friend"><img class="avatar avatar-pic" src="${avatarUrl(f.other_id)}" alt=""><div class="info"><strong>${esc(f.nickname)}</strong><small>@${esc(f.username)} · ${f.status === "accepted" ? "已成为好友" : f.requester === state.user.id ? "等待对方确认" : "请求添加你为好友"}</small></div>${f.status === "pending" && f.receiver === state.user.id ? `<button class="small" data-accept="${f.id}">接受</button>` : ""}${f.status === "accepted" ? `<button class="small" data-chat="${f.other_id}" data-nickname="${esc(f.nickname)}">聊天${unreadByUid[f.other_id] ? `<span class="unread-dot">${unreadByUid[f.other_id]}</span>` : ""}</button>` : ""}<button class="small ghost" data-remove-friend="${f.id}">${f.status === "accepted" ? "移除" : f.receiver === state.user.id ? "拒绝" : "取消"}</button></div>`).join("") : '<p class="muted">还没有好友，试试搜索用户名。</p>'}</div><div class="panel"><h3>发现朋友</h3><form id="find-friend" class="filter"><input name="q" placeholder="搜索昵称或用户名" aria-label="搜索好友"><button>搜索</button></form><div id="friend-results"><p class="hint">演示账号：alice、bob、carol。</p></div></div></div>`;
   document.querySelectorAll("[data-accept]").forEach(
     (b) =>
       (b.onclick = async () => {
