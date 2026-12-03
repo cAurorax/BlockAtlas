@@ -4814,3 +4814,29 @@ img[src^="/api/avatars/"],
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.chat-search-row,
+.mention-picker {
+  background: var(--paper) !important;
+}
+
+.chat-search {
+  background: var(--surface-2) !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+
+.mention {
+  background: var(--green-soft) !important;
+  color: var(--green-bright) !important;
+}
+
+:where([data-theme="light"]) .mention {
+  color: var(--green) !important;
+}
+
+.msg.sending {
+  background: var(--surface-2) !important;
+  color: var(--ink-soft) !important;
+  border-color: var(--line-strong) !important;
+}

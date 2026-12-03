@@ -83,6 +83,14 @@ class RoomAdd(BaseModel):
     uid: int
 
 
+class ConflictCard(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    detail: str = Field(default="", max_length=500)
+    mods: list[dict] = Field(default_factory=list, max_length=100)
+    issues: list[dict] = Field(default_factory=list, max_length=20)
+    summary: dict = Field(default_factory=dict)
+
+
 def install(app, db, current, all_mods, draft_of, merge_shared):
     with db.connect() as con:
         con.executescript(SCHEMA)
@@ -192,6 +200,34 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
             raise HTTPException(422, "没有可补齐的组件")
         return merge_shared(con, user, picked, label)
 
+    def import_conflict(con, user, payload, fallback_label):
+        """Import a conflict report safely, then report the re-checked graph."""
+        from .conflicts import build as build_graph
+
+        catalog = all_mods(con)
+        slugs = list(
+            dict.fromkeys(m["slug"] for m in (payload.get("mods") or []) if m.get("slug"))
+        )
+        preferred_drop = {
+            str(issue.get("drop"))
+            for issue in (payload.get("issues") or [])
+            if isinstance(issue, dict) and issue.get("drop")
+        }
+        report = build_graph(catalog, slugs)
+        for edge in report["draft_conflicts"]:
+            drop = (
+                edge["b"]
+                if edge["b"] in preferred_drop
+                else edge["a"] if edge["a"] in preferred_drop else edge["b"]
+            )
+            if drop in slugs:
+                slugs.remove(drop)
+        merged = merge_shared(con, user, slugs, payload.get("label") or fallback_label)
+        after = build_graph(catalog, draft_of(con, user)["mods"])
+        merged["check"] = after["summary"]
+        merged["detail"] = payload.get("detail") or ""
+        return merged
+
     @app.get("/api/chat/threads")
     def threads(user=Depends(current)):
         with db.connect() as con:
@@ -295,7 +331,12 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
         with db.connect() as con:
             guard(con, user, uid)
             row = con.execute("SELECT * FROM chat WHERE id=?", (mid,)).fetchone()
-            if not row or row["kind"] != "pack" or row["sender"] != uid or row["receiver"] != user["id"]:
+            if (
+                not row
+                or row["kind"] not in ("pack", "conflict")
+                or row["sender"] != uid
+                or row["receiver"] != user["id"]
+            ):
                 raise HTTPException(404, "这个整合包分享不存在")
             return pack_diff(con, user, json.loads(row["payload"] or "{}"))
 
@@ -304,10 +345,71 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
         with db.connect() as con:
             guard(con, user, uid)
             row = con.execute("SELECT * FROM chat WHERE id=?", (mid,)).fetchone()
-            if not row or row["kind"] != "pack" or row["sender"] != uid or row["receiver"] != user["id"]:
+            if (
+                not row
+                or row["kind"] not in ("pack", "conflict")
+                or row["sender"] != uid
+                or row["receiver"] != user["id"]
+            ):
                 raise HTTPException(404, "这个整合包分享不存在")
             payload = json.loads(row["payload"] or "{}")
             return fill_pick(con, user, payload, body.slugs, payload.get("label") or "好友分享")
+
+    @app.post("/api/chat/{uid}/conflict")
+    def share_conflict(uid: int, body: ConflictCard, user=Depends(current)):
+        with db.connect() as con:
+            guard(con, user, uid)
+            payload = {
+                "label": body.title,
+                "detail": body.detail,
+                "mods": body.mods,
+                "issues": body.issues,
+                "summary": body.summary,
+            }
+            row = insert(
+                con,
+                user["id"],
+                uid,
+                "conflict",
+                body.detail or "发来一份冲突报告",
+                payload,
+            )
+            return row_out(row, user["id"])
+
+    @app.post("/api/chat/{uid}/conflict/{mid}/import")
+    def import_conflict_card(uid: int, mid: int, user=Depends(current)):
+        with db.connect() as con:
+            guard(con, user, uid)
+            row = con.execute("SELECT * FROM chat WHERE id=?", (mid,)).fetchone()
+            if (
+                not row
+                or row["kind"] != "conflict"
+                or row["sender"] != uid
+                or row["receiver"] != user["id"]
+            ):
+                raise HTTPException(404, "这份冲突报告不存在")
+            payload = json.loads(row["payload"] or "{}")
+            return import_conflict(con, user, payload, "冲突报告")
+
+    @app.post("/api/chat/{uid}/pin/{mid}")
+    def pin_message(uid: int, mid: int, user=Depends(current)):
+        with db.connect() as con:
+            guard(con, user, uid)
+            row = con.execute(
+                "SELECT * FROM chat WHERE id=? AND ((sender=? AND receiver=?)"
+                " OR (sender=? AND receiver=?))",
+                (mid, user["id"], uid, uid, user["id"]),
+            ).fetchone()
+            if not row:
+                raise HTTPException(404, "消息不存在")
+            payload = json.loads(row["payload"] or "{}")
+            payload["pinned"] = not payload.get("pinned")
+            con.execute(
+                "UPDATE chat SET payload=? WHERE id=?",
+                (json.dumps(payload, ensure_ascii=False), mid),
+            )
+            updated = con.execute("SELECT * FROM chat WHERE id=?", (mid,)).fetchone()
+            return row_out(updated, user["id"])
 
     # ---------------------------------------------------------------- 群聊
     def snapshot(con, user):
@@ -457,6 +559,52 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
             payload = {"address": body.address.strip(), "note": body.note.strip()}
             return out(room_say(con, rid, user["id"], "invite", "邀请一起玩", payload), user["id"])
 
+    @app.post("/api/rooms/{rid}/conflict")
+    def room_share_conflict(rid: int, body: ConflictCard, user=Depends(current)):
+        with db.connect() as con:
+            room_of(con, rid, user["id"])
+            payload = {
+                "label": body.title,
+                "detail": body.detail,
+                "mods": body.mods,
+                "issues": body.issues,
+                "summary": body.summary,
+            }
+            row = room_say(
+                con, rid, user["id"], "conflict", body.detail or "分享了一份冲突报告", payload
+            )
+            return out(row, user["id"])
+
+    @app.post("/api/rooms/{rid}/conflict/{mid}/import")
+    def room_import_conflict(rid: int, mid: int, user=Depends(current)):
+        with db.connect() as con:
+            room_of(con, rid, user["id"])
+            row = con.execute(
+                "SELECT * FROM room_messages WHERE id=? AND room=?", (mid, rid)
+            ).fetchone()
+            if not row or row["kind"] != "conflict":
+                raise HTTPException(404, "这份冲突报告不存在")
+            payload = json.loads(row["payload"] or "{}")
+            return import_conflict(con, user, payload, "群聊冲突报告")
+
+    @app.post("/api/rooms/{rid}/pin/{mid}")
+    def room_pin(rid: int, mid: int, user=Depends(current)):
+        with db.connect() as con:
+            room_of(con, rid, user["id"])
+            row = con.execute(
+                "SELECT * FROM room_messages WHERE id=? AND room=?", (mid, rid)
+            ).fetchone()
+            if not row:
+                raise HTTPException(404, "消息不存在")
+            payload = json.loads(row["payload"] or "{}")
+            payload["pinned"] = not payload.get("pinned")
+            con.execute(
+                "UPDATE room_messages SET payload=? WHERE id=?",
+                (json.dumps(payload, ensure_ascii=False), mid),
+            )
+            updated = con.execute("SELECT * FROM room_messages WHERE id=?", (mid,)).fetchone()
+            return out(updated, user["id"])
+
     @app.post("/api/rooms/{rid}/pack/{mid}/import")
     def room_import(rid: int, mid: int, user=Depends(current)):
         with db.connect() as con:
@@ -473,7 +621,7 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
         with db.connect() as con:
             room_of(con, rid, user["id"])
             row = con.execute("SELECT * FROM room_messages WHERE id=? AND room=?", (mid, rid)).fetchone()
-            if not row or row["kind"] != "pack":
+            if not row or row["kind"] not in ("pack", "conflict"):
                 raise HTTPException(404, "这个整合包分享不存在")
             return pack_diff(con, user, json.loads(row["payload"] or "{}"))
 
@@ -482,7 +630,7 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
         with db.connect() as con:
             room_of(con, rid, user["id"])
             row = con.execute("SELECT * FROM room_messages WHERE id=? AND room=?", (mid, rid)).fetchone()
-            if not row or row["kind"] != "pack":
+            if not row or row["kind"] not in ("pack", "conflict"):
                 raise HTTPException(404, "这个整合包分享不存在")
             payload = json.loads(row["payload"] or "{}")
             return fill_pick(con, user, payload, body.slugs, payload.get("label") or "群聊分享")
