@@ -6,6 +6,17 @@ import {launchView} from './launch.js';
 import {packCard,packEditor} from './pack-posts.js';
 import {openConflictGraph} from './conflicts.js';
 import {openChat,openRoom,openSharePackTo,openCreateRoom} from './chat.js';
+import {renderPresetBar} from './pack-presets.js';
+import {mountNotificationCenter} from './notifications.js';
+import {renderHealthDashboard} from './pack-health.js';
+import {openCommunityTreeModal} from './pack-tree.js';
+import {renderPortalLeft,renderPortalRight} from './portal-widgets.js';
+import {avatarUrl,bustAvatar,setProfileMap,userProfileMeta} from './avatars.js';
+import {renderSettingsView} from './settings-view.js';
+import {initTheme,initFontScale,toggleTheme,syncThemeButtons,mountVoxelDiorama,mountBrandCube,mountPixelParticles,mountLivingBackdrop,mountTypewriter,bindTiltCards} from './voxel-3d.js';
+initTheme();
+initFontScale();
+mountLivingBackdrop();
 const $ = (selector, root = document) => root.querySelector(selector);
 const app = $("#app");
 const modal = $("#modal");
@@ -25,7 +36,6 @@ const esc = (value) =>
         c
       ],
   );
-const avatarUrl = (uid) => `/static/images/player-${Math.abs(Number(uid) || 0) % 3}.png`;
 const date = (value) =>
   new Date(value).toLocaleString("zh-CN", {
     timeZone: "Asia/Shanghai",
@@ -87,9 +97,15 @@ const brand =
   '<div class="brand">'+mark+'<div>方块工坊<small>BLOCK ATLAS</small></div></div>';
 function loginView(register = false) {
   closeRail();
-  app.innerHTML = `<div class="login"><section class="login-art">${brand}<h1>下一站，<br>你的世界。</h1><p>发现玩法，与朋友分享你的 Minecraft 世界。</p><div class="art-circles"></div></section><section class="login-form"><div><h2>${register ? "注册玩家账号" : "欢迎回来"}</h2><p class="sub">${register ? "创建账号，与朋友分享存档里的故事" : "登录方块工坊，看看今天有什么新鲜事"}</p><form id="login-form"><label for="username">用户名</label><input id="username" name="username" autocomplete="username" placeholder="3–30 位字母、数字或下划线" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+">${register ? '<label for="nickname">昵称</label><input id="nickname" name="nickname" required maxlength="24" placeholder="朋友们怎么称呼你">' : ""}<label for="password">密码</label><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" placeholder="8–72 位密码" required minlength="8" maxlength="72"><div id="login-error"></div><button type="submit">${register ? "注册账号" : "登 录"}　→</button></form><div class="login-switch">${register ? "已有账号？" : "还没有账号？"}<button id="switch-login">${register ? "返回登录" : "立即注册"}</button></div><div class="demo">本地演示账号 <button data-demo="alice">普通用户</button><button data-demo="admin">管理员</button><br>用户 alice / Alice123!　管理员 admin / Admin123!</div></div></section></div>`;
+  document.body.classList.remove("is-feed-hero");
+  app.innerHTML = `<div class="login"><section class="login-art">${brand}<div class="login-hero-copy"><span class="mc-pill">MINECRAFT JAVA 1.20.1 · FABRIC</span><h1>下一站，<br>你的世界。</h1><p>发现玩法，智能组包，与朋友分享你的 Minecraft 世界。</p></div><div class="login-stage" aria-label="3D 方块浮岛展示"></div><div class="art-circles"></div></section><section class="login-form"><div class="login-form-box"><div class="login-top-bar"><span class="eyebrow">BLOCK ATLAS</span><button type="button" class="theme-toggle theme-toggle-pill" data-theme-toggle aria-label="切换明暗主题"></button></div><h2>${register ? "注册玩家账号" : "欢迎回来"}</h2><p class="sub">${register ? "创建账号，与朋友分享存档里的故事" : "登录方块工坊，看看今天有什么新鲜事"}</p><form id="login-form"><label for="username">用户名</label><input id="username" name="username" autocomplete="username" placeholder="3–30 位字母、数字或下划线" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_]+">${register ? '<label for="nickname">昵称</label><input id="nickname" name="nickname" required maxlength="24" placeholder="朋友们怎么称呼你">' : ""}<label for="password">密码</label><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" placeholder="8–72 位密码" required minlength="8" maxlength="72"><div id="login-error"></div><button type="submit">${register ? "注册账号" : "登 录"}　→</button></form><div class="login-switch">${register ? "已有账号？" : "还没有账号？"}<button id="switch-login">${register ? "返回登录" : "立即注册"}</button></div><div class="demo">本地演示账号 <button data-demo="alice">普通用户</button><button data-demo="admin">管理员</button><br>用户 alice / Alice123!　管理员 admin / Admin123!</div></div></section></div>`;
   if (adminPage){$(".login-art h1").textContent="工坊管理台";$(".login-art p").textContent="用户、内容审核与社区运营";$(".login-switch").hidden=true;}
   $(".demo").innerHTML='<details class="demo-options"><summary>使用演示账号</summary><div><button type="button" data-demo="alice">北岸松林</button> <button type="button" data-demo="bob">林地巡游者</button></div></details>';
+  mountBrandCube($(".login-art .brand"));
+  mountPixelParticles($(".login-art"), { count: 28 });
+  mountVoxelDiorama($(".login-stage"), { preset: "login" });
+  syncThemeButtons();
+  document.querySelectorAll("[data-theme-toggle]").forEach((btn) => (btn.onclick = () => toggleTheme()));
   $("#switch-login").onclick = () => loginView(!register);
   document.querySelectorAll("[data-demo]").forEach(
     (button) =>
@@ -113,6 +129,7 @@ function loginView(register = false) {
       if(adminPage)sessionStorage.setItem("atlas-admin",result.token);
       if ((result.user.role==="admin")!==adminPage){await api("/auth/logout",{method:"POST"});throw Error(adminPage?"请使用管理员账号":"管理员请从 /admin 登录");}
       state.user = result.user;
+      await loadProfiles();
       state.view = result.user.role === "admin" ? "dashboard" : landing();
       state.filters = {};
       state.page = 1;
@@ -126,17 +143,81 @@ function loginView(register = false) {
     }
   };
 }
+function openQuickSearch() {
+  openModal("快速检索", `<form id="hud-q-form" class="hud-search-modal">
+    <input id="hud-q-input" name="q" autofocus placeholder="输入 Mod 名称、中文玩法或动态关键词…" maxlength="80">
+    <div class="hud-search-actions">
+      <button type="submit" data-qmode="feed">搜玩家动态</button>
+      <button type="button" class="ghost" id="hud-q-mod">搜 Modrinth 云端</button>
+    </div>
+    <div class="hud-search-jumps">
+      <button type="button" class="small ghost" data-qgo="library">🌐 发现 Mod</button>
+      <button type="button" class="small ghost" data-qgo="bench">⚒️ 整合包工作台</button>
+      <button type="button" class="small ghost" data-qgo="vision">🔍 截图找玩法</button>
+      <button type="button" class="small ghost" data-qgo="launch">▶ 启动控制台</button>
+    </div>
+  </form>`);
+  const input = $("#hud-q-input");
+  setTimeout(() => input?.focus(), 40);
+  $("#hud-q-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const val = (input?.value || "").trim();
+    modal.close();
+    if (state.view !== "feed") await navigate("feed");
+    state.filters = val ? { q: val } : {};
+    state.page = 1;
+    await renderView();
+  };
+  $("#hud-q-mod").onclick = async () => {
+    const val = (input?.value || "").trim();
+    modal.close();
+    if (state.view !== "library") await navigate("library");
+    const modInput = $("#findmod");
+    if (modInput && val) {
+      modInput.value = val;
+      $("#online-search-form")?.requestSubmit();
+    }
+  };
+  document.querySelectorAll("[data-qgo]").forEach((b) => {
+    b.onclick = () => {
+      modal.close();
+      navigate(b.dataset.qgo);
+    };
+  });
+}
+
 function shell() {
   closeRail();
   const isAdmin = state.user.role === "admin";
-  app.innerHTML = `<aside class="sidebar" aria-label="工坊导航"><div class="rail-head">${brand}<button id="rail-toggle" type="button" aria-label="展开导航" aria-controls="rail-nav" aria-expanded="false"><span aria-hidden="true"></span></button></div><nav class="nav" id="rail-nav" aria-label="主导航">${sidebar(state.view)}</nav>${avatarDock(state.user,esc)}</aside><button type="button" id="rail-scrim" tabindex="-1" aria-label="收起导航面板"></button><main tabindex="-1"><div id="content"></div></main>`;
+  app.innerHTML = `<aside class="sidebar" aria-label="工坊导航"><div class="rail-head">${brand}<button id="rail-toggle" type="button" aria-label="展开导航" aria-controls="rail-nav" aria-expanded="false"><span aria-hidden="true"></span></button></div><nav class="nav" id="rail-nav" aria-label="主导航">${sidebar(state.view)}</nav><div class="hud-right">${isAdmin ? '' : '<button type="button" class="hud-search-btn" id="hud-search-btn" aria-label="快速搜索" title="快速搜索（快捷键 /）"><span aria-hidden="true">⌕</span><span class="hud-search-txt">搜索</span><kbd>/</kbd></button>'}<div class="rail-tools"><button type="button" class="theme-toggle" data-theme-toggle aria-label="切换明暗主题"></button></div>${isAdmin ? '' : '<div class="hud-notif-slot"></div>'}${avatarDock(state.user,esc)}</div></aside><button type="button" id="rail-scrim" tabindex="-1" aria-label="收起导航面板"></button><main tabindex="-1"><div id="content"></div></main>`;
   document
     .querySelectorAll("[data-view]")
     .forEach(
       (button) => (button.onclick = () => navigate(button.dataset.view)),
     );
+  mountBrandCube($(".rail-head .brand"));
+  syncThemeButtons();
+  document.querySelectorAll("[data-theme-toggle]").forEach((btn) => (btn.onclick = () => toggleTheme()));
+  const qBtn = $("#hud-search-btn");
+  if (qBtn) qBtn.onclick = openQuickSearch;
   bindRail();
   bindAvatar(navigate,async()=>{try{await api("/auth/logout",{method:"POST"});state.user=null;loginView()}catch(e){toast(e.message)}});
+  if(!isAdmin)mountNotificationCenter({api,esc,toast,navigate,openChat,openRoom});
+  if(!window.__atlasHotbarKeys){
+    window.__atlasHotbarKeys=true;
+    const hotbarOrder=['feed','library','ai','bench','launch','friends'];
+    document.addEventListener('keydown',e=>{
+      if(!state.user||adminPage||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+      if(e.target?.closest('input,textarea,select,[contenteditable]'))return;
+      if(document.querySelector('dialog[open]'))return;
+      if(e.key==='/'){e.preventDefault();openQuickSearch();return;}
+      const idx=Number(e.key)-1;
+      if(idx>=0&&idx<hotbarOrder.length&&/^[1-6]$/.test(e.key)){
+        const target=hotbarOrder[idx];
+        if(state.view!==target)navigate(target);
+      }
+    });
+  }
 }
 function friendsNav(view){
   return `<nav aria-label="好友分区" class="friends-sections"><button data-section="friends" ${view==='friends'?'aria-current="page"':''}>好友与申请</button><button data-section="friendsFeed" ${view==='friendsFeed'?'aria-current="page"':''}>好友动态</button></nav>`;
@@ -159,6 +240,7 @@ function head(title, description, action = "") {
 async function renderView() {
   const target = $("#content");
   if (!target) return;
+  document.body.classList.toggle("is-feed-hero", state.view === "feed" && !adminPage);
   target.innerHTML = '<div class="loading">正在加载工坊数据…</div>';
   const titles = {
     player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"发现 Mod",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
@@ -175,11 +257,29 @@ async function renderView() {
   document.title=(titles[state.view]||"玩家端")+" · 方块工坊";
   try {
     await {
-      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,bench:benchView,launch:()=>launchView({api,toast}), feed: feedView,
+      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,bench:benchView,launch:()=>launchView({api,toast,userId:state.user.id}), feed: feedView,
       mine: feedView,
       friendsFeed: feedView,
       friends: friendsView,
-      settings: settingsView,
+      settings: () => renderSettingsView({
+        api,
+        state,
+        esc,
+        toast,
+        navigate,
+        onProfileUpdated: () => {
+          const dockImg = document.querySelector("#account-home .portrait-slot img");
+          const dockName = document.querySelector("#account-home .player-name b");
+          if (dockImg && state.user?.avatar_url) dockImg.src = bustAvatar(state.user.avatar_url);
+          if (dockName && state.user?.nickname) dockName.textContent = state.user.nickname;
+        },
+        onPasswordChanged: () => {
+          if (adminPage) sessionStorage.removeItem("atlas-admin");
+          state.user = null;
+          loginView();
+          toast("密码已更新，请重新登录");
+        },
+      }),
       dashboard: dashboardView,
       manage: manageView,
       users: usersView,
@@ -227,6 +327,14 @@ function bindPager() {
     renderView();
   };
 }
+function starRaterMarkup(post, own) {
+  const score = post.rating_count ? `★ ${post.rating_avg.toFixed(1)} <small>(${post.rating_count})</small>` : '<span class="muted">暂无评分</span>';
+  const stars = !own && !post.hidden
+    ? `<span class="star-rater" data-rate-post="${post.id}" role="group" aria-label="给动态评分">${[1,2,3,4,5].map(n => `<button type="button" class="star-btn ${Number(post.my_rating || 0) >= n ? 'on' : ''}" data-star="${n}" aria-label="${n} 星" title="${n} 星">★</button>`).join('')}</span>`
+    : '';
+  return `<span class="post-score">${score}</span>${stars}`;
+}
+
 function card(post,detail=false) {
   const own=post.user_id===state.user.id;
   const controls=own?`<button data-edit="${post.id}">编辑帖子</button><button data-delete="${post.id}">删除帖子</button>`:`<button data-report="${post.id}">举报帖子</button>`;
@@ -234,14 +342,42 @@ function card(post,detail=false) {
   const titleText=esc((split?title:post.content)||"查看媒体帖");
   const titleMarkup=detail?titleText:`<a href="#post/${post.id}" class="post-open">${titleText}</a>`;
   const tag=post.tags.map(t=>`<span>#${esc(t)}</span>`).join(" ");
-  const media=post.media.map(m=>m.kind==="video"?`<video controls playsinline preload="metadata" ${post.id===1&&post.mod_slug==="fallingtree"?'poster="/static/images/tree.png"':""} src="${mediaSrc(m.url)}"></video>`:`<img src="${mediaSrc(m.url)}" alt="${esc(post.nickname)}的实机截图" loading="lazy" data-photo="${mediaSrc(m.url)}">`).join("");
-  const extras=post.mod_slug?`<div class="post-attachment"><button data-jump="${post.effect_second}">${esc(post.mod_slug)}${post.media.some(x=>x.kind==='video')?' · '+post.effect_second+'s':''}</button><button data-copy="${esc(post.mod_slug)}" title="加入整合包草稿">＋ 加入草稿</button></div>`:"";
-  const pack=packCard(post);
-  return `<article class="post journal-card"><div class="post-head"><a class="avatar author-face" href="#player/${post.user_id}" aria-label="查看${esc(post.nickname)}的主页"><img src="/static/images/player-${post.user_id%3}.png" alt=""></a><div class="author"><a class="author-link" href="#player/${post.user_id}"><strong>${esc(post.nickname)}</strong></a><small>${date(post.created_at)}${post.visibility==='public'?'':' · '+visibility[post.visibility]}</small></div>${post.hidden?'<span class="badge">已下架</span>':''}<details class="post-options"><summary aria-label="更多帖子操作" title="更多帖子操作">···</summary><div>${controls}</div></details></div>
-    ${media?`<div class="media-grid ${post.media.length===1?'one':''}">${media}</div>`:''}
-    <div class="journal-copy">${split?`<h3 class="post-text">${titleMarkup}</h3>${body?`<p>${esc(body)}</p>`:''}`:`<p class="post-text">${titleMarkup}</p>`}${tag?`<div class="journal-tags">${tag}</div>`:''}</div>
-    ${pack||extras?`<details class="post-resources"><summary>关联玩法${post.pack?'与整合包':''}</summary><div>${extras}${pack}</div></details>`:''}
-    <div class="post-footer"><span>${post.rating_count?'★ '+post.rating_avg.toFixed(1)+' <small>('+post.rating_count+')</small>':'暂无评分'}</span>${!own&&!post.hidden?`<select aria-label="给动态评分" data-rate="${post.id}"><option value="">评分</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${post.my_rating===n?'selected':''}>${n} 星</option>`).join('')}</select>`:''}<button data-comments="${post.id}">评论 ${post.comment_count}</button></div></article>`;
+  const hasVideo=post.media.some(x=>x.kind==="video");
+  const visPill=post.visibility==='public'?'':`<span class="post-vis-pill">${visibility[post.visibility]}</span>`;
+  const hiddenPill=post.hidden?'<span class="badge">已下架</span>':'';
+
+  if (detail) {
+    const media=post.media.map(m=>m.kind==="video"?`<video controls playsinline preload="metadata" ${post.id===1&&post.mod_slug==="fallingtree"?'poster="/static/images/tree.png"':""} src="${mediaSrc(m.url)}"></video>`:`<img src="${mediaSrc(m.url)}" alt="${esc(post.nickname)}的实机截图" loading="lazy" data-photo="${mediaSrc(m.url)}">`).join("");
+    const extras=post.mod_slug?`<div class="post-attachment"><button data-jump="${post.effect_second}">${esc(post.mod_slug)}${hasVideo?' · '+post.effect_second+'s':''}</button><button data-copy="${esc(post.mod_slug)}" title="加入整合包草稿">＋ 加入草稿</button></div>`:"";
+    const pack=packCard(post,false);
+    return `<article class="post journal-card"><div class="post-head"><a class="avatar author-face" href="#player/${post.user_id}" aria-label="查看${esc(post.nickname)}的主页"><img src="${esc(avatarUrl(post.user_id))}" alt=""></a><div class="author"><a class="author-link" href="#player/${post.user_id}"><strong>${esc(post.nickname)}</strong></a><small>${date(post.created_at)}${post.visibility==='public'?'':' · '+visibility[post.visibility]}</small></div>${hiddenPill}<details class="post-options"><summary aria-label="更多帖子操作" title="更多帖子操作">···</summary><div>${controls}</div></details></div>
+      ${media?`<div class="media-grid ${post.media.length===1?'one':''}">${media}</div>`:''}
+      <div class="journal-copy">${split?`<h3 class="post-text">${titleMarkup}</h3>${body?`<p>${esc(body)}</p>`:''}`:`<p class="post-text">${titleMarkup}</p>`}${tag?`<div class="journal-tags">${tag}</div>`:''}</div>
+      ${pack||extras?`<div class="post-detail-comps">${extras}${pack}</div>`:''}
+      <div class="post-footer">${starRaterMarkup(post,own)}<button type="button" class="comment-pill" data-comments="${post.id}">💬 ${post.comment_count}</button></div></article>`;
+  }
+
+  const firstMedia=post.media[0];
+  const thumb=firstMedia
+    ? `<div class="post-thumb">${firstMedia.kind==="video"?`<video controls playsinline preload="metadata" ${post.id===1&&post.mod_slug==="fallingtree"?'poster="/static/images/tree.png"':""} src="${mediaSrc(firstMedia.url)}"></video>`:`<img src="${mediaSrc(firstMedia.url)}" alt="${esc(post.nickname)}的实机截图" loading="lazy" data-photo="${mediaSrc(firstMedia.url)}">`}${post.media.length>1?`<span class="thumb-count">+${post.media.length-1}</span>`:''}</div>`
+    : '';
+  const modPill=post.mod_slug
+    ? `<span class="post-mod-pill"><button type="button" data-jump="${post.effect_second}">🧩 ${esc(post.mod_slug)}${hasVideo?' · '+post.effect_second+'s':''}</button><button type="button" class="mod-add-mini" data-copy="${esc(post.mod_slug)}" title="加入整合包草稿">＋</button></span>`
+    : '';
+  const packPill=packCard(post,true);
+  const compRow=(modPill||packPill)?`<div class="post-comp-row">${modPill}${packPill}</div>`:'';
+  const excerptBody=split?body:'';
+
+  return `<article class="post journal-card ${firstMedia?'has-thumb':'no-thumb'}">
+    <div class="post-main">
+      <div class="post-title-row"><span class="post-accent" aria-hidden="true"></span><h3 class="post-text">${titleMarkup}</h3>${hiddenPill}<details class="post-options"><summary aria-label="更多帖子操作" title="更多帖子操作">···</summary><div>${controls}</div></details></div>
+      <div class="post-meta-row"><a class="avatar author-face" href="#player/${post.user_id}" aria-label="查看${esc(post.nickname)}的主页"><img src="${esc(avatarUrl(post.user_id))}" alt=""></a><a class="author-link" href="#player/${post.user_id}"><strong>${esc(post.nickname)}</strong></a><span class="post-date">${date(post.created_at)}</span>${visPill}${tag?`<div class="journal-tags">${tag}</div>`:''}</div>
+      ${excerptBody?`<p class="post-excerpt">${esc(excerptBody)}</p>`:''}
+      ${compRow}
+      <div class="post-footer">${starRaterMarkup(post,own)}<button type="button" class="comment-pill" data-comments="${post.id}">💬 ${post.comment_count}</button></div>
+    </div>
+    ${thumb}
+  </article>`;
 }
 const relationLabels={none:"＋ 申请好友",outgoing:"已申请 · 等待确认",incoming:"接受好友申请",accepted:"已是好友",self:"这是你自己"};
 function socialBack(fallback){const b=$("#social-back");b.onclick=()=>{if(history.state?.atlasFrom)history.back();else navigate(fallback)}}
@@ -256,7 +392,9 @@ async function playerView(){
   const [p,posts]=await Promise.all([api('/players/'+uid),api('/posts?author_id='+uid+'&page='+state.page)]);
   if(!target.isConnected)return;state.posts=posts.items;
   const canAct=p.relationship==='none'||p.relationship==='incoming';
-  target.innerHTML=`<button class="identity-back" id="social-back">‹ 返回</button><header class="player-banner"><img src="/static/images/player-${uid%3}.png" alt=""><div><h1>${esc(p.nickname)}</h1><small>@${esc(p.username)}</small></div>${canAct?`<button id="player-request">${relationLabels[p.relationship]}</button>`:`<span class="relationship">${relationLabels[p.relationship]}</span>`}</header>
+  const meta=userProfileMeta(uid);
+  const subParts=[`@${esc(p.username)}`,meta?.mc_id?`MC: ${esc(meta.mc_id)}`:'',meta?.playstyle?`# ${esc(meta.playstyle)}`:''].filter(Boolean).join(' · ');
+  target.innerHTML=`<button class="identity-back" id="social-back">‹ 返回</button><header class="player-banner"><img src="${esc(avatarUrl(uid))}" alt=""><div><h1>${esc(p.nickname)}</h1><small>${subParts}</small>${meta?.bio?`<p class="player-bio-line">${esc(meta.bio)}</p>`:''}</div>${canAct?`<button id="player-request">${relationLabels[p.relationship]}</button>`:`<span class="relationship">${relationLabels[p.relationship]}</span>`}</header>
     <div class="journal-bar"><h2>发布的动态 <small>${posts.total}</small></h2></div><div class="journal-stream">${posts.items.map(x=>card(x)).join('')||'<p class="empty">暂时没有可查看的动态。</p>'}</div>${posts.total>12?pager(posts.total):''}`;
   socialBack('feed');bindPosts();if(posts.total>12)bindPager();
   if(canAct)$("#player-request").onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;
@@ -285,12 +423,104 @@ async function feedView() {
   state.posts=result.items;
   const publicFeed=state.view==="feed",title=publicFeed?"玩家广场":state.view==="mine"?"我的发布":"好友";
   const anyFilters=Object.values(state.filters).some(Boolean);
-  const heading=publicFeed?`<section class="landscape-title"><div><h1>玩家广场</h1><p>来自玩家的世界与玩法。</p></div><button id="create-post">＋ 发布动态</button><a aria-label="查看封面图来源：Iris" href="https://modrinth.com/mod/iris/gallery" title="封面：Iris / Wide Mountain" target="_blank" rel="noopener">Iris ↗</a></section>`:head(title,"",'<button id="create-post">＋ 发布动态</button>');
-  $("#content").innerHTML=`<section class="journal">${heading}<div class="journal-bar"><h2>${anyFilters?'筛选结果':'最新动态'} <small>${result.total}</small></h2><button class="filter-trigger" id="filter-toggle" aria-expanded="${anyFilters}" aria-controls="filter-panel">搜索与筛选${anyFilters?' · 已应用':''}</button></div><div id="filter-panel" ${anyFilters?'':'hidden'}>${filterBar()}</div><div class="journal-stream">${result.items.map(p=>card(p)).join('')||'<div class="empty">这里还没有动态。</div>'}</div>${result.total>12?pager(result.total):''}</section>`;
+
+  if (!publicFeed) {
+    $("#content").innerHTML=`<section class="journal">${head(title,"",'<button id="create-post">＋ 发布动态</button>')}<div class="journal-bar"><h2>${anyFilters?'筛选结果':'最新动态'} <small>${result.total}</small></h2><button class="filter-trigger" id="filter-toggle" aria-expanded="${anyFilters}" aria-controls="filter-panel">搜索与筛选${anyFilters?' · 已应用':''}</button></div><div id="filter-panel" ${anyFilters?'':'hidden'}>${filterBar()}</div><div class="journal-stream">${result.items.map(p=>card(p)).join('')||'<div class="empty">这里还没有动态。</div>'}</div>${result.total>12?pager(result.total):''}</section>`;
+    feedTarget.querySelectorAll('.journal-card').forEach((el,i)=>el.style.setProperty('--i',i));
+    bindTiltCards(feedTarget,'.journal-card',2.0);
+    $("#filter-toggle").onclick=e=>{const panel=$("#filter-panel");panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)panel.querySelector('input').focus()};
+    bindFilter();
+    if(result.total>12)bindPager();
+    bindPosts();$("#create-post").onclick=()=>editor();
+    return;
+  }
+
+  const quickTabs=[
+    ['all','🏠 全部'],
+    ['video','🎞 视频'],
+    ['image','🖼 截图'],
+    ['pack','📦 含整包'],
+    ['top','⭐ 高分'],
+  ];
+  let activeQuick='all';
+  const heroHtml=`<section class="landscape-title portal-hero">
+    <div class="portal-hero-inner">
+      <div class="hero-copy">
+        <span class="mc-pill">OVERWORLD · ${result.total} 条玩法动态 · 1.20.1 FABRIC</span>
+        <h1>Welcome, BlockAtlas!</h1>
+        <p class="hero-typewriter"><span id="hero-typed"></span><i class="type-caret" aria-hidden="true"></i></p>
+        <div class="hero-actions">
+          <button id="create-post">＋ 发布动态</button>
+          <button type="button" class="ghost hero-sec-btn" data-hero-go="launch">▶ 启动控制台</button>
+          <button type="button" class="ghost hero-sec-btn" id="hero-tree-btn">🌿 演化图谱</button>
+        </div>
+      </div>
+      <div class="hero-voxel-stage" aria-label="3D 浮岛方块展示"></div>
+    </div>
+    <a aria-label="查看封面图来源：Iris" href="https://modrinth.com/mod/iris/gallery" title="封面：Iris / Wide Mountain" target="_blank" rel="noopener">Iris ↗</a>
+  </section>`;
+
+  $("#content").innerHTML=`<section class="journal portal-shell">${heroHtml}
+    <div class="portal-layout">
+      <aside class="portal-left" id="portal-left"></aside>
+      <div class="portal-center">
+        <div class="panel portal-catbar">
+          <div class="portal-cat-pills" role="group" aria-label="快捷分类">
+            ${quickTabs.map(([k,l])=>`<button type="button" class="${k==='all'?'active':''}" data-pcat="${k}">${l}</button>`).join('')}
+          </div>
+          <button class="filter-trigger" id="filter-toggle" aria-expanded="${anyFilters}" aria-controls="filter-panel">搜索与筛选${anyFilters?' · 已应用':''}</button>
+        </div>
+        <div id="filter-panel" ${anyFilters?'':'hidden'}>${filterBar()}</div>
+        <div class="journal-stream" id="journal-stream"></div>
+        ${result.total>12?pager(result.total):''}
+      </div>
+      <aside class="portal-right" id="portal-right"></aside>
+    </div>
+  </section>`;
+
+  const paintStream=()=>{
+    let list=result.items;
+    if(activeQuick==='video')list=list.filter(p=>p.media.some(m=>m.kind==='video'));
+    else if(activeQuick==='image')list=list.filter(p=>p.media.some(m=>m.kind==='image'));
+    else if(activeQuick==='pack')list=list.filter(p=>Boolean(p.pack));
+    else if(activeQuick==='top')list=[...list].sort((a,b)=>(b.rating_avg||0)-(a.rating_avg||0));
+    const stream=$("#journal-stream");
+    if(!stream)return;
+    stream.innerHTML=list.map(p=>card(p)).join('')||'<div class="empty">当前分类暂无动态，切换其他分类看看。</div>';
+    stream.querySelectorAll('.journal-card').forEach((el,i)=>el.style.setProperty('--i',i));
+    bindPosts();
+    bindTiltCards(stream,'.journal-card',1.8);
+  };
+
+  paintStream();
+  mountPixelParticles($(".landscape-title"),{count:24});
+  mountVoxelDiorama($(".hero-voxel-stage"),{preset:"skyisland"});
+  mountTypewriter($("#hero-typed"),[
+    "发现高口碑 1.20.1 Fabric 玩法、截图与整合包",
+    "点一点右上 3D 红石灯 · 拖拽旋转浮空草方块岛",
+    "AI 截图溯源 × 一键优化健康度 × 演化图谱",
+  ]);
+  renderPortalLeft($("#portal-left"),{
+    user:state.user,posts:result.items,api,esc,navigate,
+    onCreatePost:()=>editor(),
+    onTagPick:(tag)=>{state.filters={...state.filters,tag};state.page=1;renderView();},
+  });
+  renderPortalRight($("#portal-right"),{
+    totalPosts:result.total,navigate,
+    openTree:()=>openCommunityTreeModal({api,toast,navigate}),
+  });
+
+  feedTarget.querySelectorAll('[data-pcat]').forEach(btn=>btn.onclick=()=>{
+    activeQuick=btn.dataset.pcat;
+    feedTarget.querySelectorAll('[data-pcat]').forEach(b=>b.classList.toggle('active',b===btn));
+    paintStream();
+  });
+  feedTarget.querySelectorAll('[data-hero-go]').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.heroGo));
+  $("#hero-tree-btn")?.addEventListener('click',()=>openCommunityTreeModal({api,toast,navigate}));
   $("#filter-toggle").onclick=e=>{const panel=$("#filter-panel");panel.hidden=!panel.hidden;e.currentTarget.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)panel.querySelector('input').focus()};
   bindFilter();
   if(result.total>12)bindPager();
-  bindPosts();$("#create-post").onclick=()=>editor();
+  $("#create-post").onclick=()=>editor();
 }
 // A contextual post menu closes after a command, on outside click, or with Escape.
 document.addEventListener("click",e=>{
@@ -304,7 +534,7 @@ document.addEventListener("keydown",e=>{
   if(menu){menu.open=false;menu.querySelector("summary").focus();}
 });
 function bindPosts() {
-  document.querySelectorAll('.journal-card').forEach(el=>{el.onclick=e=>{if(e.target.closest('a,button,details,select,input,img,video')||window.getSelection()?.toString())return;el.querySelector('.post-open')?.click()}});
+  document.querySelectorAll('.journal-card').forEach(el=>{el.onclick=e=>{if(e.target.closest('a,button,details,select,input,img,video,.star-rater')||window.getSelection()?.toString())return;el.querySelector('.post-open')?.click()}});
 
  document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>{openModal("举报帖子",'<form id="flag"><input name="reason" required maxlength="250" placeholder="说明问题"><button>提交举报</button></form>');$("#flag").onsubmit=async e=>{e.preventDefault();try{await api("/posts/"+b.dataset.report+"/report",{method:"POST",body:{reason:e.target.reason.value}});modal.close();toast("举报已提交")}catch(e){toast(e.message)}}});
   document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await api("/pack/action",{method:"POST",body:{op:"add",value:b.dataset.copy}});await navigate("bench")}catch(e){toast(e.message)}});
@@ -329,6 +559,21 @@ function bindPosts() {
           },
         )),
   );
+  document.querySelectorAll(".star-rater [data-star]").forEach((btn) => {
+    btn.onclick = async () => {
+      const box = btn.closest(".star-rater");
+      const pid = box?.dataset.ratePost;
+      const score = Number(btn.dataset.star);
+      if (!pid || !score) return;
+      try {
+        await api("/posts/" + pid + "/rating", { method: "PUT", body: { score } });
+        await renderView();
+        toast(`已给出 ${score} 星评分`);
+      } catch (e) {
+        toast(e.message);
+      }
+    };
+  });
   document.querySelectorAll("[data-rate]").forEach(
     (s) =>
       (s.onchange = async () => {
@@ -394,7 +639,7 @@ async function editor(post = null) {
     )
       .map(
         ([k, v]) =>
-          `<option value="${k}" ${post?.visibility === k ? "selected" : ""}>${v}</option>`,
+          `<option value="${k}" ${(post ? post.visibility : (state.user?.default_visibility || "public")) === k ? "selected" : ""}>${v}</option>`,
       )
       .join(
         "",
@@ -542,7 +787,7 @@ async function friendsView() {
           )
           .join("")}</div></section>`
       : "") +
-    `<div class="split"><div class="panel"><h3>好友与申请</h3>${list.length ? list.map((f) => `<div class="friend"><img class="avatar avatar-pic" src="${avatarUrl(f.other_id)}" alt=""><div class="info"><strong>${esc(f.nickname)}</strong><small>@${esc(f.username)} · ${f.status === "accepted" ? "已成为好友" : f.requester === state.user.id ? "等待对方确认" : "请求添加你为好友"}</small></div>${f.status === "pending" && f.receiver === state.user.id ? `<button class="small" data-accept="${f.id}">接受</button>` : ""}${f.status === "accepted" ? `<button class="small" data-chat="${f.other_id}" data-nickname="${esc(f.nickname)}">聊天</button>` : ""}<button class="small ghost" data-remove-friend="${f.id}">${f.status === "accepted" ? "移除" : f.receiver === state.user.id ? "拒绝" : "取消"}</button></div>`).join("") : '<p class="muted">还没有好友，试试搜索用户名。</p>'}</div><div class="panel"><h3>发现朋友</h3><form id="find-friend" class="filter"><input name="q" placeholder="搜索昵称或用户名" aria-label="搜索好友"><button>搜索</button></form><div id="friend-results"><p class="hint">演示账号：alice、bob、carol。</p></div></div></div>`;
+    `<div class="split"><div class="panel"><h3>好友与申请</h3>${list.length ? list.map((f) => `<div class="friend"><a class="friend-avatar-link" href="#player/${f.other_id}" aria-label="查看${esc(f.nickname)}的主页"><img class="avatar avatar-pic" src="${esc(avatarUrl(f.other_id))}" alt=""></a><div class="info"><a class="author-link" href="#player/${f.other_id}"><strong>${esc(f.nickname)}</strong></a><small>@${esc(f.username)} · ${f.status === "accepted" ? "已成为好友" : f.requester === state.user.id ? "等待对方确认" : "请求添加你为好友"}</small></div>${f.status === "pending" && f.receiver === state.user.id ? `<button class="small" data-accept="${f.id}">接受</button>` : ""}${f.status === "accepted" ? `<button class="small" data-chat="${f.other_id}" data-nickname="${esc(f.nickname)}">聊天</button>` : ""}<button class="small ghost" data-remove-friend="${f.id}">${f.status === "accepted" ? "移除" : f.receiver === state.user.id ? "拒绝" : "取消"}</button></div>`).join("") : '<p class="muted">还没有好友，试试搜索用户名。</p>'}</div><div class="panel"><h3>发现朋友</h3><form id="find-friend" class="filter"><input name="q" placeholder="搜索昵称或用户名" aria-label="搜索好友"><button>搜索</button></form><div id="friend-results"><p class="hint">演示账号：alice、bob、carol。</p></div></div></div>`;
   document.querySelectorAll("[data-accept]").forEach(
     (b) =>
       (b.onclick = async () => {
@@ -589,7 +834,7 @@ async function friendsView() {
         ? result
             .map(
               (u) =>
-                `<div class="friend"><img class="avatar avatar-pic" src="${avatarUrl(u.id)}" alt=""><div class="info">${esc(u.nickname)}<small>@${esc(u.username)}</small></div><button class="small" data-add-friend="${u.id}">添加好友</button></div>`,
+                `<div class="friend"><a class="friend-avatar-link" href="#player/${u.id}" aria-label="查看${esc(u.nickname)}的主页"><img class="avatar avatar-pic" src="${esc(avatarUrl(u.id))}" alt=""></a><div class="info"><a class="author-link" href="#player/${u.id}"><strong>${esc(u.nickname)}</strong></a><small>@${esc(u.username)}</small></div><button class="small" data-add-friend="${u.id}">添加好友</button></div>`,
             )
             .join("")
         : '<p class="muted">没有找到匹配的用户</p>';
@@ -608,31 +853,6 @@ async function friendsView() {
             }
           }),
       );
-    } catch (e) {
-      toast(e.message);
-    }
-  };
-}
-function settingsView() {
-  $("#content").innerHTML =
-    head("账号设置", "管理自己的登录密码和模型连接。") +
-    `<section class="panel settings"><h3>个人 AI 模型</h3><p>为这个账号使用自己的文本或视觉模型，也可以跟随社区默认。</p><a href="#ai">前往 AI 工坊设置 →</a></section>` +
-    `<section class="panel settings"><h3>登录密码</h3><p class="hint">修改密码后，所有设备上的登录状态都会失效。</p><form id="password-form"><label for="old-password">原密码</label><input id="old-password" name="old_password" type="password" required autocomplete="current-password"><label for="new-password">新密码</label><input id="new-password" name="new_password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"><label for="confirm-password">确认新密码</label><input id="confirm-password" type="password" required autocomplete="new-password"><button>保存新密码</button></form></section>`;
-  $("#password-form").onsubmit = async (event) => {
-    event.preventDefault();
-    if ($("#new-password").value !== $("#confirm-password").value) {
-      toast("两次输入的新密码不一致");
-      return;
-    }
-    try {
-      await api("/auth/password", {
-        method: "PUT",
-        body: Object.fromEntries(new FormData(event.target)),
-      });
-      if(adminPage)sessionStorage.removeItem("atlas-admin");
-      state.user = null;
-      loginView();
-      toast("密码已更新，请重新登录");
     } catch (e) {
       toast(e.message);
     }
@@ -683,6 +903,7 @@ async function dashboardView() {
         "",
       )}<p class="hint">包含视频的混合动态计为视频；其余有图片的计为图片。</p></section></div><section class="panel"><div class="side-title"><h3>大家正在分享</h3><small>热门标签 TOP 8</small></div>${s.tags.length ? s.tags.map((t) => `<div class="bar-row"><span># ${esc(t.name)}</span><div class="bar"><i style="width:${(t.count / Math.max(...s.tags.map((t) => t.count))) * 100}%"></i></div><small>${t.count} 条动态</small></div>`).join("") : '<p class="muted">暂无标签数据</p>'}</section>`;
   $("#refresh-stats").onclick = renderView;
+  bindTiltCards($("#content"), ".stat", 3.5);
 }
 async function manageView() {
   const result = await api(
@@ -916,7 +1137,7 @@ async function libraryView(){
     const inDraft=draftMods.has(x.slug),isSaved=savedSet.has(x.slug);
     return `<article class="resource"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small class="res-meta"><span class="badge-online">MODRINTH · 1.20.1</span> · ${fmtDownloads(x.downloads)}</small><h3>${esc(x.title)}</h3><p title="${esc(x.description||'')}">${esc(x.description||'适配 Minecraft 1.20.1 / Fabric 的客户端模组')}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">Modrinth ↗</a> <button type="button" class="small ghost ${isSaved?'btn-saved':''}" data-bm="${esc(x.slug)}">${isSaved?'★ 已收藏':'☆ 收藏'}</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
    }).join('')||'<div class="empty">Modrinth 暂无适配 1.20.1 / Fabric 的匹配结果，换个关键词或切换分类试试。</div>';
-   bindCloudBookmarks();bindQuickAdd();
+   bindCloudBookmarks();bindQuickAdd();bindTiltCards($('#resource-grid'),'.resource',4.5);
   }catch(err){
    if(mySeq!==reqSeq||activeTab!=='discover'||!$('#resource-grid'))return;
    try{
@@ -928,7 +1149,7 @@ async function libraryView(){
      const inDraft=draftMods.has(x.slug),isSaved=savedSet.has(x.slug);
      return `<article class="resource"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small>FABRIC · 1.20.1 · ${esc(x.version)}</small><h3>${esc(x.title)}</h3><p>${esc(alias[x.slug]||x.description)}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">来源 ↗</a> <button type="button" class="small ghost ${isSaved?'btn-saved':''}" data-bm="${esc(x.slug)}">${isSaved?'★ 已收藏':'☆ 收藏'}</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
     }).join('')||'<div class="empty">离线状态下没有匹配项目。</div>';
-    bindCloudBookmarks();bindQuickAdd();
+    bindCloudBookmarks();bindQuickAdd();bindTiltCards($('#resource-grid'),'.resource',4.5);
    }catch{
     $('#online-banner').textContent=err.message;$('#resource-grid').innerHTML='';
    }
@@ -960,6 +1181,7 @@ async function libraryView(){
    }catch(e){b.disabled=false;toast(e.message)}
   });
   bindQuickAdd();
+  bindTiltCards($('#resource-grid'),'.resource',4.5);
  };
 
  document.querySelectorAll('[data-lib-tab]').forEach(btn=>btn.onclick=()=>{
@@ -990,8 +1212,8 @@ async function benchView(){
    const showCards = choiceList && index===latestList;
    return `<p><b>你：</b>${esc(question)}<br>工坊：${showCards?'':esc(answer).replaceAll("\n","<br>")}</p>${showCards?choiceList:''}`;
  }).join('');
- $('#content').innerHTML=head('我的整合包','私人草稿 · Java 1.20.1 / Fabric 0.19.4','<button id="pack-export">生成最终包 ↓</button> <button class="small ghost" id="share-pack">分享给好友</button>')+`<div class="pack-origin"><b>草稿来源 · ${esc(s.origin?.label||"初始轻量生存包")}</b><small>新增：${esc(s.diff?.added.join("、")||"无")}　移除：${esc(s.diff?.removed.join("、")||"无")}</small></div><div class="benches"><section class="panel"><h3>组件清单 · ${s.mods.length}</h3>${s.mods.map(k=>`<div class="packrow"><img src="${asset(dict[k]?.icon)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(dict[k]?.title||k)}<small>${esc(dict[k]?.version||'')}</small></strong><button class="small ghost" data-op="${s.locks.includes(k)?'unlock':'lock'}" data-k="${esc(k)}">${s.locks.includes(k)?'已锁定':'锁定'}</button><button class="small ghost" data-op="remove" data-k="${esc(k)}">移除</button></div>`).join('')||'还没有组件'}<p>改动：${esc(s.last)}</p><button class="small ghost" data-op="undo" ${s.history.length?'':'disabled'}>撤销上一轮</button> <button id="go-library" class="small ghost">发现更多 Mod</button></section><section class="panel"><h3>AI 对话改包 <small>${s.online?'在线模型':'离线指令 + 联网查库'}</small></h3>${messages}${latestList===-1?choiceList:''}<form id="adjust"><label>想找什么，或怎么改包？</label><input name="q" required maxlength="400" placeholder="${s.online?'例如：找一个只显示小地图的 Mod':'例如：加上配方查询'}"><button type="submit">发送</button></form><p class="hint">${s.online?'问「推荐一个小地图」会先显示理由，由你点加入。说「帮我选一个小地图并加入」会直接修改草稿。':'离线模式支持添加、移除、锁定与撤销。'}<br><a href="#ai" class="ai-inline">查看 AI 模型与配置入口 →</a></p></section></div>`;
- $('#go-library').onclick=()=>navigate('library');let pendingRequest;
+ $('#content').innerHTML=head('我的整合包','私人草稿 · Java 1.20.1 / Fabric 0.19.4','<div class="page-head-actions"><button class="small ghost" id="pack-tree-btn">🌿 演化图谱</button><button class="small ghost" id="share-pack">分享给好友</button><button id="pack-export">生成最终包 ↓</button></div>')+`<div id="pack-presets-bar"></div><div id="pack-health-slot"></div><div class="pack-origin"><b>草稿来源 · ${esc(s.origin?.label||"初始轻量生存包")}</b><small>新增：${esc(s.diff?.added.join("、")||"无")}　移除：${esc(s.diff?.removed.join("、")||"无")}</small></div><div class="benches"><section class="panel"><h3>组件清单 · ${s.mods.length}</h3>${s.mods.map(k=>`<div class="packrow"><img src="${asset(dict[k]?.icon)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(dict[k]?.title||k)}<small>${esc(dict[k]?.version||'')}</small></strong><button class="small ghost" data-op="${s.locks.includes(k)?'unlock':'lock'}" data-k="${esc(k)}">${s.locks.includes(k)?'已锁定':'锁定'}</button><button class="small ghost" data-op="remove" data-k="${esc(k)}">移除</button></div>`).join('')||'还没有组件'}<p>改动：${esc(s.last)}</p><button class="small ghost" data-op="undo" ${s.history.length?'':'disabled'}>撤销上一轮</button> <button id="go-library" class="small ghost">发现更多 Mod</button></section><section class="panel"><h3>AI 对话改包 <small>${s.online?'在线模型':'离线指令 + 联网查库'}</small></h3><div class="ai-chat-feed">${messages}${latestList===-1?choiceList:''}</div><form id="adjust"><label>想找什么，或怎么改包？</label><input name="q" required maxlength="400" placeholder="${s.online?'例如：找一个只显示小地图的 Mod':'例如：加上配方查询'}"><button type="submit">发送</button></form><p class="hint">${s.online?'问「推荐一个小地图」会先显示理由，由你点加入。说「帮我选一个小地图并加入」会直接修改草稿。':'离线模式支持添加、移除、锁定与撤销。'}<br><a href="#ai" class="ai-inline">查看 AI 模型与配置入口 →</a></p></section></div>`;
+ $('#go-library').onclick=()=>navigate('library');$('#pack-tree-btn').onclick=()=>openCommunityTreeModal({api,toast,navigate});renderPresetBar($('#pack-presets-bar'),{api,openModal,toast,esc,onReload:benchView});renderHealthDashboard($('#pack-health-slot'),{api,toast,esc,onReload:benchView,onOpenConflicts:()=>openConflictGraph().catch(e=>toast(e.message)),onGotoLaunch:()=>navigate('launch')});let pendingRequest;
  async function act(op,value=''){
    if(!pendingRequest || pendingRequest.op!==op || pendingRequest.value!==value){
      pendingRequest={op,value,request_id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')};
@@ -1010,9 +1232,19 @@ async function benchView(){
  $('#share-pack').onclick=()=>openSharePackTo().catch(e=>toast(e.message));$('#pack-export').onclick=async()=>{try{const x=await api('/pack/export',{method:'POST'});openModal('已生成整合包',`<p>取包码（24 小时有效）</p><h2>${esc(x.code)}</h2><p>电脑上打开 <a href="/pickup">取包页</a>，或直接下载。</p><a class="download" download href="${esc(x.url)}">下载最终 .mrpack ↓</a><p class="hint">启动器首次安装需要联网获取对应版本。取包码仅分享给需要的人。</p>`)}catch(e){toast(e.message)}}}
 
 
+async function loadProfiles() {
+  try {
+    const map = await api("/profiles/map");
+    setProfileMap(map);
+    const me = map[String(state.user?.id)];
+    if (me && state.user) state.user = { ...state.user, ...me };
+  } catch {}
+}
+
 try {
   state.user = await api("/auth/me");
   if ((state.user.role==="admin")!==adminPage) throw Error("角色入口不匹配");
+  await loadProfiles();
   state.view = state.user.role === "admin" ? "dashboard" : landing();
   shell();
   await renderView();

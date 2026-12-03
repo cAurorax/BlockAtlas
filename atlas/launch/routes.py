@@ -13,6 +13,7 @@ from pathlib import Path
 
 from fastapi import Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
 
 from backend.security import now
 from .. import ai_settings
@@ -23,6 +24,7 @@ from . import (
     log_analysis,
     logs as log_files,
     memory as ram,
+    mods_sync,
     process as game_proc,
     runtime,
     settings as settings_store,
@@ -33,6 +35,10 @@ from . import (
 # --------------------------------------------------------------------------- #
 # Routes
 # --------------------------------------------------------------------------- #
+
+
+class ModSyncInput(BaseModel):
+    remove_extra: bool = False
 
 
 def _require_loopback(request: Request) -> None:
@@ -74,6 +80,8 @@ def install(app, db, current, admin, get_post, draft):
                 "java": java_env.java_catalog(c),
                 "state": runtime.install_state(),
                 "mods": stats,
+                "mod_sync": mods_sync.sync_plan(c, draft, user),
+                "mod_sync_task": mods_sync.MOD_SYNC.snapshot(),
                 "limits": {
                     "memory_min": spec.MEMORY_MIN,
                     "memory_max": ceiling,
@@ -148,6 +156,41 @@ def install(app, db, current, admin, get_post, draft):
         if not runtime.INSTALL.start(lambda: runtime.install_runtime(runtime.INSTALL)):
             raise HTTPException(409, "已有安装任务在进行中")
         return {"task": runtime.INSTALL.snapshot(), "state": runtime.install_state()}
+
+    # ---- mod sync ---------------------------------------------------------
+
+    @app.get("/api/launch/mods/plan")
+    def mod_sync_plan(user=Depends(current)):
+        with db.connect() as c:
+            return {
+                "plan": mods_sync.sync_plan(c, draft, user),
+                "task": mods_sync.MOD_SYNC.snapshot(),
+            }
+
+    @app.post("/api/launch/mods/sync", status_code=202)
+    def mod_sync_start(body: ModSyncInput, request: Request, user=Depends(current)):
+        _require_loopback(request)
+        if game_proc.GAMES.running():
+            raise HTTPException(409, "游戏正在运行，请先停止再同步 Mod")
+        with db.connect() as c:
+            s = draft(c, user)
+            cat = {k: json.loads(v) for k, v in c.execute("SELECT slug,data FROM resources")}
+            cat.update(s.get("pins") or {})
+            missing_slugs = [slug for slug in (s.get("mods") or []) if slug not in cat]
+            if missing_slugs:
+                raise HTTPException(422, f"草稿中存在未入库组件：{', '.join(missing_slugs[:3])}")
+            entries = [cat[slug] for slug in (s.get("mods") or [])]
+            plan = mods_sync.sync_plan(c, draft, user)
+        if not mods_sync.MOD_SYNC.start(
+            lambda: mods_sync.sync_mods_to_dir(
+                entries,
+                remove_extra=body.remove_extra,
+                task=mods_sync.MOD_SYNC,
+            ),
+            total=len(entries),
+        ):
+            raise HTTPException(409, "已有 Mod 同步任务在进行中")
+        return {"task": mods_sync.MOD_SYNC.snapshot(), "plan": plan}
 
     # ---- memory -----------------------------------------------------------
 

@@ -85,8 +85,13 @@ def install(app, db, current, admin, get_post):
 
     from .conflicts import install as conflict_graph
     from .chat import install as friend_chat
+    from . import notifications, pack_health, pack_presets, profiles
     conflict_graph(app,db,current,allmods,draft)
     friend_chat(app,db,current,allmods,draft,merge_shared)
+    pack_presets.install(app,db,current,allmods,draft)
+    pack_health.install(app,db,current,allmods,draft)
+    notifications.install(app,db,current)
+    profiles.install(app,db,current,app.state.uploads)
 
     def link_save(c,p,b):
         if b.mod_slug and not c.execute("SELECT 1 FROM resources WHERE slug=?",(b.mod_slug,)).fetchone():fail('关联的资源不存在')
