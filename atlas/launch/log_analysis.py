@@ -70,8 +70,8 @@ def list_logs(root: str | Path | None = None, limit: int = 50) -> list[dict]:
     rows = []
     try:
         entries = sorted(
-            folder.glob("blockatlas-launch-*.log"),
-            key=lambda item: item.stat().st_mtime,
+            (p for p in folder.glob("blockatlas-launch-*.log") if p.name != "blockatlas-launch-failure.log"),
+            key=lambda item: (item.stat().st_mtime_ns, item.name),
             reverse=True,
         )
     except OSError:

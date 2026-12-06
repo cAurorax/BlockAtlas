@@ -8,6 +8,8 @@ import re
 import threading
 import urllib.error
 import urllib.request
+import zipfile
+import shutil
 from pathlib import Path
 
 from backend.security import now
@@ -285,6 +287,28 @@ def sync_mods_to_dir(
                 detail=f"已安装 {title}",
             )
 
+        # Disable older Iris/Sodium files only when the draft contains their
+        # replacement. Keeping both versions makes Fabric reject startup.
+        selected_ids = {str(x.get('slug') or '').lower() for x in entries} & {'iris', 'sodium'}
+        if selected_ids:
+            for old in mods_dir.glob('*.jar'):
+                if old.name in expected_names:
+                    continue
+                try:
+                    with zipfile.ZipFile(old) as archive:
+                        if archive.getinfo('fabric.mod.json').file_size > 1024 * 1024:
+                            continue
+                        meta = json.loads(archive.read('fabric.mod.json'))
+                    if str(meta.get('id') or '').lower() not in selected_ids:
+                        continue
+                    backup = mods_dir / '.blockatlas-disabled'
+                    backup.mkdir(exist_ok=True)
+                    dest = backup / old.name
+                    if dest.exists():
+                        dest = backup / (old.stem + '-' + os.urandom(4).hex() + old.suffix)
+                    shutil.move(str(old), str(dest))
+                except (OSError, ValueError, KeyError, zipfile.BadZipFile):
+                    continue
         removed = 0
         if remove_extra and mods_dir.is_dir():
             for path in list(mods_dir.iterdir()):

@@ -54,6 +54,7 @@ export async function launchView({ api, toast, userId = 0 }) {
     const data = await api("/launch/settings");
     if (mine !== epoch || !root.isConnected) return;
     boot = data;
+    try { boot.shader_sync = (await api("/launch/shaders/plan")).plan; } catch { boot.shader_sync = {}; }
     if (!draft) draft = { ...data.settings };
     if (!draft.java_path) draft.java_path = preferJava(data.java);
     paint();
@@ -127,7 +128,7 @@ export async function launchView({ api, toast, userId = 0 }) {
       close();
       switchAdvTab("ai");
       root.querySelector("#lv-ai-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      analyzeSource({ path: failure.path, label: "上次失败日志" });
+      analyzeSource({ path: failure.log || failure.path, label: "本次失败日志" });
     };
     dialog.addEventListener("cancel", (event) => {
       event.preventDefault();
@@ -365,49 +366,11 @@ export async function launchView({ api, toast, userId = 0 }) {
   }
 
   function modSyncMarkup() {
-    const plan = boot?.mod_sync || {};
-    const task = boot?.mod_sync_task || {};
-    const running = task.status === "running";
-    const items = plan.items || [];
-    const extras = plan.extras || [];
-    const statusLabel = { synced: "已同步", missing: "待下载", outdated: "需更新", invalid: "无法下载" };
-    const pillClass = { synced: "ok", missing: "warn", outdated: "warn", invalid: "bad" };
-    const rowsHtml = items.length
-      ? items
-          .map(
-            (item) => `<div class="sync-mod-row" title="${esc(item.filename)}">
-              <div><strong>${esc(item.title)}</strong><small>${esc(item.version)}</small></div>
-              <span class="sync-pill ${pillClass[item.status] || ""}">${esc(statusLabel[item.status] || item.status)}</span>
-            </div>`,
-          )
-          .join("")
-      : '<div class="launch-java-empty">工作台草稿为空，添加 Mod 后即可同步</div>';
-    const percent = Number(task.percent || 0);
-    return `<div class="launch-mod-sync">
-      <div class="launch-tile-head">
-        <div>
-          <h3>📦 Mod 目录同步</h3>
-          <small class="launch-tile-sub">同步当前工作台草稿到运行目录</small>
-        </div>
-        <span class="launch-path-pill" title="${esc(plan.mods_dir || "")}">📁 mods 目录</span>
-      </div>
-      <div class="sync-summary-pills">
-        <span class="sync-pill">草稿 ${esc(plan.total_selected ?? 0)}</span>
-        <span class="sync-pill ok">已同步 ${esc(plan.synced_count ?? 0)}</span>
-        ${(plan.missing_count || 0) > 0 ? `<span class="sync-pill warn">待安装 ${esc(plan.missing_count)}</span>` : ""}
-        ${extras.length ? `<span class="sync-pill warn">旧文件 ${esc(extras.length)}</span>` : ""}
-      </div>
-      <div class="sync-mod-list">${rowsHtml}</div>
-      <div class="sync-controls">
-        <label class="sync-clean-opt mc-switch-row"><span class="mc-switch"><input type="checkbox" id="lv-sync-clean" ${modSyncRemoveExtra ? "checked" : ""}><i></i></span><span>清理不在草稿中的旧 .jar</span></label>
-        <button type="button" class="small" id="lv-sync-mods" ${running || !items.length ? "disabled" : ""}>${running ? "同步中…" : plan.in_sync && items.length ? "重新校验 ✓" : "同步 Mod"}</button>
-      </div>
-      <div id="lv-sync-progress" ${running || task.status === "failed" ? "" : "hidden"}>
-        <div class="launch-install-bar"><i id="lv-sync-fill" class="${running ? "is-running" : ""}" style="width:${running ? "" : percent + "%"}"></i></div>
-        <p class="launch-install-line"><span id="lv-sync-stage">${esc(task.status === "failed" ? "同步失败" : "同步进度")}</span><span id="lv-sync-percent">${running ? `${task.current || 0}/${task.total || items.length}` : ""}</span></p>
-        <p class="launch-install-detail" id="lv-sync-detail">${esc(task.status === "failed" ? task.error || "" : task.detail || "")}</p>
-      </div>
-    </div>`;
+    const mods = boot?.mod_sync || {}, shaders = boot?.shader_sync || {};
+    const modRows = [...(mods.items || []).filter(x=>x.status==='synced').map(x=>({name:x.title,version:x.version})), ...(mods.extras || []).map(x=>({name:x.filename,version:'草稿外文件'}))];
+    const shaderRows = [...(shaders.items || []).filter(x=>x.status==='synced').map(x=>({name:x.title,version:x.filename})), ...(shaders.extras || []).map(x=>({name:x.filename,version:'草稿外文件'}))];
+    const rows = list => list.map(x=>`<div class="sync-mod-row"><div><strong title="${esc(x.name)}">${esc(x.name)}</strong><small title="${esc(x.version||'')}">${esc(x.version||'')}</small></div><span class="sync-pill ok">已安装</span></div>`).join('') || '<div class="launch-java-empty">暂无已安装文件</div>';
+    return `<div class="launch-mod-sync"><div class="launch-tile-head"><div><h3>📦 已安装内容</h3><small class="launch-tile-sub">在整合包工作台安装和管理组件</small></div></div><div class="installed-folder-head"><h4>🧩 Mod · ${modRows.length}</h4><button class="small ghost" type="button" data-open-folder="mods">打开文件夹</button></div><div class="sync-mod-list">${rows(modRows)}</div><div class="installed-folder-head"><h4>🌈 光影包 · ${shaderRows.length}</h4><button class="small ghost" type="button" data-open-folder="shaderpacks">打开文件夹</button></div><div class="sync-mod-list">${rows(shaderRows)}</div></div>`;
   }
 
   function paintModSync() {
@@ -418,6 +381,14 @@ export async function launchView({ api, toast, userId = 0 }) {
   }
 
   function bindModSync() {
+    root.querySelectorAll('[data-open-folder]').forEach(button => {
+      button.onclick = async () => {
+        button.disabled = true;
+        try { await api('/launch/folders/' + button.dataset.openFolder, {method:'POST'}); }
+        catch (error) { toast(error.message); }
+        finally { button.disabled = false; }
+      };
+    });
     const cleanBox = root.querySelector("#lv-sync-clean");
     if (cleanBox) {
       cleanBox.onchange = () => {
@@ -853,7 +824,7 @@ export async function launchView({ api, toast, userId = 0 }) {
     root.querySelector("#lv-ai-pick").onclick = () => pickAnalysisLog();
     root.querySelector("#lv-ai-failure").onclick = () => {
       const failure = status?.failure;
-      if (failure?.path) analyzeSource({ path: failure.path, label: "上次失败日志" });
+      if (failure?.path) analyzeSource({ path: failure.log || failure.path, label: "最近失败日志" });
     };
     root.querySelector("#lv-ai-file").onchange = (event) => {
       const file = event.target.files?.[0];
@@ -1008,6 +979,7 @@ export async function launchView({ api, toast, userId = 0 }) {
         `\n── AI 日志解析 ──\n` +
           `文件    ${payload.file}\n` +
           `大小    ${Number(payload.bytes).toLocaleString()} 字节 · ${payload.lines} 行\n` +
+          `标识    ${payload.sha256 || "—"}\n` +
           `模式    ${payload.mode}${payload.model ? " · " + payload.model : ""}\n` +
           (payload.offline_mode ? "离线    是（认证失败属正常现象）\n" : "") +
           "\n",
