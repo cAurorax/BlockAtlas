@@ -92,6 +92,8 @@ def install(app, db, current, admin, get_post):
     pack_health.install(app,db,current,allmods,draft)
     notifications.install(app,db,current)
     profiles.install(app,db,current,app.state.uploads)
+    from .stories import install as story_catalog
+    story_catalog(app,db,current)
 
     def link_save(c,p,b):
         if b.mod_slug and not c.execute("SELECT 1 FROM resources WHERE slug=?",(b.mod_slug,)).fetchone():fail('关联的资源不存在')
