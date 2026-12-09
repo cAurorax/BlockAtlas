@@ -345,7 +345,23 @@ python -m atlas.tools.verify_personal_ai
 python -m atlas.tools.verify_social
 python -m atlas.tools.verify_launch   # 启动游戏：安装/配置/启动/日志导出
 python -m atlas.tools.verify_logs     # 日志诊断：解析/脱敏/规则/AI 两轮
+python -m atlas.tools.verify_stories  # 用户故事验收：16 条故事 / 78 条验收条件
+python -m atlas.tools.verify_all      # 一次跑完全部脚本并汇总（含耗时与跳过原因）
 ```
+
+> `verify_social` 需要 Node + Playwright + 本机 Chrome；`verify_all` 检测不到浏览器环境时会标记为 SKIP 而不是失败。
+
+### 用户故事与需求追溯
+
+需求和验收位于同一份清单 [`docs/user-stories/stories.json`](docs/user-stories/stories.json)：每条用户故事都带角色、目标、价值与若干条可执行验收条件，`verify_stories` 会把它们逐条跑成真实接口调用并生成报告。
+
+```bash
+python -m atlas.tools.verify_stories --list                 # 只看清单
+python -m atlas.tools.verify_stories --only US-004 US-012   # 只跑指定故事
+python -m atlas.tools.verify_stories --strict               # 把"没有验收条件的故事"判为失败
+```
+
+结果写入 `docs/user-stories/last-report.json`，可作为测试文档与汇报材料；同一份清单也通过 `GET /api/stories` 对外提供。新增或修改故事见 [docs/user-stories/README.md](docs/user-stories/README.md)。
 
 > `requirements-dev.txt` 使用 `httpx2`：当前 Starlette 的 `TestClient` 依赖该包名，装成 `httpx` 会在导入时报 `requires the httpx2 package`。
 

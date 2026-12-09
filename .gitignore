@@ -26,3 +26,6 @@ project.private.config.json
 
 # Local artifacts: hand-run launch logs and diagnosis output are never committed
 test-logs/
+
+# 用户故事验收报告：每次运行 verify_stories 重新生成
+docs/user-stories/last-report.json

@@ -1,0 +1,794 @@
+{
+  "version": "1.0",
+  "updated": "2026-12-09",
+  "project": "方块工坊 · Block Atlas",
+  "owner": "用户故事负责人（附件一《用户故事》）",
+  "accounts": {
+    "alice": "北岸松林 / Alice123!（普通玩家，种子数据中已有好友）",
+    "bob": "林地巡游者 / Bob12345!（普通玩家，发布过带整包的帖子）",
+    "carol": "红石档案员 / Carol123!（普通玩家）",
+    "admin": "工坊管理员 / Admin123!（管理员）",
+    "storytester": "storytester / Story12345（验收脚本注册，用于账号与会话用例）",
+    "storyviewer": "storyviewer / View12345（验收脚本注册，用于可见性对照）"
+  },
+  "modules": [
+    { "key": "account", "label": "账号与会话" },
+    { "key": "profile", "label": "个人资料" },
+    { "key": "social", "label": "好友与社交" },
+    { "key": "feed", "label": "玩家广场" },
+    { "key": "moderation", "label": "举报与审核" },
+    { "key": "mods", "label": "Mod 资源库" },
+    { "key": "pack", "label": "整合包工作台" },
+    { "key": "export", "label": "导出与取包" },
+    { "key": "versions", "label": "整包版本与演化" },
+    { "key": "trials", "label": "实测反馈" },
+    { "key": "presets", "label": "方案与启动配置" },
+    { "key": "admin", "label": "运营后台" }
+  ],
+  "stories": [
+    {
+      "id": "US-001",
+      "title": "注册并登录账号",
+      "role": "第一次打开工坊的新玩家",
+      "goal": "用用户名和密码注册一个属于自己的账号，并登录进去",
+      "value": "只有拥有账号，才能发帖、收藏 Mod、派生整合包并保存自己的草稿",
+      "module": "account",
+      "priority": "高",
+      "iteration": "迭代一",
+      "source": "附件一 ID1000226 / ID1000227（按 BlockAtlas 业务改写）",
+      "acceptance": [
+        {
+          "id": "US-001.A1",
+          "scenario": "填写合法用户名、昵称和密码即可注册成功",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/register", "json": { "username": "storytester", "nickname": "剧情验证员", "password": "Story12345" } },
+          "then": { "status": 201, "expect": { "username": "storytester" }, "present": ["id"] }
+        },
+        {
+          "id": "US-001.A2",
+          "scenario": "同一个用户名不能重复注册",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/register", "json": { "username": "storytester", "nickname": "另一个昵称", "password": "Story12345" } },
+          "then": { "status": 409 }
+        },
+        {
+          "id": "US-001.A3",
+          "scenario": "用户名含空格或符号时被拒绝",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/register", "json": { "username": "bad name!", "nickname": "非法用户名", "password": "Story12345" } },
+          "then": { "status": 422 }
+        },
+        {
+          "id": "US-001.A4",
+          "scenario": "密码少于 8 位时被拒绝",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/register", "json": { "username": "shortpwd", "nickname": "短密码", "password": "1234567" } },
+          "then": { "status": 422 }
+        },
+        {
+          "id": "US-001.A5",
+          "scenario": "正确的用户名和密码可以登录并拿到会话令牌",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/login", "json": { "username": "storytester", "password": "Story12345" } },
+          "then": { "status": 200, "present": ["token", "user.username"], "expect": { "user.role": "user" } }
+        },
+        {
+          "id": "US-001.A6",
+          "scenario": "密码错误时提示登录失败且不发放令牌",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/login", "json": { "username": "storytester", "password": "WrongPass123" } },
+          "then": { "status": 401 }
+        },
+        {
+          "id": "US-001.A7",
+          "scenario": "再注册一个账号，用于后面的可见性对照",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/register", "json": { "username": "storyviewer", "nickname": "可见性对照员", "password": "View12345" } },
+          "then": { "status": 201, "expect": { "username": "storyviewer" } }
+        }
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "会话有效期与修改密码",
+      "role": "担心账号被他人使用的玩家",
+      "goal": "修改密码后，之前登录过的设备立即失效",
+      "value": "账号被盗时可以一键把其他人踢下线",
+      "module": "account",
+      "priority": "高",
+      "iteration": "迭代一",
+      "source": "附件一 ID1000227 验收条件（5）（6）（7）扩展",
+      "acceptance": [
+        {
+          "id": "US-002.A1",
+          "scenario": "登录后的会话可以正常访问需要登录的接口",
+          "actor": "storytester",
+          "when": { "method": "GET", "path": "/api/pack" },
+          "then": { "status": 200, "present": ["mods"] }
+        },
+        {
+          "id": "US-002.A2",
+          "scenario": "输入原密码即可修改密码",
+          "actor": "storytester",
+          "when": { "method": "PUT", "path": "/api/auth/password", "json": { "old_password": "Story12345", "new_password": "Story54321" } },
+          "then": { "status": 200, "expect": { "ok": true } }
+        },
+        {
+          "id": "US-002.A3",
+          "scenario": "改密后旧会话立即失效，必须重新登录",
+          "actor": "storytester",
+          "when": { "method": "GET", "path": "/api/pack" },
+          "then": { "status": 401 }
+        },
+        {
+          "id": "US-002.A4",
+          "scenario": "新密码可以登录",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/login", "json": { "username": "storytester", "password": "Story54321" } },
+          "then": { "status": 200, "present": ["token"] }
+        },
+        {
+          "id": "US-002.A5",
+          "scenario": "原密码不能再登录",
+          "actor": "guest",
+          "when": { "method": "POST", "path": "/api/auth/login", "json": { "username": "storytester", "password": "Story12345" } },
+          "then": { "status": 401 }
+        }
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "维护个人资料与游戏名",
+      "role": "想在社区里被认出来的玩家",
+      "goal": "修改昵称、简介、常玩风格和自己的 MC 游戏名",
+      "value": "别人在帖子、好友和实测记录里能看到一致的玩家身份",
+      "module": "profile",
+      "priority": "中",
+      "iteration": "迭代一",
+      "source": "附件一 用户故事模板「创建账号时要确定称呼」扩展",
+      "acceptance": [
+        {
+          "id": "US-003.A1",
+          "scenario": "未设置过资料时也能读到默认资料",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/me/profile" },
+          "then": { "status": 200, "present": ["avatar_url", "playstyles"] }
+        },
+        {
+          "id": "US-003.A2",
+          "scenario": "修改昵称后立即生效",
+          "actor": "alice",
+          "when": { "method": "PUT", "path": "/api/me/profile", "json": { "nickname": "北岸松林" } },
+          "then": { "status": 200, "expect": { "nickname": "北岸松林" } }
+        },
+        {
+          "id": "US-003.A3",
+          "scenario": "游戏名只允许字母、数字和下划线",
+          "actor": "alice",
+          "when": { "method": "PUT", "path": "/api/me/profile", "json": { "mc_id": "张三" } },
+          "then": { "status": 422 }
+        },
+        {
+          "id": "US-003.A4",
+          "scenario": "个人简介超过 160 字时被拒绝",
+          "actor": "alice",
+          "when": { "method": "PUT", "path": "/api/me/profile", "json": { "bio": "这是一段用于验证长度上限的个人简介，需要重复填充以超过允许的最大字符数量。这是一段用于验证长度上限的个人简介，需要重复填充以超过允许的最大字符数量。这是一段用于验证长度上限的个人简介，需要重复填充以超过允许的最大字符数量。这是一段用于验证长度上限的个人简介，需要重复填充以超过允许的最大字符数量。这是一段用于验证长度上限的个人简介，需要重复填充以超过允许的最大字符数量。" } },
+          "then": { "status": 422 }
+        }
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "加好友并确认申请",
+      "role": "想和一起玩的朋友互相看到动态的玩家",
+      "goal": "发出好友申请，由对方确认后成为好友",
+      "value": "成为好友后才能看到对方的「好友可见」动态，并在聊天里分享整合包",
+      "module": "social",
+      "priority": "高",
+      "iteration": "迭代二",
+      "source": "附件一 ID1000226「拥有个人账号后才能获取该有的权限」扩展",
+      "acceptance": [
+        {
+          "id": "US-004.A1",
+          "scenario": "先搜索到对方账号才能发起申请",
+          "actor": "bob",
+          "when": { "method": "GET", "path": "/api/users/search", "params": { "q": "carol" } },
+          "then": { "status": 200, "expect": { "0.username": "carol" } },
+          "capture": { "carol_id": "0.id" }
+        },
+        {
+          "id": "US-004.A2",
+          "scenario": "发起好友申请返回申请编号",
+          "actor": "bob",
+          "when": { "method": "POST", "path": "/api/friends", "json": { "user_id": "{carol_id}" } },
+          "then": { "status": 201, "present": ["id"] },
+          "capture": { "friend_id": "id" }
+        },
+        {
+          "id": "US-004.A3",
+          "scenario": "重复申请会被拒绝",
+          "actor": "bob",
+          "when": { "method": "POST", "path": "/api/friends", "json": { "user_id": "{carol_id}" } },
+          "then": { "status": 409 }
+        },
+        {
+          "id": "US-004.A4",
+          "scenario": "对方看到的是待确认状态，确认后变为好友",
+          "actor": "carol",
+          "when": { "method": "PUT", "path": "/api/friends/{friend_id}", "json": { "action": "accept" } },
+          "then": { "status": 200, "expect": { "ok": true } }
+        },
+        {
+          "id": "US-004.A5",
+          "scenario": "申请方的好友列表里出现已接受的关系",
+          "actor": "bob",
+          "when": { "method": "GET", "path": "/api/friends" },
+          "then": { "status": 200, "expect": { "0.status": "accepted", "0.username": "carol" } }
+        }
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "发布动态并控制谁能看见",
+      "role": "想分享实机片段的玩家",
+      "goal": "发布动态时可选择公开、仅好友可见或仅自己可见",
+      "value": "不想公开的测试内容不会被无关玩家看到",
+      "module": "feed",
+      "priority": "高",
+      "iteration": "迭代一",
+      "source": "附件一 用户故事模板（按社区发布场景改写）",
+      "acceptance": [
+        {
+          "id": "US-005.A1",
+          "scenario": "发布一条仅自己可见的动态",
+          "actor": "bob",
+          "when": { "method": "POST", "path": "/api/posts", "json": { "content": "验收专用：仅自己可见的动态", "visibility": "private" } },
+          "then": { "status": 201, "present": ["id"], "expect": { "visibility": "private" } },
+          "capture": { "private_pid": "id" }
+        },
+        {
+          "id": "US-005.A2",
+          "scenario": "无关玩家打不开仅自己可见的动态",
+          "actor": "storyviewer",
+          "when": { "method": "GET", "path": "/api/posts/{private_pid}" },
+          "then": { "status": 404 }
+        },
+        {
+          "id": "US-005.A3",
+          "scenario": "把可见性改成仅好友可见",
+          "actor": "bob",
+          "when": { "method": "PUT", "path": "/api/posts/{private_pid}", "json": { "content": "验收专用：仅好友可见的动态", "visibility": "friends" } },
+          "then": { "status": 200, "expect": { "visibility": "friends" } }
+        },
+        {
+          "id": "US-005.A4",
+          "scenario": "非好友仍然打不开好友可见的动态",
+          "actor": "storyviewer",
+          "when": { "method": "GET", "path": "/api/posts/{private_pid}" },
+          "then": { "status": 404 }
+        },
+        {
+          "id": "US-005.A5",
+          "scenario": "改成公开后所有玩家都能打开",
+          "actor": "bob",
+          "when": { "method": "PUT", "path": "/api/posts/{private_pid}", "json": { "content": "验收专用：公开动态", "visibility": "public" } },
+          "then": { "status": 200, "expect": { "visibility": "public" } }
+        },
+        {
+          "id": "US-005.A6",
+          "scenario": "公开动态对陌生玩家可见",
+          "actor": "storyviewer",
+          "when": { "method": "GET", "path": "/api/posts/{private_pid}" },
+          "then": { "status": 200, "expect": { "id": "{private_pid}" } }
+        }
+      ]
+    },
+    {
+      "id": "US-006",
+      "title": "给动态评分并评论",
+      "role": "想判断这个玩法值不值得抄的玩家",
+      "goal": "给动态打 1 到 5 星，并在下面提问或补充",
+      "value": "高星玩法更容易被看到，评论可以直接问作者细节",
+      "module": "feed",
+      "priority": "中",
+      "iteration": "迭代一",
+      "source": "附件一 ID1000226「给电影评分，写影评」按社区场景改写",
+      "acceptance": [
+        {
+          "id": "US-006.A1",
+          "scenario": "先找到一篇带整包的公开动态",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/posts", "params": { "q": "林场日志", "page_size": 20 } },
+          "then": { "status": 200, "present": ["items.0.id", "items.0.pack.id"], "expect": { "items.0.pack.revision": 1 } },
+          "capture": { "public_pid": "items.0.id", "public_vid": "items.0.pack.id" }
+        },
+        {
+          "id": "US-006.A2",
+          "scenario": "给动态打 5 星",
+          "actor": "alice",
+          "when": { "method": "PUT", "path": "/api/posts/{public_pid}/rating", "json": { "score": 5 } },
+          "then": { "status": 200 }
+        },
+        {
+          "id": "US-006.A3",
+          "scenario": "动态的平均分反映了刚才的评分",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/posts/{public_pid}" },
+          "then": { "status": 200, "expect": { "rating_avg": 5 } }
+        },
+        {
+          "id": "US-006.A4",
+          "scenario": "在动态下发表评论",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/posts/{public_pid}/comments", "json": { "content": "验收：连锁伐木配合 Sodium 很流畅" } },
+          "then": { "status": 201, "present": ["id"] }
+        },
+        {
+          "id": "US-006.A5",
+          "scenario": "评论出现在评论列表里",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/posts/{public_pid}/comments" },
+          "then": { "status": 200, "present": ["0.id", "0.nickname"] }
+        },
+        {
+          "id": "US-006.A6",
+          "scenario": "评分超出 1 到 5 星范围时被拒绝",
+          "actor": "alice",
+          "when": { "method": "PUT", "path": "/api/posts/{public_pid}/rating", "json": { "score": 6 } },
+          "then": { "status": 422 }
+        }
+      ]
+    },
+    {
+      "id": "US-007",
+      "title": "举报违规内容并由管理员处理",
+      "role": "看到不适内容的普通玩家与负责审核的管理员",
+      "goal": "玩家提交举报，管理员核对后关闭或下架",
+      "value": "社区有可追溯的审核闭环，而不是靠私聊删帖",
+      "module": "moderation",
+      "priority": "高",
+      "iteration": "迭代二",
+      "source": "附件一 用户故事模板（新增社区治理角色）",
+      "acceptance": [
+        {
+          "id": "US-007.A1",
+          "scenario": "玩家对一条可见动态提交举报",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/posts/{public_pid}/report", "json": { "reason": "验收：帖子里的版本说明需要核实" } },
+          "then": { "status": 200, "expect": { "ok": true } }
+        },
+        {
+          "id": "US-007.A2",
+          "scenario": "管理员看到待处理的举报",
+          "actor": "admin",
+          "when": { "method": "GET", "path": "/api/admin/reports" },
+          "then": { "status": 200, "present": ["0.id", "0.reason"], "expect": { "0.done": 0 } },
+          "capture": { "rid": "0.id" }
+        },
+        {
+          "id": "US-007.A3",
+          "scenario": "普通玩家无权查看举报队列",
+          "actor": "bob",
+          "when": { "method": "GET", "path": "/api/admin/reports" },
+          "then": { "status": 403 }
+        },
+        {
+          "id": "US-007.A4",
+          "scenario": "管理员处理完毕并关闭举报",
+          "actor": "admin",
+          "when": { "method": "POST", "path": "/api/admin/reports/{rid}/close" },
+          "then": { "status": 200, "expect": { "ok": true } }
+        },
+        {
+          "id": "US-007.A5",
+          "scenario": "关闭后该举报标记为已处理",
+          "actor": "admin",
+          "when": { "method": "GET", "path": "/api/admin/reports" },
+          "then": { "status": 200, "expect": { "0.done": 1 } }
+        }
+      ]
+    },
+    {
+      "id": "US-008",
+      "title": "收藏 Mod 并写分版本实测笔记",
+      "role": "想长期跟进某个 Mod 的玩家",
+      "goal": "收藏常用 Mod，并记录自己在哪个版本上实测成功或失败",
+      "value": "下次挑版本时能直接看到自己和他人的实测结论",
+      "module": "mods",
+      "priority": "中",
+      "iteration": "迭代二",
+      "source": "附件一 用户故事模板（新增资源实测角色）",
+      "acceptance": [
+        {
+          "id": "US-008.A1",
+          "scenario": "收藏一个资源库里的 Mod",
+          "actor": "alice",
+          "when": { "method": "PUT", "path": "/api/library/jei/bookmark" },
+          "then": { "status": 200, "expect": { "saved": true } }
+        },
+        {
+          "id": "US-008.A2",
+          "scenario": "收藏列表里出现这个 Mod",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/bookmarks" },
+          "then": { "status": 200, "expect": { "0": "jei" } }
+        },
+        {
+          "id": "US-008.A3",
+          "scenario": "读取该 Mod 锁定的版本号",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/library/preview", "json": { "link": "jei" } },
+          "then": { "status": 200, "expect": { "slug": "jei" } },
+          "capture": { "jei_version": "version" }
+        },
+        {
+          "id": "US-008.A4",
+          "scenario": "按该版本提交实测笔记",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/library/jei/notes", "json": { "result": "成功", "note": "验收：Java 17 + 1.20.1 打开物品栏无异常", "version": "{jei_version}" } },
+          "then": { "status": 200, "expect": { "ok": true } }
+        },
+        {
+          "id": "US-008.A5",
+          "scenario": "实测笔记带上提交者昵称展示出来",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/library/jei/notes" },
+          "then": { "status": 200, "present": ["notes.0.nickname", "notes.0.result"] }
+        }
+      ]
+    },
+    {
+      "id": "US-009",
+      "title": "浏览资源库并确认版本锁定",
+      "role": "只想装 1.20.1 Fabric 正式版的玩家",
+      "goal": "查看资源库里的 Mod 清单，并确认版本被钉死",
+      "value": "不会因为自动更新装到不兼容的版本导致进不去游戏",
+      "module": "mods",
+      "priority": "高",
+      "iteration": "迭代一",
+      "source": "附件一 用户故事模板（新增资源版本约束）",
+      "acceptance": [
+        {
+          "id": "US-009.A1",
+          "scenario": "资源库能列出内置 Mod",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/library" },
+          "then": { "status": 200, "present": ["0.slug", "0.version", "0.file"] }
+        },
+        {
+          "id": "US-009.A2",
+          "scenario": "粘贴 slug 可以预览到同一个锁定版本",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/library/preview", "json": { "link": "sodium" } },
+          "then": { "status": 200, "expect": { "slug": "sodium" }, "present": ["version", "file.hashes.sha1"] }
+        },
+        {
+          "id": "US-009.A3",
+          "scenario": "空的资源标识被拒绝",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/library/preview", "json": { "link": "" } },
+          "then": { "status": 422 }
+        }
+      ]
+    },
+    {
+      "id": "US-010",
+      "title": "用一句话改整合包，并保护锁定组件",
+      "role": "懒得一个个点按钮的玩家",
+      "goal": "用中文指令增删 Mod，被锁定的组件不能被误删，还能撤销",
+      "value": "改包更快，而且不会把已经调好的性能组件弄丢",
+      "module": "pack",
+      "priority": "高",
+      "iteration": "迭代二",
+      "source": "附件一 用户故事模板（新增 AI 改包场景）",
+      "acceptance": [
+        {
+          "id": "US-010.A1",
+          "scenario": "新玩家的草稿有默认的轻量生存组件",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/pack" },
+          "then": { "status": 200, "present": ["mods", "locks"] }
+        },
+        {
+          "id": "US-010.A2",
+          "scenario": "一句话加入配方查询并锁定性能优化",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "chat", "value": "加上配方查询，锁定性能优化" } },
+          "then": { "status": 200, "contains": { "mods": "jei", "locks": "sodium" } }
+        },
+        {
+          "id": "US-010.A3",
+          "scenario": "已锁定的组件不能被移除",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "remove", "value": "性能优化" } },
+          "then": { "status": 422 }
+        },
+        {
+          "id": "US-010.A4",
+          "scenario": "撤销回到上一轮状态",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "undo" } },
+          "then": { "status": 200 }
+        },
+        {
+          "id": "US-010.A5",
+          "scenario": "撤销后刚刚加入的组件不再存在",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/pack" },
+          "then": { "status": 200, "not_contains": { "mods": "jei" }, "contains": { "mods": "sodium" } }
+        },
+        {
+          "id": "US-010.A6",
+          "scenario": "无法识别的指令给出可读提示且不改草稿",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "chat", "value": "随便来点" } },
+          "then": { "status": 422 }
+        }
+      ]
+    },
+    {
+      "id": "US-011",
+      "title": "整合包健康体检与一键修复",
+      "role": "不确定自己的整合包会不会崩的玩家",
+      "goal": "用一次体检看出依赖、兼容、性能、环境、口碑五个维度的问题",
+      "value": "在启动游戏前就知道哪里会出问题，并能一键补齐",
+      "module": "pack",
+      "priority": "中",
+      "iteration": "迭代三",
+      "source": "附件一 用户故事模板（新增质量保障角色）",
+      "acceptance": [
+        {
+          "id": "US-011.A1",
+          "scenario": "体检返回五个维度和等级",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/pack/health" },
+          "then": { "status": 200, "present": ["grade", "dimensions"], "expect": { "dimensions.0.key": "dependency" } }
+        },
+        {
+          "id": "US-011.A2",
+          "scenario": "一键补齐缺失的前置依赖",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/health/fix", "json": { "action": "fix_deps" } },
+          "then": { "status": 200, "expect": { "ok": true } }
+        }
+      ]
+    },
+    {
+      "id": "US-012",
+      "title": "导出 .mrpack 并生成取包码",
+      "role": "要把整合包拿到别的启动器里玩的玩家",
+      "goal": "一键导出标准 .mrpack，并生成 24 小时有效的取包码",
+      "value": "在手机上也能把整包带回电脑，用任意 Modrinth 启动器安装",
+      "module": "export",
+      "priority": "高",
+      "iteration": "迭代二",
+      "source": "附件一 用户故事模板（新增导出与跨端场景）",
+      "acceptance": [
+        {
+          "id": "US-012.A1",
+          "scenario": "导出成功并返回取包码和下载地址",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/export" },
+          "then": { "status": 200, "present": ["code", "url"] },
+          "capture": { "pickup_code": "code" }
+        },
+        {
+          "id": "US-012.A2",
+          "scenario": "用取包码能下载到整合包文件",
+          "actor": "guest",
+          "when": { "method": "GET", "path": "/download/{pickup_code}" },
+          "then": { "status": 200 }
+        },
+        {
+          "id": "US-012.A3",
+          "scenario": "无效取包码返回 404",
+          "actor": "guest",
+          "when": { "method": "GET", "path": "/download/not-a-real-code" },
+          "then": { "status": 404 }
+        }
+      ]
+    },
+    {
+      "id": "US-013",
+      "title": "从别人的帖子派生一份自己的整合包",
+      "role": "刷到喜欢玩法的玩家",
+      "goal": "点一下就把作者当时的整包版本复制到自己的草稿里",
+      "value": "不用手动一个个找 Mod，也不会改动作者原来的帖子",
+      "module": "versions",
+      "priority": "高",
+      "iteration": "迭代二",
+      "source": "附件一 用户故事模板（项目核心链路改写）",
+      "acceptance": [
+        {
+          "id": "US-013.A1",
+          "scenario": "社区里能看到带整包版本的帖子",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/packs/tree" },
+          "then": { "status": 200, "present": ["trees.0.nodes.0.pid"] },
+          "capture": { "src_pid": "trees.0.nodes.0.pid", "src_vid": "trees.0.nodes.0.id" }
+        },
+        {
+          "id": "US-013.A2",
+          "scenario": "能查看这个版本的组件清单",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/posts/{src_pid}/packs/{src_vid}" },
+          "then": { "status": 200, "expect": { "id": "{src_vid}" }, "present": ["mods"] }
+        },
+        {
+          "id": "US-013.A3",
+          "scenario": "派生后草稿标记了来源版本",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/{src_vid}/derive" },
+          "then": { "status": 200, "expect": { "origin.version_id": "{src_vid}", "origin.post_id": "{src_pid}" } }
+        },
+        {
+          "id": "US-013.A4",
+          "scenario": "派生不存在的版本会失败而不是覆盖草稿",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/999999/derive" },
+          "then": { "status": 404 }
+        }
+      ]
+    },
+    {
+      "id": "US-014",
+      "title": "在版本实测墙上留下结果",
+      "role": "试过别人整包的玩家",
+      "goal": "记录这次是成功、异常还是没启动起来",
+      "value": "后来的人能看到这个版本到底跑不跑得起来",
+      "module": "trials",
+      "priority": "中",
+      "iteration": "迭代二",
+      "source": "附件一 用户故事模板（新增实测反馈角色）",
+      "acceptance": [
+        {
+          "id": "US-014.A1",
+          "scenario": "提交一条成功实测",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/{src_vid}/trials", "json": { "outcome": "成功", "note": "验收：1.20.1 + Fabric 连续运行 30 分钟稳定" } },
+          "then": { "status": 200, "expect": { "ok": true } }
+        },
+        {
+          "id": "US-014.A2",
+          "scenario": "结果只能是成功、异常、未启动三种",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/{src_vid}/trials", "json": { "outcome": "崩溃", "note": "验收：非法结果" } },
+          "then": { "status": 422 }
+        },
+        {
+          "id": "US-014.A3",
+          "scenario": "必须写下实测现象",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/{src_vid}/trials", "json": { "outcome": "异常", "note": "" } },
+          "then": { "status": 422 }
+        },
+        {
+          "id": "US-014.A4",
+          "scenario": "实测墙统计里出现成功记录",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/posts/{src_pid}/packs/{src_vid}" },
+          "then": { "status": 200, "at_least": { "totals.成功": 1 } }
+        }
+      ]
+    },
+    {
+      "id": "US-015",
+      "title": "把整合包存成方案并配置启动参数",
+      "role": "同时玩好几套整合包的玩家",
+      "goal": "把当前草稿存成方案随时切回，并设置内存和 JVM 参数",
+      "value": "换玩法时不用重新配一遍，也不会因为参数写错启动失败",
+      "module": "presets",
+      "priority": "中",
+      "iteration": "迭代三",
+      "source": "附件一 用户故事模板（新增启动配置角色）",
+      "acceptance": [
+        {
+          "id": "US-015.A1",
+          "scenario": "把当前草稿保存为方案",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/presets", "json": { "name": "验收方案", "note": "由验收脚本创建" } },
+          "then": { "status": 200, "present": ["id"], "expect": { "name": "验收方案" } },
+          "capture": { "preset_id": "id" }
+        },
+        {
+          "id": "US-015.A2",
+          "scenario": "方案列表里能看到刚保存的方案",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/pack/presets" },
+          "then": { "status": 200, "expect": { "items.0.name": "验收方案" } }
+        },
+        {
+          "id": "US-015.A3",
+          "scenario": "一键切回这个方案",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/presets/{preset_id}/load" },
+          "then": { "status": 200, "present": ["mods"] }
+        },
+        {
+          "id": "US-015.A4",
+          "scenario": "删除方案",
+          "actor": "alice",
+          "when": { "method": "DELETE", "path": "/api/pack/presets/{preset_id}" },
+          "then": { "status": 200, "expect": { "ok": true } }
+        },
+        {
+          "id": "US-015.A5",
+          "scenario": "保存手动内存和自定义 JVM 参数",
+          "actor": "alice",
+          "when": { "method": "PUT", "path": "/api/launch/settings", "json": { "memory_mode": "manual", "memory_mb": 2048, "width": 1280, "height": 720, "jvm_args": "-XX:+UseG1GC", "java_path": "", "username": "StoryQA" } },
+          "then": { "status": 200, "expect": { "settings.memory_mode": "manual" } }
+        },
+        {
+          "id": "US-015.A6",
+          "scenario": "重新读取时配置被保留",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/launch/settings" },
+          "then": { "status": 200, "expect": { "settings.memory_mode": "manual", "settings.jvm_args": "-XX:+UseG1GC" } }
+        },
+        {
+          "id": "US-015.A7",
+          "scenario": "堆内存参数不允许写进自定义 JVM 参数",
+          "actor": "alice",
+          "when": { "method": "PUT", "path": "/api/launch/settings", "json": { "memory_mode": "manual", "memory_mb": 2048, "width": 1280, "height": 720, "jvm_args": "-Xmx4G", "java_path": "", "username": "StoryQA" } },
+          "then": { "status": 422 }
+        }
+      ]
+    },
+    {
+      "id": "US-016",
+      "title": "管理员的运营概览与账号处置",
+      "role": "社区管理员",
+      "goal": "看到运营数据、审计记录，并能停用一个账号",
+      "value": "出现违规账号时能立即止损，而且每一步都有记录",
+      "module": "admin",
+      "priority": "中",
+      "iteration": "迭代三",
+      "source": "附件一 用户故事模板（新增管理员角色）",
+      "acceptance": [
+        {
+          "id": "US-016.A1",
+          "scenario": "运营概览包含用户数与七日趋势",
+          "actor": "admin",
+          "when": { "method": "GET", "path": "/api/admin/stats" },
+          "then": { "status": 200, "present": ["counts.users", "trend"], "at_least": { "counts.users": 4 } }
+        },
+        {
+          "id": "US-016.A2",
+          "scenario": "普通玩家打不开运营概览",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/admin/users" },
+          "then": { "status": 403 }
+        },
+        {
+          "id": "US-016.A3",
+          "scenario": "管理员能按昵称找到要处置的账号",
+          "actor": "admin",
+          "when": { "method": "GET", "path": "/api/users/search", "params": { "q": "carol" } },
+          "then": { "status": 200, "expect": { "0.username": "carol" } },
+          "capture": { "carol_id": "0.id" }
+        },
+        {
+          "id": "US-016.A4",
+          "scenario": "停用该账号",
+          "actor": "admin",
+          "when": { "method": "PUT", "path": "/api/admin/users/{carol_id}/status", "json": { "enabled": false } },
+          "then": { "status": 200 }
+        },
+        {
+          "id": "US-016.A5",
+          "scenario": "被停用的账号立即无法继续使用",
+          "actor": "carol",
+          "when": { "method": "GET", "path": "/api/pack" },
+          "then": { "status": 401 }
+        },
+        {
+          "id": "US-016.A6",
+          "scenario": "审计日志记录了管理动作",
+          "actor": "admin",
+          "when": { "method": "GET", "path": "/api/admin/audit" },
+          "then": { "status": 200, "present": ["0.action"] }
+        }
+      ]
+    }
+  ]
+}
