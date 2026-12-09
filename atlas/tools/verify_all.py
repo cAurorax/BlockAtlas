@@ -23,6 +23,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = Path(__file__).resolve().parent
 
+# Some Windows machines (restricted ACLs, a security product, or a redirected
+# %TEMP%) refuse the temporary file SQLite opens for a large cascading delete.
+# The suite then dies with "unable to open database file" although the product
+# is fine. Keep every scratch file inside the repository instead, where writing
+# is known to work.
+SCRATCH = ROOT / ".verify-tmp"
+
 # Suites that need a real browser; reported as SKIP when the toolchain is absent
 # instead of pretending the product is broken.
 BROWSER_SUITES = {"verify_social": "需要 Node + Playwright + 本机 Chrome"}
@@ -47,9 +54,13 @@ def browser_ready() -> bool:
 
 def run_one(name: str, timeout: int) -> dict:
     started = time.time()
-    with tempfile.TemporaryDirectory(prefix="atlas-verify-") as data_dir:
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=f"{name}-", dir=SCRATCH) as data_dir:
         env = dict(os.environ)
         env["ATLAS_DATA"] = data_dir
+        env["TMP"] = data_dir
+        env["TEMP"] = data_dir
+        env["SQLITE_TMPDIR"] = data_dir
         env.setdefault("PYTHONIOENCODING", "utf-8")
         try:
             proc = subprocess.run(
@@ -118,6 +129,10 @@ def main(argv=None) -> int:
         print(f"  失败：{item['name']} -> {item['detail']}")
     for item in skipped:
         print(f"  跳过：{item['name']} -> {item['detail']}")
+    try:
+        SCRATCH.rmdir()  # only succeeds when no suite left files behind
+    except OSError:
+        pass
     return 0 if not failed else 1
 
 
