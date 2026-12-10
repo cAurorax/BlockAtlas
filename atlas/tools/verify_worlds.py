@@ -20,7 +20,9 @@ def zip_bytes(entries):
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as z:
         for name, data in entries:
-            z.writestr(name, data)
+            info = zipfile.ZipInfo()
+            info.filename = name
+            z.writestr(info, data)
     return stream.getvalue()
 
 
