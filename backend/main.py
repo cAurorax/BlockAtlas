@@ -778,7 +778,25 @@ def create_app(data_dir=None, extension=None):
                     "SELECT name,count(*) AS count FROM tags GROUP BY name ORDER BY count DESC,name LIMIT 8"
                 )
             ]
-            return {"counts": counts, "trend": trend, "kinds": kinds, "tags": tags}
+            top_users = [
+                dict(r)
+                for r in con.execute(
+                    """SELECT u.id,u.nickname,u.username,
+                              (SELECT count(*) FROM posts p WHERE p.user_id=u.id) AS posts,
+                              (SELECT count(*) FROM comments c WHERE c.user_id=u.id) AS comments,
+                              (SELECT count(*) FROM ratings r WHERE r.user_id=u.id) AS ratings,
+                              ((SELECT count(*) FROM posts p WHERE p.user_id=u.id)
+                               + (SELECT count(*) FROM comments c WHERE c.user_id=u.id)
+                               + (SELECT count(*) FROM ratings r WHERE r.user_id=u.id)) AS total
+                       FROM users u
+                       WHERE u.role='user'
+                       ORDER BY ((SELECT count(*) FROM posts p WHERE p.user_id=u.id)*3
+                                 + (SELECT count(*) FROM comments c WHERE c.user_id=u.id)*2
+                                 + (SELECT count(*) FROM ratings r WHERE r.user_id=u.id)) DESC, u.id ASC
+                       LIMIT 6"""
+                )
+            ]
+            return {"counts": counts, "trend": trend, "kinds": kinds, "tags": tags, "top_users": top_users}
 
     if extension:
         extension(app, db, current_user, admin, get_post)

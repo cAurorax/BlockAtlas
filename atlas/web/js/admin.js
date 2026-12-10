@@ -37,7 +37,40 @@ const head=(_code,title,desc,extra='')=>`<div class="head"><div><h1>${title}</h1
 function table(cols,rows){if(!rows.length)return '<div class="empty">没有符合条件的记录。</div>';return `<div class="table-box"><table><thead><tr>${cols.map(c=>'<th>'+c+'</th>').join('')}</tr></thead><tbody>${rows.map(x=>'<tr>'+x.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`}
 const pager=(total,size)=>`<div class="pager"><button data-page="-1" ${states.pn===1?'disabled':''}>上一页</button><small>第 ${states.pn} 页 / 共 ${Math.max(1,Math.ceil(total/size))} 页　·　${total} 条</small><button data-page="1" ${states.pn*size>=total?'disabled':''}>下一页</button></div>`;
 function filter(placeholder){return `<form class="tools" id="filter"><input name="q" aria-label="搜索" value="${esc(states.q)}" placeholder="${placeholder}"><button>搜索</button><button type="button" id="reset">重置</button></form>`}
-function chart(trend){const max=Math.max(1,...trend.flatMap(x=>[x.posts,x.users]));return `<svg class="chart" viewBox="0 0 520 158" role="img" aria-label="近七日发帖和注册数量">${[0,1,2,3].map(i=>`<line x1="10" x2="512" y1="${15+i*36}" y2="${15+i*36}" stroke="#dce4d7"/>`).join('')}${trend.map((x,i)=>{const pos=25+i*73;return [x.posts,x.users].map((n,j)=>`<rect x="${pos+j*17}" y="${123-103*n/max}" width="14" height="${103*n/max}" fill="${j?'#dbad63':'#557a55'}"><title>${x.date} ${j?'注册':'发帖'}：${n}</title></rect>`).join('')+`<text x="${pos}" y="147" font-size="12" fill="#62735e">${x.date.slice(5)}</text>`}).join('')}</svg>`}
+function chart(trend){
+ const max=Math.max(1,...trend.flatMap(x=>[x.posts,x.users]));
+ return `<svg class="chart" viewBox="0 0 520 158" role="img" aria-label="近七日发帖和注册数量">${[0,1,2,3].map(i=>`<line x1="10" x2="512" y1="${15+i*36}" y2="${15+i*36}" stroke="#dce4d7"/>`).join('')}${trend.map((x,i)=>{
+  const pos=25+i*73, hp=103*x.posts/max, hu=103*x.users/max;
+  return `<rect x="${pos}" y="${123-hp}" width="14" height="${hp}" rx="2" fill="#557a55"><title>${x.date} 发帖：${x.posts}</title></rect>${x.posts?`<text x="${pos+7}" y="${119-hp}" text-anchor="middle" font-size="10" fill="#35573d">${x.posts}</text>`:''}<rect x="${pos+17}" y="${123-hu}" width="14" height="${hu}" rx="2" fill="#dbad63"><title>${x.date} 注册：${x.users}</title></rect>${x.users?`<text x="${pos+24}" y="${119-hu}" text-anchor="middle" font-size="10" fill="#8b6221">${x.users}</text>`:''}<text x="${pos}" y="147" font-size="12" fill="#62735e">${x.date.slice(5)}</text>`;
+ }).join('')}</svg>`;
+}
+function kindsChart(kinds){
+ const defs=[['image','图文动态','#4f7c58'],['video','视频动态','#c78d3b'],['text','纯文字','#6e8da6']];
+ const rows=defs.map(([k,label,color])=>({k,label,color,count:Number(kinds?.find(x=>x.kind===k)?.count||0)}));
+ const total=rows.reduce((a,b)=>a+b.count,0);
+ if(!total)return '<p class="muted">暂无动态数据</p>';
+ const r=46, circ=2*Math.PI*r; let offset=0;
+ const arcs=rows.filter(x=>x.count>0).map(x=>{
+  const len=circ*(x.count/total), seg=`<circle cx="60" cy="60" r="${r}" fill="none" stroke="${x.color}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${circ.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 60 60)"><title>${x.label}：${x.count}</title></circle>`;
+  offset+=len;return seg;
+ }).join('');
+ const legend=rows.map(x=>`<div class="donut-item"><span class="swatch" style="background:${x.color}"></span><span class="donut-name">${x.label}</span><b>${x.count}</b><small>${Math.round(x.count*100/total)}%</small></div>`).join('');
+ return `<div class="donut-wrap"><svg class="donut-svg" viewBox="0 0 120 120" role="img" aria-label="内容形态占比环形图"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#e9efe4" stroke-width="18"/>${arcs}<text x="60" y="57" text-anchor="middle" font-size="19" font-weight="700" fill="#213a2e">${total}</text><text x="60" y="73" text-anchor="middle" font-size="10" fill="#647865">条动态</text></svg><div class="donut-legend">${legend}</div></div>`;
+}
+function tagsChart(tags){
+ if(!tags?.length)return '<p class="muted">暂无标签数据</p>';
+ const max=Math.max(1,...tags.map(t=>Number(t.count||0)));
+ return `<div class="bar-list">${tags.slice(0,6).map(t=>`<div class="bar-row"><span class="bar-label"># ${esc(t.name)}</span><div class="bar-track"><i class="bar-fill" style="width:${Math.max(8,Math.round(t.count*100/max))}%"></i></div><b class="bar-val">${t.count}</b></div>`).join('')}</div>`;
+}
+function activityChart(topUsers){
+ if(!topUsers?.length)return '<p class="muted">暂无普通玩家活动数据</p>';
+ const max=Math.max(1,...topUsers.map(u=>Number(u.total||0)));
+ return `<div class="bar-list">${topUsers.map(u=>{
+  const total=Number(u.total||0), pct=total?Math.max(8,Math.round(total*100/max)):0;
+  const pW=total?Math.round(u.posts*100/total):0, cW=total?Math.round(u.comments*100/total):0, rW=Math.max(0,100-pW-cW);
+  return `<div class="activity-row"><div class="activity-head"><b>${esc(u.nickname)}</b><small>${u.posts} 帖 · ${u.comments} 评 · ${u.ratings} 评星</small></div><div class="bar-track"><div class="activity-bar" style="width:${pct}%"><i style="width:${pW}%;background:#4f7c58" title="发帖 ${u.posts}"></i><i style="width:${cW}%;background:#dbad63" title="评论 ${u.comments}"></i><i style="width:${rW}%;background:#6e8da6" title="评分 ${u.ratings}"></i></div></div></div>`;
+ }).join('')}</div><div class="legend" style="margin-top:10px"><i style="background:#4f7c58"></i>发帖<i style="background:#dbad63"></i>评论<i style="background:#6e8da6"></i>评分</div>`;
+}
 function row(a,b){return `<div class="queue-row"><span>${a}</span><strong>${b}</strong></div>`}
 async function dashboard(){
  const [s,w,logs]=await Promise.all([api('/admin/stats'),api('/admin/workspace'),api('/admin/audit')]);
@@ -48,6 +81,11 @@ async function dashboard(){
  `<section class="stats" aria-label="社区数据">${items}</section>
  <div class="panes"><section class="panel"><div class="line"><h2>社区增长</h2><span class="legend"><i></i>发帖<i></i>注册</span></div>${chart(s.trend)}</section>
  <section class="panel dispatch"><h2>内容审核</h2><p>${w.pending?'有 '+w.pending+' 条举报等待核实。':'目前没有待处理的举报。'}</p><button class="primary" data-to="reports">${w.pending?'处理举报':'查看举报记录'}</button></section></div>
+ <div class="analytics-grid">
+   <section class="panel"><div class="line"><h2>内容形态分布</h2><small class="muted">按动态计</small></div>${kindsChart(s.kinds)}</section>
+   <section class="panel"><div class="line"><h2>热门标签分布</h2><small class="muted">TOP 6</small></div>${tagsChart(s.tags)}</section>
+   <section class="panel"><div class="line"><h2>活跃玩家排行</h2><small class="muted">综合活跃度</small></div>${activityChart(s.top_users||[])}</section>
+ </div>
  <details class="extras"><summary>管理记录与互动数据</summary><div class="panes"><section class="panel"><div class="line"><h2>最近操作</h2><button class="link" data-to="audit">全部记录 →</button></div>${records}</section><section class="panel"><h2>社区互动</h2>${row('评分 / 评论',c.ratings+' / '+c.comments)}${row('实测记录',w.plays)}${row('已下架帖子',c.hidden)}${row('热门标签',s.tags.slice(0,3).map(x=>'#'+esc(x.name)).join('　')||'暂无')}</section></div></details>`;
 }
 async function manage(){const p=await api('/posts?'+new URLSearchParams({q:states.q,page:states.pn,page_size:15}));return head('MODERATION / POSTS','帖子管理','核对文字、媒体、作者和可见范围。下架后可恢复。')+filter('关键词搜索帖子')+table(['编号 / 作者','内容摘要','状态','操作'],p.items.map(x=>['#'+x.id+'<br>'+esc(x.nickname),esc(short(x.content)),badge(x.hidden?'已下架':({friends:'好友可见',private:'私密',public:'公开'}[x.visibility]),x.hidden),`<div class="actions"><button data-detail="${x.id}">查看</button><button data-togglepost="${x.id}" data-enable="${x.hidden?1:0}">${x.hidden?'恢复':'下架'}</button><button class="warn" data-delpost="${x.id}">删除</button></div>`]))+pager(p.total,15)}

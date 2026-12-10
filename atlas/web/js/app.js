@@ -238,11 +238,13 @@ async function navigate(view,update=true) {
 function head(title, description, action = "") {
   return `<div class="page-head"><div><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
 }
-async function renderView() {
+async function renderView(opts = {}) {
   const target = $("#content");
   if (!target) return;
+  const silent = Boolean(opts && opts.silent);
+  const prevScrollY = window.scrollY;
   document.body.classList.toggle("is-feed-hero", state.view === "feed" && !adminPage);
-  target.innerHTML = '<div class="loading">正在加载工坊数据…</div>';
+  if (!silent) target.innerHTML = '<div class="loading">正在加载工坊数据…</div>';
   const titles = {
     player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"资源库",libraryShaders:"资源库",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
     mine: "我的帖子",
@@ -291,6 +293,7 @@ async function renderView() {
       if(state.view==='friends'||state.view==='friendsFeed'){target.querySelector('.page-head')?.insertAdjacentHTML('afterend',friendsNav(state.view));}
     }
     if(target.isConnected)target.dataset.arrive="";
+    if (silent && target.isConnected) window.scrollTo(0, prevScrollY);
   } catch (error) {
     if (state.user && $("#content"))
       $("#content").innerHTML =
@@ -306,12 +309,12 @@ function bindFilter() {
     event.preventDefault();
     state.filters = Object.fromEntries(new FormData(event.target));
     state.page = 1;
-    renderView();
+    renderView({ silent: true });
   };
   $("#reset-filter").onclick = () => {
     state.filters = {};
     state.page = 1;
-    renderView();
+    renderView({ silent: true });
   };
 }
 function pager(total, size = 12) {
@@ -321,19 +324,42 @@ function pager(total, size = 12) {
 function bindPager() {
   $("#previous").onclick = () => {
     state.page--;
-    renderView();
+    renderView({ silent: true });
   };
   $("#next").onclick = () => {
     state.page++;
-    renderView();
+    renderView({ silent: true });
   };
 }
+function starScoreMarkup(post) {
+  return post.rating_count ? `★ ${post.rating_avg.toFixed(1)} <small>(${post.rating_count})</small>` : '<span class="muted">暂无评分</span>';
+}
 function starRaterMarkup(post, own) {
-  const score = post.rating_count ? `★ ${post.rating_avg.toFixed(1)} <small>(${post.rating_count})</small>` : '<span class="muted">暂无评分</span>';
+  const score = starScoreMarkup(post);
   const stars = !own && !post.hidden
     ? `<span class="star-rater" data-rate-post="${post.id}" role="group" aria-label="给动态评分">${[1,2,3,4,5].map(n => `<button type="button" class="star-btn ${Number(post.my_rating || 0) >= n ? 'on' : ''}" data-star="${n}" aria-label="${n} 星" title="${n} 星">★</button>`).join('')}</span>`
     : '';
   return `<span class="post-score">${score}</span>${stars}`;
+}
+function syncPostRatingUI(updated) {
+  if (!updated) return;
+  const idx = state.posts.findIndex((p) => p.id === updated.id);
+  if (idx >= 0) {
+    state.posts[idx] = {
+      ...state.posts[idx],
+      rating_avg: updated.rating_avg,
+      rating_count: updated.rating_count,
+      my_rating: updated.my_rating,
+    };
+  }
+  document.querySelectorAll(`[data-post-id="${updated.id}"]`).forEach((cardEl) => {
+    const scoreEl = cardEl.querySelector(".post-score");
+    if (scoreEl) scoreEl.innerHTML = starScoreMarkup(updated);
+    const mine = Number(updated.my_rating || 0);
+    cardEl.querySelectorAll(".star-rater [data-star]").forEach((btn) => {
+      btn.classList.toggle("on", mine >= Number(btn.dataset.star));
+    });
+  });
 }
 
 function card(post,detail=false) {
@@ -351,7 +377,7 @@ function card(post,detail=false) {
     const media=post.media.map(m=>m.kind==="video"?`<video controls playsinline preload="metadata" ${post.id===1&&post.mod_slug==="fallingtree"?'poster="/static/images/tree.png"':""} src="${mediaSrc(m.url)}"></video>`:`<img src="${mediaSrc(m.url)}" alt="${esc(post.nickname)}的实机截图" loading="lazy" data-photo="${mediaSrc(m.url)}">`).join("");
     const extras=post.mod_slug?`<div class="post-attachment"><button data-jump="${post.effect_second}">${esc(post.mod_slug)}${hasVideo?' · '+post.effect_second+'s':''}</button><button data-copy="${esc(post.mod_slug)}" title="加入整合包草稿">＋ 加入草稿</button></div>`:"";
     const pack=packCard(post,false);
-    return `<article class="post journal-card"><div class="post-head"><a class="avatar author-face" href="#player/${post.user_id}" aria-label="查看${esc(post.nickname)}的主页"><img src="${esc(avatarUrl(post.user_id))}" alt=""></a><div class="author"><a class="author-link" href="#player/${post.user_id}"><strong>${esc(post.nickname)}</strong></a><small>${date(post.created_at)}${post.visibility==='public'?'':' · '+visibility[post.visibility]}</small></div>${hiddenPill}<details class="post-options"><summary aria-label="更多帖子操作" title="更多帖子操作">···</summary><div>${controls}</div></details></div>
+    return `<article class="post journal-card" data-post-id="${post.id}"><div class="post-head"><a class="avatar author-face" href="#player/${post.user_id}" aria-label="查看${esc(post.nickname)}的主页"><img src="${esc(avatarUrl(post.user_id))}" alt=""></a><div class="author"><a class="author-link" href="#player/${post.user_id}"><strong>${esc(post.nickname)}</strong></a><small>${date(post.created_at)}${post.visibility==='public'?'':' · '+visibility[post.visibility]}</small></div>${hiddenPill}<details class="post-options"><summary aria-label="更多帖子操作" title="更多帖子操作">···</summary><div>${controls}</div></details></div>
       ${media?`<div class="media-grid ${post.media.length===1?'one':''}">${media}</div>`:''}
       <div class="journal-copy">${split?`<h3 class="post-text">${titleMarkup}</h3>${body?`<p>${esc(body)}</p>`:''}`:`<p class="post-text">${titleMarkup}</p>`}${tag?`<div class="journal-tags">${tag}</div>`:''}</div>
       ${pack||extras?`<div class="post-detail-comps">${extras}${pack}</div>`:''}
@@ -369,7 +395,7 @@ function card(post,detail=false) {
   const compRow=(modPill||packPill)?`<div class="post-comp-row">${modPill}${packPill}</div>`:'';
   const excerptBody=split?body:'';
 
-  return `<article class="post journal-card ${firstMedia?'has-thumb':'no-thumb'}">
+  return `<article class="post journal-card ${firstMedia?'has-thumb':'no-thumb'}" data-post-id="${post.id}">
     <div class="post-main">
       <div class="post-title-row"><span class="post-accent" aria-hidden="true"></span><h3 class="post-text">${titleMarkup}</h3>${hiddenPill}<details class="post-options"><summary aria-label="更多帖子操作" title="更多帖子操作">···</summary><div>${controls}</div></details></div>
       <div class="post-meta-row"><a class="avatar author-face" href="#player/${post.user_id}" aria-label="查看${esc(post.nickname)}的主页"><img src="${esc(avatarUrl(post.user_id))}" alt=""></a><a class="author-link" href="#player/${post.user_id}"><strong>${esc(post.nickname)}</strong></a><span class="post-date">${date(post.created_at)}</span>${visPill}${tag?`<div class="journal-tags">${tag}</div>`:''}</div>
@@ -400,7 +426,7 @@ async function playerView(){
   socialBack('feed');bindPosts();if(posts.total>12)bindPager();
   if(canAct)$("#player-request").onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;
     try{const incoming=p.relationship==='incoming';await api(incoming?'/friends/'+p.friend_id:'/friends',{method:incoming?'PUT':'POST',body:incoming?{action:'accept'}:{user_id:uid}});toast(incoming?'已成为好友':'好友申请已发送')}
-    catch(err){toast(err.message)}finally{if(target.isConnected)await renderView()}};
+    catch(err){toast(err.message)}finally{if(target.isConnected)await renderView({ silent: true })}};
 }
 async function singlePost(){
   const target=$("#content"),id=state.entity;
@@ -504,7 +530,7 @@ async function feedView() {
   renderPortalLeft($("#portal-left"),{
     user:state.user,posts:result.items,api,esc,navigate,
     onCreatePost:()=>editor(),
-    onTagPick:(tag)=>{state.filters={...state.filters,tag};state.page=1;renderView();},
+    onTagPick:(tag)=>{state.filters={...state.filters,tag};state.page=1;renderView({ silent: true });},
   });
   renderPortalRight($("#portal-right"),{
     totalPosts:result.total,navigate,
@@ -555,7 +581,7 @@ function bindPosts() {
           "删除后，图片、评论和评分将一并删除，无法恢复。",
           async () => {
             await api("/posts/" + b.dataset.delete, { method: "DELETE" });
-            if(state.view==="post")await navigate("feed");else await renderView();
+            if(state.view==="post")await navigate("feed");else await renderView({ silent: true });
             toast("动态已删除");
           },
         )),
@@ -566,12 +592,16 @@ function bindPosts() {
       const pid = box?.dataset.ratePost;
       const score = Number(btn.dataset.star);
       if (!pid || !score) return;
+      const groupBtns = [...box.querySelectorAll("[data-star]")];
+      groupBtns.forEach((b) => { b.disabled = true; });
       try {
-        await api("/posts/" + pid + "/rating", { method: "PUT", body: { score } });
-        await renderView();
+        const updated = await api("/posts/" + pid + "/rating", { method: "PUT", body: { score } });
+        syncPostRatingUI(updated);
         toast(`已给出 ${score} 星评分`);
       } catch (e) {
         toast(e.message);
+      } finally {
+        groupBtns.forEach((b) => { b.disabled = false; });
       }
     };
   });
@@ -579,15 +609,18 @@ function bindPosts() {
     (s) =>
       (s.onchange = async () => {
         if (!s.value) return;
+        s.disabled = true;
         try {
-          await api("/posts/" + s.dataset.rate + "/rating", {
+          const updated = await api("/posts/" + s.dataset.rate + "/rating", {
             method: "PUT",
             body: { score: Number(s.value) },
           });
-          await renderView();
+          syncPostRatingUI(updated);
           toast("评分已保存");
         } catch (e) {
           toast(e.message);
+        } finally {
+          s.disabled = false;
         }
       }),
   );
@@ -600,19 +633,63 @@ function bindPosts() {
     .querySelectorAll("[data-photo]")
     .forEach(
       (img) =>
-        (img.onclick = () =>
-          openModal(
-            "照片预览",
-            `<img class="photo-full" alt="照片预览" src="${img.dataset.photo}">`,
-          )),
+        (img.onclick = () => openPhotoLightbox(img)),
     );
+}
+function openPhotoLightbox(clickedImg) {
+  const cardEl = clickedImg.closest(".journal-card");
+  const list = cardEl ? [...cardEl.querySelectorAll("[data-photo]")].map((el) => el.dataset.photo).filter(Boolean) : [];
+  const urls = list.length ? [...new Set(list)] : [clickedImg.dataset.photo];
+  let idx = Math.max(0, urls.indexOf(clickedImg.dataset.photo));
+  let scale = 1;
+  const navMarkup = urls.length > 1
+    ? `<button type="button" class="small ghost" id="lb-prev" aria-label="上一张">‹ 上一张</button><span id="lb-idx">${idx + 1} / ${urls.length}</span><button type="button" class="small ghost" id="lb-next" aria-label="下一张">下一张 ›</button>`
+    : "";
+  openModal(
+    "照片预览",
+    `<div class="lightbox-bar">${navMarkup}<div class="lightbox-zoom"><button type="button" class="small ghost" id="lb-out" aria-label="缩小">−</button><span id="lb-scale">100%</span><button type="button" class="small ghost" id="lb-in" aria-label="放大">＋</button><button type="button" class="small ghost" id="lb-reset">重置</button></div></div><div class="lightbox-stage" id="lb-stage"><img class="photo-full" id="lb-img" alt="照片预览" src="${esc(urls[idx])}"></div>`,
+  );
+  const stage = $("#lb-stage"), lbImg = $("#lb-img"), scaleLabel = $("#lb-scale"), idxLabel = $("#lb-idx");
+  const applyScale = (next) => {
+    scale = Math.min(3.5, Math.max(0.5, next));
+    if (lbImg) lbImg.style.transform = `scale(${scale})`;
+    if (scaleLabel) scaleLabel.textContent = `${Math.round(scale * 100)}%`;
+  };
+  const showIdx = (nextIdx) => {
+    idx = (nextIdx + urls.length) % urls.length;
+    if (lbImg) lbImg.src = urls[idx];
+    if (idxLabel) idxLabel.textContent = `${idx + 1} / ${urls.length}`;
+    applyScale(1);
+  };
+  $("#lb-out")?.addEventListener("click", () => applyScale(scale - 0.25));
+  $("#lb-in")?.addEventListener("click", () => applyScale(scale + 0.25));
+  $("#lb-reset")?.addEventListener("click", () => applyScale(1));
+  $("#lb-prev")?.addEventListener("click", () => showIdx(idx - 1));
+  $("#lb-next")?.addEventListener("click", () => showIdx(idx + 1));
+  lbImg?.addEventListener("dblclick", () => applyScale(scale > 1.05 ? 1 : 2));
+  stage?.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    applyScale(scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
+  }, { passive: false });
+  const onKey = (e) => {
+    if (!modal.open || !lbImg?.isConnected) {
+      document.removeEventListener("keydown", onKey);
+      return;
+    }
+    if (urls.length > 1 && e.key === "ArrowLeft") showIdx(idx - 1);
+    else if (urls.length > 1 && e.key === "ArrowRight") showIdx(idx + 1);
+    else if (e.key === "+" || e.key === "=") applyScale(scale + 0.25);
+    else if (e.key === "-") applyScale(scale - 0.25);
+  };
+  document.addEventListener("keydown", onKey);
+  modal.addEventListener("close", () => document.removeEventListener("keydown", onKey), { once: true });
 }
 function openModal(title, body) {
   modal.innerHTML = `<div class="modal-head"><h2>${esc(title)}</h2><button id="close-modal" aria-label="关闭">×</button></div>${body}`;
   if (!modal.open) modal.showModal();
   $("#close-modal").onclick = () => modal.close();
 }
-function confirmAction(title, description, action) {
+function confirmAction(title, description, action, onDone = null) {
   openModal(
     title,
     `<p class="side-copy">${description}</p><div class="modal-actions"><button class="ghost" id="cancel">取消</button><button class="danger" id="confirm">确认${title}</button></div>`,
@@ -624,6 +701,7 @@ function confirmAction(title, description, action) {
     try {
       await action();
       modal.close();
+      if (onDone) await onDone();
     } catch (e) {
       toast(e.message);
       b.disabled = false;
@@ -644,7 +722,7 @@ async function editor(post = null) {
       )
       .join(
         "",
-      )}</select><label>关联玩法（可选）</label><select name="mod_slug"><option value="">不关联 Mod</option>${mods.map(m=>`<option value="${esc(m.slug)}" ${post?.mod_slug===m.slug?"selected":""}>${esc(m.title)}</option>`).join("")}</select><label>效果时间点（秒，视频选填）</label><input name="second" type="number" min="0" max="86400" value="${post?.effect_second||0}">${packEditor(post)}<label for="post-files">图片或视频</label><input id="post-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" multiple><p class="hint">最多 9 个媒体 · 每个文件不超过 50 MB · 支持 JPG / PNG / WebP / GIF / MP4</p><div id="previews" class="preview-list"></div><p class="hint" id="upload-status"></p><div class="modal-actions"><button type="submit" id="save-post">${post ? "保存修改" : "发布动态"}</button></div></form>`,
+      )}</select><label>关联玩法（可选）</label><select name="mod_slug"><option value="">不关联 Mod</option>${mods.map(m=>`<option value="${esc(m.slug)}" ${post?.mod_slug===m.slug?"selected":""}>${esc(m.title)}</option>`).join("")}</select><label>效果时间点（秒，视频选填）</label><input name="second" type="number" min="0" max="86400" value="${post?.effect_second||0}">${packEditor(post)}<label for="post-files">图片或视频</label><div id="post-dropzone" class="drop-zone"><input id="post-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" multiple><p class="hint">点击选择、拖拽图片/视频到这里，或按 Ctrl+V 粘贴截图（最多 9 个，单个 ≤ 50 MB）</p></div><div id="previews" class="preview-list"></div><p class="hint" id="upload-status"></p><div class="modal-actions"><button type="submit" id="save-post">${post ? "保存修改" : "发布动态"}</button></div></form>`,
   );
   const previews = () => {
     $("#previews").innerHTML = media
@@ -662,11 +740,11 @@ async function editor(post = null) {
     );
   };
   previews();
-  $("#post-files").onchange = async (event) => {
-    const files = [...event.target.files];
+  async function uploadFiles(rawFiles) {
+    const files = [...rawFiles];
+    if (!files.length) return;
     if (files.length + media.length > 9) {
       toast("最多添加 9 个媒体");
-      event.target.value = "";
       return;
     }
     $("#save-post").disabled = true;
@@ -677,7 +755,7 @@ async function editor(post = null) {
         $("#upload-status").textContent =
           `正在上传 ${index + 1}/${files.length}…`;
         const body = new FormData();
-        body.append("file", file);
+        body.append("file", file, file.name || "paste.png");
         media.push(await api("/media", { method: "POST", body }));
         previews();
       }
@@ -687,9 +765,45 @@ async function editor(post = null) {
       $("#upload-status").textContent = "部分文件未上传，请重试";
     } finally {
       $("#save-post").disabled = false;
-      event.target.value = "";
     }
+  }
+  $("#post-files").onchange = async (event) => {
+    await uploadFiles(event.target.files);
+    event.target.value = "";
   };
+  const dropzone = $("#post-dropzone");
+  if (dropzone) {
+    dropzone.ondragenter = dropzone.ondragover = (e) => {
+      e.preventDefault();
+      dropzone.classList.add("is-dragover");
+    };
+    dropzone.ondragleave = (e) => {
+      if (!dropzone.contains(e.relatedTarget)) dropzone.classList.remove("is-dragover");
+    };
+    dropzone.ondrop = async (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("is-dragover");
+      const files = [...(e.dataTransfer?.files || [])].filter((f) => /^(image\/(jpeg|png|webp|gif)|video\/mp4)$/i.test(f.type) || /\.(jpe?g|png|webp|gif|mp4)$/i.test(f.name));
+      if (!files.length) {
+        toast("请拖入 JPG / PNG / WebP / GIF 图片或 MP4 视频");
+        return;
+      }
+      await uploadFiles(files);
+    };
+  }
+  const onPaste = async (e) => {
+    if (!modal.open || !$("#post-form")?.isConnected) {
+      document.removeEventListener("paste", onPaste);
+      return;
+    }
+    const items = [...(e.clipboardData?.items || [])];
+    const imgs = items.filter((it) => it.type.startsWith("image/")).map((it) => it.getAsFile()).filter(Boolean);
+    if (!imgs.length) return;
+    e.preventDefault();
+    await uploadFiles(imgs);
+  };
+  document.addEventListener("paste", onPaste);
+  modal.addEventListener("close", () => document.removeEventListener("paste", onPaste), { once: true });
   $("#post-form").onsubmit = async (event) => {
     event.preventDefault();
     const b = $("#save-post");
@@ -710,7 +824,7 @@ async function editor(post = null) {
       });
       modal.close();
       state.page = 1;
-      await renderView();
+      await renderView({ silent: true });
       toast(post ? "修改已保存" : "新的玩法已发布");
     } catch (e) {
       toast(e.message);
@@ -749,8 +863,8 @@ async function showComments(id) {
             await api("/comments/" + b.dataset.deleteComment, {
               method: "DELETE",
             });
-            await renderView();
-          })),
+            await renderView({ silent: true });
+          }, () => showComments(id))),
     );
     $("#comment-form").onsubmit = async (event) => {
       event.preventDefault();
@@ -764,7 +878,7 @@ async function showComments(id) {
             parent_id: state.reply,
           },
         });
-        await renderView();
+        await renderView({ silent: true });
         await showComments(id);
       } catch (e) {
         toast(e.message);
@@ -802,7 +916,7 @@ async function friendsView() {
             method: "PUT",
             body: { action: "accept" },
           });
-          await renderView();
+          await renderView({ silent: true });
           toast("已成为好友");
         } catch (e) {
           toast(e.message);
@@ -819,14 +933,14 @@ async function friendsView() {
             await api("/friends/" + b.dataset.removeFriend, {
               method: "DELETE",
             });
-            await renderView();
+            await renderView({ silent: true });
           },
         )),
   );
   document.querySelectorAll("[data-chat]").forEach(
     (b) => (b.onclick = () => openChat(b.dataset.chat, b.dataset.nickname)),
   );
-  $("#new-room").onclick = () => openCreateRoom(() => renderView());
+  $("#new-room").onclick = () => openCreateRoom(() => renderView({ silent: true }));
   document.querySelectorAll("[data-room]").forEach(
     (b) => (b.onclick = () => openRoom(b.dataset.room, b.dataset.name)),
   );
@@ -853,7 +967,7 @@ async function friendsView() {
                 body: { user_id: Number(b.dataset.addFriend) },
               });
               toast("申请已发送");
-              await renderView();
+              await renderView({ silent: true });
             } catch (e) {
               toast(e.message);
             }
