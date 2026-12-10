@@ -34,31 +34,13 @@ const SCENES = {
   tree: {
     key: 'tree',
     name: '连锁伐木',
-    intro: 'FallingTree：点发光的斧头标记，看整棵树连锁倒下。',
-    build() {
-      const blocks = plate([], 'grass');
-      blocks.push(
-        cube(0, 0, 0, 'oak_log', { cls: 'mp-tree-part' }),
-        cube(0, -1, 0, 'oak_log', { cls: 'mp-tree-part' }),
-        cube(0, -2, 0, 'oak_log', { cls: 'mp-tree-part' }),
-        cube(-1, -3, 0, 'leaves', { cls: 'mp-tree-part' }),
-        cube(0, -3, -1, 'leaves', { cls: 'mp-tree-part' }),
-        cube(1, -3, 0, 'leaves', { cls: 'mp-tree-part' }),
-        cube(0, -4, 0, 'leaves', { cls: 'mp-tree-part' }),
-        demoCube('crafting', '点击演示连锁伐木', { label: '点击演示连锁伐木' }),
-      );
-      return blocks;
-    },
-    steps: [
+    intro: 'FallingTree 官方实机演示：砍一块木头，整棵树按所选模式一起处理。',
+    media: [
       {
-        label: 'FallingTree：整棵树一起倒下',
-        stageClass: 'mp-tree-chop',
-        overlay: '<span class="mp-chip good">连锁伐木 ✓</span><span class="mp-sub">树干和树叶同时掉落</span>',
-      },
-      {
-        label: '掉落物自动收集，不用逐块砍',
-        stageClass: 'mp-tree-collect',
-        overlay: '<span class="mp-chip">自动收集 ✓</span><span class="mp-sub">木头直接进入背包</span>',
+        type: 'gif',
+        src: '/static/images/mod-preview/fallingtree-demo.gif',
+        label: '官方 GIF：Instantaneous / Shift down',
+        note: '官方提供 4 种模式：Instantaneous、Shift down、Fall items、Fall blocks。',
       },
     ],
   },
@@ -96,27 +78,25 @@ const SCENES = {
   hunger: {
     key: 'hunger',
     name: '饥饿 HUD',
-    intro: 'AppleSkin：点食物方块，查看饥饿值与饱和度提示。',
-    build() {
-      const blocks = plate([], 'grass');
-      blocks.push(
-        cube(-1, 0, -1, 'emerald', { size: UNIT * 0.72, floatDelay: 0.2 }),
-        cube(0, 0, -1, 'diamond', { size: UNIT * 0.72, floatDelay: 0.8 }),
-        cube(1, 0, -1, 'leaves', { size: UNIT * 0.72, floatDelay: 1.4 }),
-        demoCube('lamp', '点击显示饥饿条', { label: '点击显示饥饿条' }),
-      );
-      return blocks;
-    },
-    steps: [
+    intro: 'AppleSkin 官方 HUD：在原版饥饿条上叠加饱和度、消耗与可恢复量提示。',
+    media: [
       {
-        label: 'AppleSkin：食物回多少饥饿值，直接显示',
-        stageClass: 'mp-hunger-on',
-        overlay: '<div class="mp-hunger"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="mp-sub">饥饿值 +6　饱和度 +7.2</span>',
+        type: 'hud',
+        src: '/static/images/mod-preview/appleskin-hunger.png',
+        label: '官方 HUD：饥饿条 + 饱和度覆盖层',
+        note: '绿色/黄色覆盖层显示饱和度，不改动原版饥饿机制。',
       },
       {
-        label: '过量进食也会给出提示',
-        stageClass: 'mp-hunger-on',
-        overlay: '<span class="mp-chip warn">已经吃饱了</span><span class="mp-sub">避免浪费食物</span>',
+        type: 'hud',
+        src: '/static/images/mod-preview/appleskin-saturation.png',
+        label: '饱和度与消耗可视化',
+        note: '官方说明：显示 saturation / exhaustion，并同步到客户端。',
+      },
+      {
+        type: 'hud',
+        src: '/static/images/mod-preview/appleskin-health.png',
+        label: '手持食物时显示可恢复生命',
+        note: '手持食物会在生命条上叠加可恢复量。',
       },
     ],
   },
@@ -180,27 +160,13 @@ const SCENES = {
   map: {
     key: 'map',
     name: '地图导航',
-    intro: '小地图 / JourneyMap：展开地图，看玩家位置与标记。',
-    build() {
-      const blocks = plate([], 'grass');
-      blocks.push(
-        cube(-1, 0, -1, 'crafting'),
-        cube(0, 0, 0, 'diamond', { size: UNIT * 0.72, floatDelay: 0.3 }),
-        cube(1, 0, -1, 'emerald', { size: UNIT * 0.72, floatDelay: 0.9 }),
-        demoCube('lamp', '点击展开地图', { label: '点击展开地图' }),
-      );
-      return blocks;
-    },
-    steps: [
+    intro: 'Xaero’s Minimap 官方图：旋转方形/圆形小地图、实体图标、路标与坐标。',
+    media: [
       {
-        label: '小地图：玩家位置、地形与标记同步显示',
-        stageClass: 'mp-map-on',
-        overlay: '<div class="mp-map"><span class="mp-player"></span><span class="mp-marker">家</span></div><span class="mp-sub">再也不怕迷路</span>',
-      },
-      {
-        label: '全屏地图可查看已探索区域',
-        stageClass: 'mp-map-on',
-        overlay: '<div class="mp-map wide"><span class="mp-marker">矿洞</span><span class="mp-player"></span></div><span class="mp-sub">已探索区域自动记录</span>',
+        type: 'map',
+        src: '/static/images/mod-preview/xaeros-minimap.png',
+        label: '官方图：方形与圆形小地图',
+        note: '实体以头颅/彩色点显示；路标、坐标、方向都在原版风格 HUD 上。',
       },
     ],
   },
@@ -386,6 +352,7 @@ export async function modPreviewView(slug, { api, esc, toast, navigate, onConfli
   const notes = await api('/library/' + encodeURIComponent(key) + '/notes').catch(() => null);
   const node = (graph.nodes || []).find((row) => row.slug === key) || {};
   const scene = SCENES[classify(item)] || SCENES.core;
+  const isMedia = !!scene.media;
   const title = item.title || key;
   const icon = safeIcon(item.icon, esc);
   const source = /^https?:\/\//.test(item.source || '') ? esc(item.source) : '';
@@ -399,18 +366,18 @@ export async function modPreviewView(slug, { api, esc, toast, navigate, onConfli
   target.innerHTML = `<section class="mp-page">
     <div class="mp-nav">
       <button type="button" class="small ghost" id="mp-back">← 返回资源库</button>
-      <span class="mp-crumb">资源库 / 3D 功能预览 / <b>${esc(title)}</b></span>
+      <span class="mp-crumb">资源库 / 功能预览 / <b>${esc(title)}</b></span>
     </div>
     <div class="mp-grid">
       <section class="mp-stage-card">
-        <div class="mp-stage mp-scene-${scene.key}" id="mp-stage" aria-label="${esc(title)} 的 3D 功能预览">
-          <div class="mp-scene"><div class="mp-island" id="mp-island"></div></div>
-          <div class="mp-beam" aria-hidden="true"></div>
+        <div class="mp-stage mp-scene-${scene.key}${isMedia ? ' mp-media-mode' : ''}" id="mp-stage" aria-label="${esc(title)} 的功能预览">
+          ${isMedia ? '<div class="mp-media" id="mp-media"></div>' : '<div class="mp-scene"><div class="mp-island" id="mp-island"></div></div>'}
+          ${isMedia ? '' : '<div class="mp-beam" aria-hidden="true"></div>'}
           <div class="mp-overlay" id="mp-overlay"></div>
-          <div class="mp-hint">拖拽旋转 360° · 点击发光方块演示功能</div>
+          <div class="mp-hint">${isMedia ? '官方实机素材 · 点演示切换' : '拖拽旋转 360° · 点击发光方块演示功能'}</div>
         </div>
         <div class="mp-controls">
-          <button type="button" class="mp-demo-btn" id="mp-demo">▶ 演示功能</button>
+          <button type="button" class="mp-demo-btn" id="mp-demo">${isMedia ? '▶ 切换实机素材' : '▶ 演示功能'}</button>
           <span id="mp-status">${esc(scene.intro)}</span>
         </div>
       </section>
@@ -437,19 +404,30 @@ export async function modPreviewView(slug, { api, esc, toast, navigate, onConfli
 
   const stage = target.querySelector('#mp-stage');
   const island = target.querySelector('#mp-island');
+  const media = target.querySelector('#mp-media');
   const overlay = target.querySelector('#mp-overlay');
   const status = target.querySelector('#mp-status');
   const buttons = target.querySelectorAll('.mp-demo-btn, [data-vx-action="demo"]');
 
-  for (const config of scene.build()) {
-    const el = createCubeEl(config);
-    if (config.cls) el.classList.add(config.cls);
-    island.appendChild(el);
+  if (!isMedia) {
+    for (const config of scene.build()) {
+      const el = createCubeEl(config);
+      if (config.cls) el.classList.add(config.cls);
+      island.appendChild(el);
+    }
   }
 
   const stageClasses = ['mp-tree-chop', 'mp-tree-collect', 'mp-recipe-on', 'mp-hunger-on', 'mp-perf-on', 'mp-shader-on', 'mp-map-on', 'mp-foundation-on', 'mp-core-on'];
   let step = -1;
   const showStep = () => {
+    if (isMedia) {
+      step = (step + 1) % scene.media.length;
+      const shot = scene.media[step];
+      media.innerHTML = `<figure class="mp-shot ${shot.type || ''}"><img src="${esc(shot.src)}" alt="${esc(shot.label)}"><figcaption>${esc(shot.label)}</figcaption></figure>`;
+      overlay.innerHTML = `<span class="mp-chip">官方说明</span><span class="mp-sub">${esc(shot.note || '')}</span>`;
+      status.textContent = shot.label;
+      return;
+    }
     step = (step + 1) % scene.steps.length;
     const current = scene.steps[step];
     stage.classList.remove(...stageClasses);
@@ -461,7 +439,8 @@ export async function modPreviewView(slug, { api, esc, toast, navigate, onConfli
   buttons.forEach((button) => {
     button.onclick = showStep;
   });
-  mountStage(stage, island, showStep);
+  if (isMedia) showStep();
+  else mountStage(stage, island, showStep);
 
   target.querySelector('#mp-back').onclick = () => navigate('library');
   target.querySelector('#mp-conflicts').onclick = () => onConflicts?.();

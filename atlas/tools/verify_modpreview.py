@@ -20,8 +20,18 @@ for scene in ("tree", "recipe", "hunger", "performance", "shader", "map", "found
 assert "pointerdown" in js and "pointermove" in js and "pointerup" in js
 assert "data-vx-action=\"demo\"" in js
 
-for marker in (".mp-stage", ".mp-island", "@keyframes mp-tree-fall", ".mp-shader-on", ".mp-hunger"):
+for marker in (".mp-stage", ".mp-island", "@keyframes mp-tree-fall", ".mp-shader-on", ".mp-hunger", ".mp-media-mode", ".mp-shot"):
     assert marker in css, marker
+
+assert "scene.media" in js and "mp-media" in js
+for asset in (
+    "fallingtree-demo.gif",
+    "appleskin-hunger.png",
+    "appleskin-saturation.png",
+    "appleskin-health.png",
+    "xaeros-minimap.png",
+):
+    assert (WEB / "images" / "mod-preview" / asset).exists(), asset
 
 assert "import {modPreviewView} from './mod-preview.js'" in app
 assert "mod:()=>modPreviewView" in app
