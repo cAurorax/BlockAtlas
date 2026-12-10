@@ -2,9 +2,9 @@
 
 # 🧱 方块工坊 · Block Atlas
 
-**面向 Minecraft（Java 1.20.1 / Fabric）的跨平台玩法社区、整合包工作台与 AI 改包工坊**
+**面向 Minecraft（Java 1.20.1 / Fabric）的跨平台玩法社区、整合包工作台、AI 改包工坊与一键启动器**
 
-*从一篇实机分享帖出发，把喜欢的玩法直接带进你的 `.mrpack` 整合包*
+*从一篇实机分享帖出发，把喜欢的玩法直接带进你的 `.mrpack` 整合包与本地游戏目录*
 
 <p>
   <a href="https://github.com/cAurorax/BlockAtlas/releases/latest">
@@ -24,6 +24,7 @@
   <a href="#-3-分钟完整体验路线">体验路线</a> •
   <a href="#-ai-模型配置">AI 配置</a> •
   <a href="#-技术架构与目录结构">技术架构</a> •
+  <a href="#-项目文档索引">文档索引</a> •
   <a href="#-测试验证与说明">测试与说明</a>
 </p>
 
@@ -37,16 +38,16 @@
 
 ## 📖 项目简介
 
-**方块工坊（Block Atlas）** 是一款本地优先（Local-First）的 Minecraft 玩家社区与整合包构建应用，致力于打通「**看到喜欢的玩法 → 搞清对应 Mod → 派生修改整合包 → 导出使用 → 反馈实测结果**」的完整链路。
+**方块工坊（Block Atlas）** 是一款本地优先（Local-First）的 Minecraft 玩家社区、整合包工作台与游戏启动应用，致力于打通「**看到喜欢的玩法 → 搞清对应 Mod / 光影 → 派生修改整合包 → 一键同步与启动游戏 → 诊断日志并反馈实测**」的完整链路。
 
-当你刷到一条“一斧伐倒整棵树”的分享帖时，可以直接点击作者标注的视频时间点提取对应 Mod，或一键派生作者当时发布的整份整合包版本，在自己的草稿中通过自然语言指令或截图检索继续调整，最后生成标准 Modrinth `.mrpack` 文件与跨端取包码。
+当你刷到一条“一斧伐倒整棵树”的分享帖时，可以直接点击作者标注的视频时间点提取对应 Mod，或一键派生作者当时发布的整份整合包版本，在自己的草稿中通过自然语言指令、推荐追问或截图检索继续调整，既可生成标准 Modrinth `.mrpack` 文件与跨端取包码，也可直接同步到游戏目录并拉起 Minecraft 1.20.1 + Fabric 实例。
 
 ```mermaid
 flowchart LR
-    A["🎬 玩家广场<br/>图文/视频与时间点标记"] --> B["📦 整包版本 / 资源库<br/>版本快照 · Modrinth 导入"]
-    B --> C["🛠️ 整合包工作台 & AI 工坊<br/>一键派生 · 对话改包 · 截图找玩法"]
-    C --> D["🚀 导出 .mrpack<br/>依赖/锁定校验 · 24h 取包码"]
-    D --> E["🧪 版本实测墙<br/>成功 / 异常 / 未启动反馈"]
+    A["🎬 玩家广场 & 社交<br/>图文/视频时间点 · 好友/群聊"] --> B["📦 云端 Mod & 光影库<br/>版本快照 · Modrinth 发现与收藏"]
+    B --> C["🛠️ 整合包工作台 & AI 工坊<br/>一键派生 · 健康评估 · 对话/识图改包"]
+    C --> D["🚀 导出 .mrpack & 本地启动<br/>24h 取包码 · 一键同步与安装运行"]
+    D --> E["🧪 实测墙 & AI 日志诊断<br/>成功/异常反馈 · 规则与两轮 AI 排障"]
     E -.-> A
 ```
 
@@ -120,46 +121,44 @@ flowchart LR
 
 ## ✨ 核心特性
 
-### 光影资源与整合包（初版）
-- 资源库提供 Mod、光影包和我的收藏三个分类；两种资源支持在线浏览和分页，收藏按账号保存。
-- 光影包可直接加入整合包草稿，自动检查 Iris 与必要前置；工作台的组件清单分别展示 Mod 和光影包，并可统一安装到游戏目录。
-- 导出 `.mrpack` 记录光影文件的 Modrinth 下载地址、哈希和大小，不包含光影 ZIP；导入与首次安装需要网络。
-- 目前以 Minecraft 1.20.1 / Fabric / Iris 为目标，兼容声明不保证所有 Mod 与显卡组合均可运行。实现与验证范围见 [光影资源说明](docs/SHADER_RESOURCES.md)。
-
-### 1. 玩家广场与时间点玩法联动
-- 支持发布文字、图片（JPG / PNG / WebP / GIF）与 MP4 视频动态，按关键词、标签与日期（北京时间）组合检索。
-- 帖子支持设置 **公开 / 好友可见 / 仅自己可见** 三级权限，并支持 1–5 星评分、嵌套评论回复、敏感词过滤与举报。
+### 1. 玩家广场、个人主页与通知中心
+- **富媒体动态分享**：支持发布文字、图片（JPG / PNG / WebP / GIF）与 MP4 视频动态，按关键词、标签与日期（北京时间）组合检索。
+- **权限与社区互动**：帖子支持设置 **公开 / 好友可见 / 仅自己可见** 三级权限，并支持 1–5 星评分、嵌套评论回复、敏感词过滤与举报。
 - **玩法与整包绑定**：作者可为帖子关联 Mod 与视频秒数标记（点击即可跳至对应片段并加入草稿），也可在发帖时冻结当前草稿生成**不可变整包版本**。
-- **社交与玩家行囊**：点击作者头像/昵称直达玩家主页，发起或处理好友申请；左下角像素头像唤出「玩家行囊」快速管理我的发布、账号设置与登出。
+- **个人主页与通知中心**：支持预设高清玩家头像与自定义头像上传、个人简介维护，以及评论、好友申请、系统处理等站内通知提醒。
 
-### 2. 整包版本派生（Fork）与实测墙
-- 每次随帖发布的整合包都会生成带 SHA-256 摘要的不可变版本快照（无改动不产生重复版本）。
-- 任意玩家可查看历史版本清单并点击 **「基于这一版修改」** 派生到个人草稿，实时展示增删差异，完全不影响原帖。
-- 每个整包版本拥有独立的实测记录墙（**成功 / 异常 / 未启动**），支持关联自己的公开媒体帖作为实测证据，旧版反馈不混入新版。
+### 2. 好友社交、群聊与冲突协作
+- **好友关系与私信**：点击作者头像或昵称直达玩家主页发起或处理好友申请；支持好友一对一私聊与多人群聊。
+- **群内整合包共享与差异对比**：支持将整合包草稿直接分享到对话中，接收方可在会话内查看双方组件差异并一键合并入己方草稿。
+- **Mod 冲突图谱**：可视化展示工作台组件间的兼容关系、冲突节点与必需前置依赖链路，并在群聊协作时提前拦截冲突组件并入。
 
-### 3. 版本锁定的 Mod 资源库
-- 面向 **Minecraft Java 1.20.1 / Fabric**，内置 5 款真实 Modrinth 热门资源并固定版本与 SHA-1 / SHA-512 校验信息。
-- 支持粘贴 **Modrinth 项目链接或 slug**（如 `lithium`），实时拉取公共索引预览后导入，自动检查必需前置依赖与冲突声明，不下载也不执行任意 JAR。
-- 支持 Mod 收藏、收藏筛选以及按具体版本记录个人实测笔记。
+### 3. 云端 Mod 与光影资源库
+- **Modrinth 在线发现与分页**：面向 **Minecraft Java 1.20.1 / Fabric**，内置 5 款真实 Modrinth 热门资源并固定版本与校验信息，同时支持在线关键词检索、分类浏览、分页与链接/slug 预览导入。
+- **光影包支持（初版）**：资源库提供 **Mod / 光影包 / 我的收藏** 三个分类；光影包可直接加入草稿，自动校验 Iris 与匹配版本的 Sodium 前置（更多细节与限制见 [光影资源说明](docs/SHADER_RESOURCES.md)）。
+- **收藏与实测笔记**：Mod 与光影收藏均按账号保存，并支持按具体锁定版本记录个人实测笔记。
 
-### 4. AI 工坊（离线可用 + 在线模型双模式）
-- **对话改整合包**：支持添加、移除、锁定、解锁与多步撤销（最多保留 30 步历史）；自动补齐必需依赖，拦截删除已锁定组件或被其他 Mod 依赖的基础组件，并具备跨端草稿并发冲突检测。
-- **截图找玩法**：上传 JPG / PNG / WebP 截图并自由框选局部区域，结合可选描述从资源库中检索可能实现相似效果的候选 Mod 与理由（原始截图不落库）。
-- **无 Key 也能演示**：默认本地模式采用中文指令解析与本地参考图库颜色/布局比对；配置在线大模型后无缝切换至在线推理。
+### 4. 整合包工作台、版本派生与导出
+- **不可变版本快照与派生谱系树**：每次随帖发布的整合包都会生成带 SHA-256 摘要的不可变版本快照；任意玩家可查看完整派生血缘树并点击 **「基于这一版修改」** 派生到个人草稿，实时展示增删差异，不影响原帖。
+- **健康度评估与方案预设**：工作台实时评估整合包健康等级、依赖完整度与冲突风险，并支持将常用搭配保存为草稿预设或导入已有 `.mrpack` 方案。
+- **版本实测墙与跨端取包**：每个整包版本拥有独立的实测记录墙（**成功 / 异常 / 未启动**），支持关联公开媒体帖作为实测证据；一键导出标准 `.mrpack` 与 **24 小时有效取包码**，可在电脑端 `/pickup` 页面直接取回下载。
 
-### 5. `.mrpack` 快照导出与跨端取包
-- 一键生成包含标准 `modrinth.index.json` 的 `.mrpack` 整合包文件，锁定导出瞬间的版本、文件哈希与 Modrinth CDN 下载地址，后续继续修改草稿不影响已导出快照。
-- 同步生成 **24 小时有效取包码**，可在手机/小程序配包、在电脑端 `/pickup` 页面输入取包码直接下载。
+### 5. AI 工坊（对话改包、候选推荐与截图检索）
+- **对话改包与多轮推荐追问**：支持添加、移除、锁定、解锁与多步撤销（最多保留 30 步历史）；可在工作台直接发送「推荐三个小地图」等指令由模型给出真实候选列表与理由，继续追问或确认加入后才修改草稿，并自动补齐必需前置、防止误删锁定/基础依赖与跨端并发覆盖。
+- **截图找玩法**：上传 JPG / PNG / WebP 截图并自由框选局部区域，结合可选描述从资源库中检索实现相似效果的候选 Mod 与理由（原始截图不落库）。
+- **离线可用 + 在线大模型双模式**：默认本地模式采用中文指令解析与参考图特征比对，无需任何 API Key 即可完整体验；配置在线模型后无缝切换。
 
-### 6. 独立 Web 运营后台
-- 提供完全独立的 `/admin` 后台界面与管理员会话，覆盖运营统计概览、举报审核闭环、帖子下架/恢复、用户停用/删除、资源说明维护、敏感词库、AI 社区模型设置与完整操作审计日志。
-- 举报审核支持主动生成 **AI 辅助证据摘要**（离线时自动降级为本地证据整理），辅助审核员核对原帖并人工作出保留或下架决定。
+### 6. 启动游戏与 AI 日志诊断
+- **一键安装游戏本体**：无 Minecraft 环境的机器点一次即可在共享目录下装好 **1.20.1 + Fabric 0.19.4** 与 Mojang Java 运行时，后台任务 + 阶段状态追踪。
+- **组件同步与启动配置**：支持一键将工作台中的 Mod 与光影同步安装到游戏目录；自动探测本机 Java、按物理内存与 Mod 数推荐堆大小、支持窗口尺寸与自定义 JVM 参数。
+- **单实例运行与两轮 AI 日志诊断**：实时显示进程 PID 与增量日志流，失败自动留存诊断副本，支持离线规则排障、两轮 AI 深度日志诊断以及命令行工具 `atlas/tools/log_tui.py`（详见 [启动游戏模块文档](docs/GAME_LAUNCH.md)）。
 
-### 7. 启动游戏（游戏本体安装 + 启动配置）
-- **一键安装游戏本体**：没有 Minecraft 的机器点一次按钮即可装好 1.20.1 + Fabric 0.19.4 与 Mojang Java 运行时，后台任务 + 阶段进度，装完直接可启动。
-- **启动配置**：内存支持自动（按 Mod 数量与本机内存估算）与手写两种模式；可设启动窗口宽高；自动扫描本机 Java 运行时并列表选择；支持自定义 JVM 参数（`-Xms` / `-Xmx` 等堆参数由内存设置统一管理，避免互相覆盖）。
-- **启动与停止**：同一按钮按状态切换，实时显示 PID；日志面板按字节游标增量追加，不整块重绘。
-- 详见 [docs/GAME_LAUNCH.md](docs/GAME_LAUNCH.md)。
+### 7. 独立 Web 运营后台
+- 提供完全独立的 `/admin` 后台界面与管理员 Bearer 会话，覆盖运营统计概览、举报审核闭环、帖子下架/恢复、用户停用/删除、资源说明维护、敏感词库、社区 AI 模型设置与完整操作审计日志。
+- 举报审核支持按需生成 **AI 辅助证据摘要**（离线时自动降级为本地证据整理），辅助审核员核对原帖并人工做出保留或下架决定。
+
+### 8. 用户故事可执行化与全量回归
+- 将需求清单与自动化接口验收统一在 [`docs/user-stories/stories.json`](docs/user-stories/stories.json)（16 条用户故事、78 条可执行验收条件），同时通过 `GET /api/stories` 对外提供只读查询。
+- 提供 `python -m atlas.tools.verify_stories` 逐条执行验证并生成汇报文档，以及 `python -m atlas.tools.verify_all` 隔离跑完所有测试套件（详见 [用户故事文档](docs/user-stories/README.md)）。
 
 ---
 
@@ -194,7 +193,7 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
 
 | 入口 | 源码运行地址（端口 `18182`） | Windows 发行版地址（端口 `18283`） | 用途 |
 | --- | --- | --- | --- |
-| **玩家社区** | `http://127.0.0.1:18182/` | `http://127.0.0.1:18283/` | 玩家广场、Mod 资源库、AI 工坊、整合包工作台 |
+| **玩家社区** | `http://127.0.0.1:18182/` | `http://127.0.0.1:18283/` | 玩家广场、资源库、AI 工坊、整合包工作台、启动游戏 |
 | **Web 管理后台** | `http://127.0.0.1:18182/admin` | `http://127.0.0.1:18283/admin` | 独立管理员登录，审核举报、用户/帖子与 AI 设置 |
 | **电脑取包页** | `http://127.0.0.1:18182/pickup` | `http://127.0.0.1:18283/pickup` | 输入 24 小时取包码下载 `.mrpack` |
 
@@ -216,17 +215,17 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
 ## 🎯 3 分钟完整体验路线
 
 1. **看玩法与时间点标记**：用 `alice` 登录，打开《林场日志｜一斧伐倒整棵树》，展开 **「关联玩法与整合包」**，点击作者标记跳至视频第 3 秒。
-2. **从作者版本派生整合包**：点击 **「查看整包与实测 → 基于这一版修改」**，在工作台查看草稿来源与差异，后续增删不影响原帖。
+2. **从作者版本派生整合包**：点击 **「查看整包与实测 → 基于这一版修改」**，在工作台查看草稿来源、血缘树与差异，后续增删不影响原帖。
 3. **对话改包与规则保护**：输入 `加上配方查询，锁定性能优化`，观察 `JEI` 自动加入、`Sodium` 被锁定；再输入 `移除性能优化` 或 `移除基础依赖` 触发保护提示，点击 **「撤销」** 回退。
-4. **截图找玩法 & Modrinth 导入**：在「AI 工坊 → 截图找玩法」框选样图检索候选 Mod；在「Mod 资源库」输入 `lithium` 预览 1.20.1 / Fabric 正式版并确认入库。
-5. **导出 `.mrpack` 与取包码**：在工作台点击 **「生成最终包」** 下载 `.mrpack`，或复制取包码到 `/pickup` 页面下载。
+4. **截图找玩法 & Modrinth 导入**：在「AI 工坊 → 截图找玩法」框选样图检索候选 Mod；在「资源库」检索 Mod 或光影并加入草稿、确认入库。
+5. **导出 `.mrpack` 或本地启动游戏**：在工作台点击 **「生成最终包」** 下载 `.mrpack` 或复制取包码到 `/pickup`，也可同步安装到游戏目录并在「启动游戏」页拉起实例。
 6. **独立后台审核闭环**：打开 `/admin` 使用 `admin` 登录，查看运营统计、用户/帖子管理及举报证据摘要审核流程。
 
 ---
 
 ## 📚 内置 Mod 资源目录
 
-预置目录对应 **Minecraft Java 1.20.1** 与 **Fabric Loader 0.19.4**，支持通过 Modrinth 在线扩充：
+预置目录对应 **Minecraft Java 1.20.1** 与 **Fabric Loader 0.19.4**，支持通过 Modrinth 在线扩充 Mod 与光影包：
 
 | Slug | Mod 名称 | 锁定版本 | 必需依赖 | 核心作用 |
 | --- | --- | --- | --- | --- |
@@ -240,13 +239,11 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
 
 ## 🤖 AI 模型配置
 
-**无需任何 API Key 即可完整体验本地模式。** 如需启用在线大模型推理：
-
-在整合包工作台可以直接提问或追问，也可以发送「推荐三个小地图」。模型根据真实候选给出有序列表和理由，默认最多三项，指定数量时最多五项。继续问「第二个有什么优势？」会沿用这份列表；点击对应的「加入」或发送「把第二个加进去」才会修改草稿。也支持直接要求筛选并加入。服务端检查正式版本、必需依赖和已知冲突，工作台支持撤销。
+**无需任何 API Key 即可完整体验本地模式。** 配置在线大模型后，工作台可根据真实候选给出推荐与多轮追问（默认最多 3 项，指定数量时最多 5 项），并由服务端统一校验正式版本、必需依赖与已知冲突。
 
 ### 支持的服务商与两级配置
 - **内置预设服务商**：DeepSeek（`api.deepseek.com`）、Google Gemini（文本）、阿里云百炼 DashScope（`dashscope.aliyuncs.com`）、OpenAI（`api.openai.com`）及受支持的阿里云百炼区域 MaaS HTTPS 端点。
-- **文本通道**：需兼容 Chat Completions 且支持 JSON 输出；用于玩家对话改包与后台举报摘要。
+- **文本通道**：需兼容 Chat Completions 且支持 JSON 输出；用于玩家对话改包、候选推荐、日志两轮诊断与后台举报摘要。
 - **视觉通道**：需支持多模态 `image_url` 输入；玩家主动勾选在线识图时仅发送重新编码的裁剪区域。
 - **Windows 网页实时配置**：
   - 玩家在 **「AI 工坊 → 我的模型设置」**（`/#ai`）配置个人模型，优先级高于社区默认；
@@ -255,12 +252,11 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
 - **macOS / Linux 环境变量配置**：
   非 Windows 系统出于安全原因拒绝明文落盘密钥，启动服务前通过环境变量配置即可：
   ```bash
-  # 文本模型（对话改包 & 审核摘要）
+  # 文本模型（对话改包、日志诊断 & 审核摘要）
   export DEEPSEEK_API_KEY="your-api-key"
   export DEEPSEEK_MODEL="deepseek-chat"
 
-  # Google Gemini 文本通道，模型 ID 从 Google AI Studio 的项目中选择。
-  # 配置 GEMINI_MODEL 后使用 Google 端点，密钥从服务进程环境读取。
+  # Google Gemini 文本通道（密钥从服务进程环境读取）
   export GEMINI_MODEL="<模型 ID>"
   export GEMINI_API_KEY="<本机密钥>"
 
@@ -293,74 +289,98 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
 
 ```text
 BlockAtlas/
-├── atlas/                      # 方块工坊核心应用
-│   ├── server.py               # 路由挂载、整合包工作台、AI 改包与 .mrpack 导出
-│   ├── resources.py            # Modrinth API v2 预览、依赖与冲突校验
-│   ├── postpacks.py            # 不可变整包版本快照、一键派生与版本实测墙
-│   ├── vision.py               # 截图裁剪、本地参考图检索与多模态视觉检索
-│   ├── ai_settings.py          # 个人/社区两级模型配置、DPAPI 加密与连通性探针
-│   ├── feedback.py             # Mod 收藏、分版本实测笔记与举报接口
-│   ├── admin_extra.py          # 管理员审核决策、AI 辅助证据摘要与资源说明维护
-│   ├── ui_assets.py            # 前端静态资源内容哈希防缓存挂载
-│   ├── seed.py                 # 首次运行示例社区数据初始化
-│   ├── sources.json            # 内置 5 款 Mod 描述与图标映射
-│   ├── start.cmd               # Windows 源码一键启动脚本
-│   ├── launcher.py             # 兼容入口：转发到 atlas/launch/ 包
-│   ├── log_analysis.py         # 兼容入口：转发到 atlas/launch/log_analysis.py
-│   ├── launch/                 # 启动游戏功能包（安装 → 配置 → 启动 → 日志诊断）
-│   │   ├── spec.py             #   版本钉死、目录布局、可选依赖加载
-│   │   ├── java.py             #   本机 Java 探测与运行时清单
-│   │   ├── memory.py           #   按物理内存与 Mod 数推荐堆大小
-│   │   ├── settings.py         #   启动配置表、自定义 JVM 参数、请求模型
-│   │   ├── runtime.py          #   本体安装任务、安装状态、启动命令组装
-│   │   ├── process.py          #   单实例进程注册表与失败日志留存
-│   │   ├── dialogs.py          #   Windows 原生文件对话框（DPI 感知）与导出命名
-│   │   ├── logs.py             #   日志文件路径白名单
-│   │   ├── log_analysis.py     #   纯标准库日志解析、证据包、规则与 AI 诊断
-│   │   ├── diagnosis.py        #   SSE 分析阶段的文案
-│   │   └── routes.py           #   全部 /api/launch/* 路由
-│   ├── web/                    # 玩家端与独立管理后台前端源码
-│   ├── miniprogram/            # 原生微信小程序源码（12 个页面）
-│   ├── desktop/                # Windows WinForms + WebView2 桌面壳 C# 源码与打包入口
-│   └── tools/                  # 后端隔离测试、校验脚本与日志工具
-│       ├── verify_*.py         #   各功能隔离验证
-│       ├── log_tui.py          #   日志诊断命令行工具
-│       └── dev_server.py       #   本地开发启动器（密钥只读环境变量）
-├── backend/                    # 共享社交、鉴权、媒体权限、敏感词与 SQLite 底座
-├── mc-demo/                    # 内置固定版本 Mod 清单（catalog.js）与示例动画（tree.mp4）
-├── docs/screenshots/           # 项目实机界面截图
-├── requirements.txt            # 运行时 Python 依赖
-├── requirements-dev.txt        # 测试验证依赖
+├── atlas/                          # 方块工坊核心应用
+│   ├── server.py                   #   主服务入口、工作台路由、AI 改包与 .mrpack 导出
+│   ├── seed.py                     #   首次运行示例社区数据初始化
+│   ├── sources.json                #   内置 5 款 Mod 描述与图标映射
+│   ├── start.cmd                   #   Windows 源码一键启动脚本
+│   ├── ui_assets.py                #   前端静态资源内容哈希防缓存挂载
+│   ├── resources.py / providers.py #   Modrinth API v2 在线发现、预览、依赖与冲突校验
+│   ├── shaders.py / shaderpacks.py #   光影检索、收藏、Iris 校验与游戏目录同步安装
+│   ├── postpacks.py                #   不可变整包版本快照、派生血缘与版本实测墙
+│   ├── pack_health.py / presets    #   整合包健康度评估（pack_health.py）与预设方案（pack_presets.py）
+│   ├── conflicts.py                #   Mod 冲突图谱与依赖链路接口
+│   ├── chat.py / notifications.py  #   好友私聊/群聊协作、站内通知中心
+│   ├── profiles.py / feedback.py   #   个人主页/头像设置、收藏/分版本笔记与举报
+│   ├── ai_settings.py              #   个人/社区两级模型配置、DPAPI 加密与连通性探针
+│   ├── conversation.py / vision.py #   对话推荐与多轮追问、截图裁剪与视觉检索
+│   ├── recommendations.py          #   AI 与规则候选推荐引擎
+│   ├── admin_extra.py              #   管理员审核决策、AI 辅助证据摘要与资源说明维护
+│   ├── stories.py                  #   用户故事清单只读接口（GET /api/stories）
+│   ├── launcher.py / log_analysis.py # 历史兼容转发入口（转发至 atlas/launch/）
+│   ├── launch/                     #   启动游戏功能包（安装 → 同步 → 启动 → 日志诊断）
+│   │   ├── spec.py / java.py       #     版本钉死、.minecraft 目录、本机 Java 探测
+│   │   ├── memory.py / settings.py #     堆内存推荐、启动配置与自定义 JVM 参数
+│   │   ├── runtime.py / mods_sync.py #   本体安装、Mod/光影同步与启动命令组装
+│   │   ├── process.py / dialogs.py #     单实例进程表、失败日志留存与原生文件框
+│   │   ├── logs.py / diagnosis.py  #     日志路径白名单与 SSE 诊断阶段文案
+│   │   ├── log_analysis.py         #     纯标准库日志解析、脱敏证据包、规则与两轮 AI 诊断
+│   │   └── routes.py               #     全部 /api/launch/* 路由
+│   ├── web/                        #   Web 玩家端与独立管理后台源码
+│   │   ├── index.html / admin.html #     玩家社区与管理员后台 HTML 入口
+│   │   ├── css/                    #     11 个模块化样式表
+│   │   ├── js/                     #     21 个原生 ES Modules 交互脚本（含 voxel-3d.js）
+│   │   └── images/                 #     内置 Mod/场景图与高清像素头像资源
+│   ├── miniprogram/                #   原生微信小程序源码（12 个页面）
+│   ├── desktop/                    #   Windows WinForms + WebView2 桌面壳 C# 源码与构建入口
+│   └── tools/                      #   自动化测试、CLI 工具与浏览器脚本
+│       ├── verify_all.py           #     全量隔离回归总入口（逐一汇总结果与耗时）
+│       ├── verify_*.py             #     各模块与用户故事（verify_stories.py）隔离验证套件
+│       ├── browser/*.cjs           #     Playwright 端到端界面与小程序静态检查脚本
+│       ├── log_tui.py              #     日志诊断命令行交互工具
+│       └── dev_server.py           #     本地开发启动器（密钥只读环境变量）
+├── backend/                        # 共享社交、鉴权、媒体权限、敏感词与 SQLite 底座
+├── mc-demo/                        # 内置固定版本 Mod 清单（catalog.js）与示例动画（tree.mp4）
+├── docs/                           # 项目文档中心、设计规范、截图与用户故事清单
+├── requirements.txt                # 运行时 Python 依赖
+├── requirements-dev.txt            # 测试验证依赖
 └── README.md
 ```
 
 ---
 
+## 📑 项目文档索引
+
+更多模块设计细节与开发维护指南已集中收拢至 [`docs/`](docs/README.md)：
+
+| 文档 | 内容摘要 |
+| --- | --- |
+| [文档中心总览 (`docs/README.md`)](docs/README.md) | 文档目录索引与定位说明 |
+| [视觉与空间设计规范 (`docs/DESIGN.md`)](docs/DESIGN.md) | Obsidian & Emerald 色彩系统、体素 3D 元素与响应式交互约束 |
+| [启动游戏模块文档 (`docs/GAME_LAUNCH.md`)](docs/GAME_LAUNCH.md) | 游戏本体安装、Java/内存规划、自定义 JVM 参数、进程管理与 AI 日志诊断 |
+| [光影资源说明 (`docs/SHADER_RESOURCES.md`)](docs/SHADER_RESOURCES.md) | 光影库筛选、Iris 前置校验、`.mrpack` 导出与游戏目录安装边界 |
+| [用户故事与验收指南 (`docs/user-stories/README.md`)](docs/user-stories/README.md) | 需求单一事实来源 [`stories.json`](docs/user-stories/stories.json) 格式与自动验收说明 |
+
+---
+
 ## 🧪 测试验证与说明
 
-### 运行自动化验证
+### 一键全量回归
 
-所有验证脚本均使用独立临时数据库，不会修改运行中的社区数据：
+所有验证脚本均使用独立临时 SQLite 数据库（位于仓库内 `.verify-tmp/` 并自动清理），**不会修改运行中的社区数据**：
 
 ```bash
 pip install -r requirements-dev.txt
-python -m atlas.tools.verify
-python -m atlas.tools.verify_studio
-python -m atlas.tools.verify_models
-python -m atlas.tools.verify_personal_ai
-python -m atlas.tools.verify_social
-python -m atlas.tools.verify_launch   # 启动游戏：安装/配置/启动/日志导出
-python -m atlas.tools.verify_logs     # 日志诊断：解析/脱敏/规则/AI 两轮
-python -m atlas.tools.verify_shaderpacks  # 光影草稿、前置、导入导出及安装
-python -m atlas.tools.verify_stories  # 用户故事验收：16 条故事 / 78 条验收条件
-python -m atlas.tools.verify_all      # 一次跑完全部脚本并汇总（含耗时与跳过原因）
+python -m atlas.tools.verify_all
 ```
 
-> `verify_social` 需要 Node + Playwright + 本机 Chrome；`verify_all` 检测不到浏览器环境时会标记为 SKIP 而不是失败。
+> - `requirements-dev.txt` 使用 `httpx2`：当前 Starlette 的 `TestClient` 依赖该包名，装成 `httpx` 会在导入时报 `requires the httpx2 package`。
+> - `verify_social` 需要 Node + Playwright + 本机 Chrome；`verify_all` 检测不到浏览器环境时会标记为 `SKIP` 而不是失败。
+> - 也可用 `--only` 指定子集，例如：`python -m atlas.tools.verify_all --only verify_stories verify_shaderpacks`。
+
+### 分模块验证脚本清单
+
+| 领域 | 验证脚本（`python -m atlas.tools.<名称>`） | 覆盖范围 |
+| --- | --- | --- |
+| **总控 & 需求** | `verify_all`、`verify_stories` | 全套一键回归；16 条用户故事 / 78 条自动化接口验收 |
+| **社区与社交** | `verify`、`verify_profiles`、`verify_chat`、`verify_social` | 广场发帖/权限/后台治理、个人主页头像、群聊共享、Playwright 社交端到端 |
+| **资源与工坊** | `verify_studio`、`verify_online_search`、`verify_conflicts`、`verify_packdiff`、`verify_health_and_tree`、`verify_shaderpacks`、`verify_workspace_upgrade` | 在线检索与依赖校验、冲突图谱、版本派生谱系与差异、健康度、光影包与工作台集成 |
+| **AI 与启动器** | `verify_models`、`verify_personal_ai`、`verify_launch`、`verify_logs`、`verify_chain` | 两级模型配置与加密、无 Key 路径、游戏安装/启动、日志规则/两轮 AI 诊断与全链路联动 |
+| **浏览器脚本** | `atlas/tools/browser/*.cjs` | Playwright 界面布局、缓存策略（`ui-cache.cjs`）及小程序静态检查（`node atlas/tools/browser/mini.cjs`） |
 
 ### 用户故事与需求追溯
 
-需求和验收位于同一份清单 [`docs/user-stories/stories.json`](docs/user-stories/stories.json)：每条用户故事都带角色、目标、价值与若干条可执行验收条件，`verify_stories` 会把它们逐条跑成真实接口调用并生成报告。
+需求和验收位于同一份清单 [`docs/user-stories/stories.json`](docs/user-stories/stories.json)，同时通过 `GET /api/stories` 对外提供：
 
 ```bash
 python -m atlas.tools.verify_stories --list                 # 只看清单
@@ -368,13 +388,11 @@ python -m atlas.tools.verify_stories --only US-004 US-012   # 只跑指定故事
 python -m atlas.tools.verify_stories --strict               # 把"没有验收条件的故事"判为失败
 ```
 
-结果写入 `docs/user-stories/last-report.json`，可作为测试文档与汇报材料；同一份清单也通过 `GET /api/stories` 对外提供。新增或修改故事见 [docs/user-stories/README.md](docs/user-stories/README.md)。
-
-> `requirements-dev.txt` 使用 `httpx2`：当前 Starlette 的 `TestClient` 依赖该包名，装成 `httpx` 会在导入时报 `requires the httpx2 package`。
+运行结果自动写入 `docs/user-stories/last-report.json`（已被 `.gitignore` 忽略），可直接作为测试报告与汇报材料。
 
 ### 使用范围与已知边界
 - **关于启动游戏**：版本固定为 Minecraft Java 1.20.1 + Fabric 0.19.4，与资源库的版本钉死保持一致。游戏本体与 Mojang Java 运行时由「启动游戏」页一键安装到 `%LOCALAPPDATA%\BlockAtlas\mvp`（可用 `ATLAS_MVP_ROOT` 覆盖），首次约 500 MB。仅允许本机回环地址启动；同一时间只允许一个游戏进程与一个安装任务。仅支持离线启动，不接入正版账号登录。
-- **关于 `.mrpack` 导出**：导出的 `.mrpack` 包含 `modrinth.index.json` 元数据、文件校验哈希与官方 CDN 下载链接，不包含 Mod JAR 本体；在支持 Modrinth 格式的启动器（Modrinth App、Prism Launcher、HMCL、PCL2 等）首次导入安装时需联网，建议使用独立的 Minecraft Java 1.20.1 + Java 17 实例。
+- **关于 `.mrpack` 导出**：导出的 `.mrpack` 包含 `modrinth.index.json` 元数据、文件校验哈希与官方 CDN 下载链接，不包含 Mod 或光影本体；在支持 Modrinth 格式的启动器（Modrinth App、Prism Launcher、HMCL、PCL2 等）首次导入安装时需联网，建议使用独立的 Minecraft Java 1.20.1 + Java 17 实例。
 - **关于兼容性校验**：导入与工作台依赖检查基于 Modrinth 固定版本声明的必需前置与冲突字段，生成整合包不等于已完成进游戏实机启动测试；暂不支持 CurseForge 抓取。
 - **关于演示素材**：示例帖中的伐木短片为原创像素动画示意，并非 Minecraft 实机录屏；截图找玩法返回的是资源库候选 Mod 与推理依据。
 - **关于单机与联机定位**：默认运行于本机回环地址（`127.0.0.1`），适合个人与本地演示；如需公网多人部署，建议配合反向代理（Nginx + HTTPS）并在公网屏蔽 `/admin` 与 `/api/admin/*` 路由，仅通过 SSH 隧道或内网访问管理后台。

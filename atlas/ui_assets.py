@@ -6,7 +6,8 @@ from fastapi.responses import HTMLResponse, Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 def install(app, web: Path):
-    files = {p.name: p.read_bytes() for p in sorted(web.iterdir())
+    files = {p.relative_to(web).as_posix(): p.read_bytes()
+             for p in sorted(web.rglob("*"))
              if p.is_file() and p.suffix in (".js", ".css", ".html")}
     digest = hashlib.sha256()
     for name, data in files.items():
@@ -26,7 +27,7 @@ def install(app, web: Path):
     def home():return page("index.html")
     @app.get("/admin",include_in_schema=False)
     def admin_ui():return page("admin.html")
-    @app.get("/ui/{build}/{name}",include_in_schema=False)
+    @app.get("/ui/{build}/{name:path}",include_in_schema=False)
     def asset(build:str,name:str):
         if name not in files or not name.endswith((".css",".js")):
             raise HTTPException(404)

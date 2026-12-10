@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as folder:
         thread=threading.Thread(target=server.run,kwargs={"sockets":[sock]})
         thread.start()
         try:
-            subprocess.run(["node","atlas/tools/social.cjs"],env={**os.environ,"SOCIAL_TEST_URL":f"http://127.0.0.1:{sock.getsockname()[1]}"},check=True)
+            subprocess.run(["node","atlas/tools/browser/social.cjs"],env={**os.environ,"SOCIAL_TEST_URL":f"http://127.0.0.1:{sock.getsockname()[1]}"},check=True)
         finally:
             server.should_exit=True
             thread.join()
