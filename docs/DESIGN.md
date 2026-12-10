@@ -90,7 +90,7 @@ Reserve saturated colors strictly for meaning:
 - **Gold / XP (`#facc15`)**: Bookmarks/favorites, S-grade health core, highlight badges.
 - **Redstone (`#f87171`)**: Conflicts, missing dependencies, destructive actions.
 
-## 4. Spatial Architecture, Motion & 3D Elements (`atlas/web/voxel-3d.js`)
+## 4. Spatial Architecture, Motion & 3D Elements (`atlas/web/js/voxel-3d.js`)
 - **Floating Top Glass HUD + Minecraft Hotbar Navigation**: Replaces traditional left sidebars with a centered `62px` translucent command bar (`#app > .sidebar`) containing the 3D Grass Block emblem, horizontal `1–6` Hotbar slots with keyboard shortcuts, Theme Switcher, inline Notification Bell, and Player Portrait dropdown.
 - **Living Ambient World Canvas (`mountLivingBackdrop`)**: Fixed full-viewport backdrop behind `#app` rendering volumetric drifting light orbs, a subtle receding perspective horizon grid, and parallax pixel fireflies.
 - **Grid-Aligned Multi-Block 3D Dioramas**:
@@ -98,7 +98,7 @@ Reserve saturated colors strictly for meaning:
   - **Reactive 3D Beacon Pedestal (`launcher` in `启动游戏`)**: Obsidian-Emerald base + glowing Beacon core + orbiting diamond/emerald/amethyst crystal shards whose beam height and spin speed react live to launcher status.
   - **Workbench Core (`整合包健康度`)**: Floating interactive 3D core cube whose pedestal aura reflects the pack grade (`S`/`A`/`B`/`C`).
 - **Custom Sliders, Switches & Editorial Bento**:
-  - **Launch Cockpit (`launch.js`)**: Visual RAM `.mc-slider` with dynamic `--pct` emerald-diamond XP fill, live monitor aspect preview, `.mc-switch` tactile toggle, and 3-tab Studio Drawer.
+  - **Launch Cockpit (`atlas/web/js/launch.js`)**: Visual RAM `.mc-slider` with dynamic `--pct` emerald-diamond XP fill, live monitor aspect preview, `.mc-switch` tactile toggle, and 3-tab Studio Drawer.
   - **Editorial Featured Bento (`玩家广场`)**: First post with media spans full width as a horizontal magazine showcase on desktop.
 - **3D Specular Tilt Cards**: Cards (`.resource`, `.ai-tool`, `.journal-card`) respond subtly to pointer movement (`--rx`, `--ry`, cursor specular glare) on fine pointers, strictly respecting `prefers-reduced-motion: reduce`.
 

@@ -16,11 +16,11 @@
 | --- | --- |
 | `atlas/shaders.py` | Modrinth 光影查询、版本和文件元数据解析、账号收藏；兼容旧版本地库接口 |
 | `atlas/shaderpacks.py` | 光影草稿、Iris 前置、光影文件校验和游戏目录安装 |
-| `atlas/web/shader-library.js`、`atlas/web/shader-library.css` | 光影资源卡片、标签筛选和相关样式 |
-| `atlas/web/app.js` | 资源库分类、收藏及工作台组件清单与安装入口 |
+| `atlas/web/js/shader-library.js`、`atlas/web/css/shader-library.css` | 光影资源卡片、标签筛选和相关样式 |
+| `atlas/web/js/app.js` | 资源库分类、收藏及工作台组件清单与安装入口 |
 | `atlas/providers.py`、`atlas/server.py` | Mod 搜索分页，以及草稿和导出入口 |
 | `atlas/pack_presets.py` | 草稿方案和 `.mrpack` 导入中的光影信息 |
-| `atlas/launch/mods_sync.py`、`atlas/web/launch.js` | Mod 同步、已安装内容展示与目录入口 |
+| `atlas/launch/mods_sync.py`、`atlas/web/js/launch.js` | Mod 同步、已安装内容展示与目录入口 |
 | `atlas/launch/process.py`、`routes.py`、`log_analysis.py` | 失败日志记录与诊断来源 |
 | `atlas/tools/verify_shaderpacks.py` | 光影草稿、依赖、导入导出和安装的隔离验证 |
 

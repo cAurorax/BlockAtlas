@@ -2,7 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
-const root = path.resolve(__dirname, "../miniprogram");
+const root = path.resolve(__dirname, "../../miniprogram");
 const nativeTags = new Set([
   "view", "text", "input", "textarea", "button", "picker",
   "image", "video", "block",

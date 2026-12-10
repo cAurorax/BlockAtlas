@@ -15,7 +15,7 @@ class Player : Form {
  readonly Label info=new Label { Text="正在连接方块工坊…",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter };
  readonly string root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..",".."));
  Player(bool test){smoke=test;if(smoke){ShowInTaskbar=false;Opacity=0;}Text="方块工坊 · Block Atlas";ClientSize=new Size(1320,860);MinimumSize=new Size(760,540);StartPosition=FormStartPosition.CenterScreen;Controls.Add(info);Shown+=async(s,e)=>await Boot();}
- async Task<bool> Ready(){try{using(var client=new WebClient()){var html=await client.DownloadStringTaskAsync(HomeUrl);return html.Contains("Block Atlas")||html.Contains("/static/app.js");}}catch{return false;}}
+ async Task<bool> Ready(){try{using(var client=new WebClient()){var html=await client.DownloadStringTaskAsync(HomeUrl);return html.Contains("Block Atlas")||html.Contains("/static/js/app.js")||html.Contains("/ui/");}}catch{return false;}}
  Process Run(string file,string args){return Process.Start(new ProcessStartInfo(file,args){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root});}
  async Task Boot(){try{
  if(!await Ready()){var py=Path.Combine(root,".venv","Scripts","python.exe");if(!File.Exists(py))throw new Exception("首次使用请运行 atlas\\start.cmd 安装依赖，再打开播放器。");

@@ -7,7 +7,7 @@ const { chromium } = (() => {
   }
 })();
 const base = process.env.BASE_URL || 'http://127.0.0.1:18182';
-const out = path.resolve(__dirname, '../evidence');
+const out = path.resolve(__dirname, '../../evidence');
 const views = ['feed','library','ai','bench','friends'];
 const sizes = [[1440,960],[1000,768],[768,900],[390,844],[320,650],[720,400]];
 

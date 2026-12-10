@@ -1,12 +1,12 @@
 const http=require('node:http'),fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=(()=>{try{return require('playwright')}catch{return require(path.join(require('os').homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'))}})();
-const origin=process.env.BASE_URL||'http://127.0.0.1:18182', web=path.join(__dirname,'../web');
+const origin=process.env.BASE_URL||'http://127.0.0.1:18182', web=path.join(__dirname,'../../web');
 (async()=>{let warm=true,hits=0;
 const proxy=http.createServer(async(req,res)=>{try{
  if(warm && req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(fs.readFileSync(path.join(web,'index.html')));return}
  // Previous client used a native auto popover with all its layout in quiet.css.
- if(warm && req.url==='/static/avatar-dock.js'){let js=fs.readFileSync(path.join(web,'avatar-dock.js'),'utf8');js=js.slice(0,js.indexOf('// Use the avatar')).replace('id="account-home"','popovertarget="player-pouch" id="account-home"').replace('id="player-pouch" hidden','id="player-pouch" popover="auto"');res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'public,max-age=86400'});res.end(js+'export function bindAvatar(){}');return}
- if(req.url==='/static/quiet.css'){hits++;res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'public,max-age=86400'});res.end(fs.readFileSync(path.join(web,'quiet.css'),'utf8').split('.player-dock{')[0]);return}
+ if(warm && req.url==='/static/js/avatar-dock.js'){let js=fs.readFileSync(path.join(web,'js','avatar-dock.js'),'utf8');js=js.slice(0,js.indexOf('// Use the avatar')).replace('id="account-home"','popovertarget="player-pouch" id="account-home"').replace('id="player-pouch" hidden','id="player-pouch" popover="auto"');res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'public,max-age=86400'});res.end(js+'export function bindAvatar(){}');return}
+ if(req.url==='/static/css/quiet.css'){hits++;res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'public,max-age=86400'});res.end(fs.readFileSync(path.join(web,'css','quiet.css'),'utf8').split('.player-dock{')[0]);return}
  const body=[];for await(const c of req)body.push(c);const headers={};for(const k of ['cookie','content-type','authorization'])if(req.headers[k])headers[k]=req.headers[k];
  const upstream=await fetch(origin+req.url,{method:req.method,headers,body:body.length?Buffer.concat(body):undefined});res.statusCode=upstream.status;
  for(const k of ['set-cookie','content-type','cache-control'])if(upstream.headers.has(k))res.setHeader(k,upstream.headers.get(k));res.end(Buffer.from(await upstream.arrayBuffer()));
