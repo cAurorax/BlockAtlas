@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import queue
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -159,6 +161,22 @@ def install(app, db, current, admin, get_post, draft):
 
     # ---- mod sync ---------------------------------------------------------
 
+    @app.post('/api/launch/folders/{kind}')
+    def open_content_folder(kind: str, request: Request, user=Depends(current)):
+        _require_loopback(request)
+        if kind not in ('mods', 'shaderpacks'):
+            raise HTTPException(404, '未知的游戏目录')
+        folder = spec.minecraft_dir() / kind
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            if sys.platform == 'win32':
+                os.startfile(str(folder))
+            else:
+                subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as exc:
+            raise HTTPException(503, '无法打开文件夹') from exc
+        return {'ok': True}
+
     @app.get("/api/launch/mods/plan")
     def mod_sync_plan(user=Depends(current)):
         with db.connect() as c:
@@ -219,9 +237,7 @@ def install(app, db, current, admin, get_post, draft):
         if game and not game.alive() and not game.stopped_by_user and not game.failed:
             code = game.process.poll()
             if code not in (None, 0):
-                result = game_proc.record_failure(game.log_path, code, f"游戏进程退出，退出码 {code}")
-                game.failed = True
-                game.failure_log = result.get("path", "")
+                game_proc.record_failure(game.log_path, code, f"游戏进程退出，退出码 {code}", game=game)
         with game_proc._FAILURE_LOCK:
             failure = dict(game_proc.LAST_FAILURE) if game_proc.LAST_FAILURE else None
         return {
@@ -276,10 +292,11 @@ def install(app, db, current, admin, get_post, draft):
 
         log_dir = spec.minecraft_dir() / "logs"
         log_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
         log_path = log_dir / f"blockatlas-launch-{stamp}.log"
+        game_proc.GAMES.retire_finished()
         game_proc.clear_failure()
-        log_file = open(log_path, "ab", buffering=0)
+        log_file = open(log_path, "xb", buffering=0)
         try:
             log_file.write(
                 (
@@ -433,6 +450,11 @@ def install(app, db, current, admin, get_post, draft):
         game = game_proc.GAMES.get()
         if game and source_path and Path(game.log_path).resolve() == source_path.resolve():
             evidence["meta"]["exit_code"] = game.process.poll()
+        elif source_path:
+            with game_proc._FAILURE_LOCK:
+                failure = dict(game_proc.LAST_FAILURE)
+            if failure and str(source_path.resolve()) in {str(Path(p).resolve()) for p in (failure.get('path'), failure.get('log')) if p}:
+                evidence["meta"]["exit_code"] = failure.get("exit_code")
         use_model = bool(cfg.enabled)
         allow_followup = str(followup).lower() in ("true", "1", "on")
 
@@ -444,6 +466,7 @@ def install(app, db, current, admin, get_post, draft):
             yield emit("start", {
                 "file": name,
                 "bytes": len(raw),
+                "sha256": hashlib.sha256(raw).hexdigest()[:12],
                 "lines": parsed.line_count,
                 "mode": "在线模型" if use_model else "本地规则",
                 "model": cfg.model if use_model else "",

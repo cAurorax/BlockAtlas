@@ -122,12 +122,13 @@ class ModrinthProvider(ModProvider):
         limit: int,
         category: str = "",
         index: str = "relevance",
+        offset: int = 0,
     ) -> tuple[list[dict], int]:
         clean_cat = category.strip().lower()
         if clean_cat not in self.ALLOWED_CATEGORIES:
             clean_cat = ""
         capped = max(1, min(int(limit), 20))
-        cache_key = (query, clean_cat, capped, index)
+        cache_key = (query, clean_cat, capped, index, offset)
         cached_hit = self._cache.get(cache_key)
         if cached_hit and (time.monotonic() - cached_hit[0]) < self.CACHE_TTL:
             return list(cached_hit[1]), cached_hit[2]
@@ -143,6 +144,7 @@ class ModrinthProvider(ModProvider):
             {
                 "query": query,
                 "limit": capped,
+                "offset": offset,
                 "index": index,
                 "facets": json.dumps(facets),
             }
@@ -350,11 +352,15 @@ class CatalogService:
                 (item["slug"], json.dumps(item)),
             )
 
-    def search_online(self, c, query: str = "", limit: int = 12, category: str = "") -> dict:
+    def search_online(self, c, query: str = "", limit: int = 12, category: str = "", offset: int = 0) -> dict:
         cached = self.list_cached(c)
         clean_q = query.strip()
         clean_cat = category.strip().lower()
-        if not clean_q:
+        if isinstance(self.provider, ModrinthProvider):
+            translated = self.provider.normalize_query(clean_q) if clean_q else ""
+            raw_hits, total_hits = self.provider._query_modrinth(translated, limit, category=clean_cat, index="relevance" if clean_q else "downloads", offset=offset)
+            mode = "search" if clean_q else "discover"
+        elif not clean_q:
             raw_hits, total_hits = self.provider.discover(category=clean_cat, limit=limit)
             translated = ""
             mode = "discover"
@@ -382,6 +388,7 @@ class CatalogService:
             "category": clean_cat,
             "mode": mode,
             "total_hits": total_hits,
+            "offset": offset,
             "provider": "modrinth",
             "items": items,
         }

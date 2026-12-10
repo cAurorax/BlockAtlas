@@ -124,3 +124,5 @@
 
 @media(max-width:1000px){.launch-layout{grid-template-columns:minmax(0,1fr)}.launch-row{grid-template-columns:1fr}}
 @media(max-width:600px){.launch-card{padding:16px}.launch-dock{flex-wrap:wrap;gap:8px}.launch-dock-note{flex-basis:100%;white-space:normal}.launch-dock button{flex:1}}
+
+.installed-folder-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.installed-folder-head h4{margin:14px 0 8px}

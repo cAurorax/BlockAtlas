@@ -87,7 +87,7 @@ def export_filename(source: Path) -> str:
     """
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     suffix = source.suffix.lower() if source.suffix.lower() in (".log", ".txt") else ".log"
-    stem = re.sub(r"-\d{8}-\d{6}$", "", source.stem) or "blockatlas-launch"
+    stem = re.sub(r"-\d{8}-\d{6}(?:-\d{6})?$", "", source.stem) or "blockatlas-launch"
     return f"{stem}-{stamp}{suffix}"
 
 

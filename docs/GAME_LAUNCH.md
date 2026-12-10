@@ -94,7 +94,7 @@ PR 审阅者可以在任何一台干净机器上完整验证「安装 → 启动
 ## 5. 启动与停止
 
 `POST /api/launch/start` 用 `minecraft-launcher-lib` 的 `get_minecraft_command()` 组装命令，
-`subprocess.Popen` 拉起，日志重定向到 `logs/blockatlas-launch-<时间戳>.log`。
+`subprocess.Popen` 拉起，日志重定向到 `logs/blockatlas-launch-<时间戳>-<微秒>.log`，每次启动使用独立文件。
 
 安全与并发约束：
 
@@ -199,6 +199,8 @@ set ATLAS_MVP_ROOT=%TEMP%\atlas-launch-check
 4. 存在失败日志时，卡片里额外显示 **分析上次失败日志**。
 5. 未配置文本模型时自动降级为本地规则诊断，按钮依然可用。
 6. 非 Windows 或缺少 PowerShell 时，自动退回浏览器文件选择器。
+
+「分析上次失败日志」优先读取该次启动的原始日志；结果展示文件名和内容摘要标识，便于区分多次分析。固定失败副本不参与最新启动日志的排序。
 
 「运行状态」卡片里则是 `查看日志`、`日志导出`、`刷新`：
 
@@ -308,7 +310,8 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18183
 ## 12. 已知边界
 
 - 版本写死为 1.20.1 + Fabric 0.19.4；多版本管理未实现（本 PR 刻意不引入版本选择，避免与资源库的版本钉死冲突）。
-- 启动器只负责启动；`.minecraft/mods` 里的 Mod 由玩家或后续模块放置，本模块不下载 Mod。
+- 在整合包工作台使用「安装到游戏」，将草稿中的 Mod 和光影分别安装到 `.minecraft/mods`、`.minecraft/shaderpacks`；启动页用于查看已安装文件和打开目录。光影需要在游戏设置里选择启用。
+- 针对默认 Sodium 0.5.13，光影前置使用 Iris 1.7.6；安装替换时会把同类旧版文件移至 `mods/.blockatlas-disabled`，不清理其他额外 Mod。
 - `terminate()` 不杀进程树，用第三方启动脚本包一层时可能残留子进程。
 - 窗口标题不可配置：Minecraft 1.20.1 的客户端参数里没有 `--title`，标题由游戏内部 GLFW 设置，
   改写需要注入系统 API 或 mod，收益不抵复杂度，故不实现。

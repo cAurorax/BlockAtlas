@@ -120,6 +120,12 @@ flowchart LR
 
 ## ✨ 核心特性
 
+### 光影资源与整合包（初版）
+- 资源库提供 Mod、光影包和我的收藏三个分类；两种资源支持在线浏览和分页，收藏按账号保存。
+- 光影包可直接加入整合包草稿，自动检查 Iris 与必要前置；工作台的组件清单分别展示 Mod 和光影包，并可统一安装到游戏目录。
+- 导出 `.mrpack` 记录光影文件的 Modrinth 下载地址、哈希和大小，不包含光影 ZIP；导入与首次安装需要网络。
+- 目前以 Minecraft 1.20.1 / Fabric / Iris 为目标，兼容声明不保证所有 Mod 与显卡组合均可运行。实现与验证范围见 [光影资源说明](docs/SHADER_RESOURCES.md)。
+
 ### 1. 玩家广场与时间点玩法联动
 - 支持发布文字、图片（JPG / PNG / WebP / GIF）与 MP4 视频动态，按关键词、标签与日期（北京时间）组合检索。
 - 帖子支持设置 **公开 / 好友可见 / 仅自己可见** 三级权限，并支持 1–5 星评分、嵌套评论回复、敏感词过滤与举报。
@@ -345,6 +351,7 @@ python -m atlas.tools.verify_personal_ai
 python -m atlas.tools.verify_social
 python -m atlas.tools.verify_launch   # 启动游戏：安装/配置/启动/日志导出
 python -m atlas.tools.verify_logs     # 日志诊断：解析/脱敏/规则/AI 两轮
+python -m atlas.tools.verify_shaderpacks  # 光影草稿、前置、导入导出及安装
 ```
 
 > `requirements-dev.txt` 使用 `httpx2`：当前 Starlette 的 `TestClient` 依赖该包名，装成 `httpx` 会在导入时报 `requires the httpx2 package`。

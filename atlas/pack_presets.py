@@ -73,6 +73,7 @@ def install(app, db, current, allmods, draft):
             "name": row["name"],
             "note": row["note"],
             "count": len(mods),
+            "shader_count": len(payload.get("shaders") or []),
             "mods": mods,
             "updated_at": row["updated_at"],
         }
@@ -101,6 +102,8 @@ def install(app, db, current, allmods, draft):
                 "mods": list(s.get("mods") or []),
                 "locks": list(s.get("locks") or []),
                 "pins": s.get("pins") or {},
+                "shaders": list(s.get("shaders") or []),
+                "shader_pins": s.get("shader_pins") or {},
             }
             c.execute(
                 "INSERT INTO pack_presets(uid,name,note,data,created_at,updated_at) VALUES(?,?,?,?,?,?) "
@@ -137,6 +140,8 @@ def install(app, db, current, allmods, draft):
                 "mods": mods,
                 "locks": locks,
                 "pins": pins,
+                "shaders": list(payload.get("shaders") or []),
+                "shader_pins": payload.get("shader_pins") or {},
                 "history": (old.get("history", []) + [postpacks.packed_draft(old)])[-30:],
                 "messages": [],
                 "origin": {"label": label, "preset_id": row["id"], "mods": list(mods)},
@@ -181,19 +186,62 @@ def install(app, db, current, allmods, draft):
             and str(item.get("path") or "").startswith("mods/")
             and str(item.get("path") or "").endswith(".jar")
         ]
-        if not raw_files:
-            raise HTTPException(422, ".mrpack 中没有包含 mods/*.jar 组件")
+        raw_shader_files = [
+            item
+            for item in (index.get("files") or [])
+            if isinstance(item, dict)
+            and str(item.get("path") or "").startswith("shaderpacks/")
+            and str(item.get("path") or "").lower().endswith((".zip", ".shaderpack"))
+        ]
+        if not raw_files and not raw_shader_files:
+            raise HTTPException(422, ".mrpack 中没有包含 mods/*.jar 或 shaderpacks/*.zip 组件")
         if len(raw_files) > MAX_MRPACK_MODS:
             raise HTTPException(422, f"单次导入最多支持 {MAX_MRPACK_MODS} 个 Mod")
 
         with db.connect() as c:
             cat = allmods(c)
+            shader_cat = {}
+            shader_catalog = getattr(app.state, "shader_catalog", None)
+            if shader_catalog:
+                shader_cat = shader_catalog(c, u["id"])
         service = getattr(app.state, "catalog_service", None)
 
         mods: list[str] = []
         pending_cache: list[dict] = []
         imported: list[dict] = []
         skipped: list[dict] = []
+        shaders: list[str] = []
+        shader_pins: dict[str, dict] = {}
+
+        for item in raw_shader_files:
+            path = str(item.get("path") or "")
+            found = None
+            hashes = item.get("hashes") or {}
+            downloads = set(item.get("downloads") or [])
+            for slug, entry in shader_cat.items():
+                ef = entry.get("file") or {}
+                eh = ef.get("hashes") or {}
+                if any(hashes.get(a) and eh.get(a) and str(hashes[a]).lower() == str(eh[a]).lower()
+                       for a in ("sha512", "sha1")) or downloads and set(ef.get("downloads") or []) & downloads:
+                    found = slug
+                    break
+            if found:
+                shaders.append(found)
+                shader_pins[found] = shader_cat[found]
+            else:
+                try:
+                    from .shaders import resolve_shader
+                    match = next((MODRINTH_CDN_RE.fullmatch(str(url)) for url in downloads if MODRINTH_CDN_RE.fullmatch(str(url))), None)
+                    if not match:
+                        raise ValueError("缺少可识别的 Modrinth 下载地址")
+                    key, entry = resolve_shader(match.group(1), match.group(2))
+                    actual = entry['file']
+                    if actual['path'] != path or not hashes.get('sha512') or hashes['sha512'].lower() != actual['hashes']['sha512']:
+                        raise ValueError("光影文件路径或哈希与 Modrinth 不符")
+                    shaders.append(key)
+                    shader_pins[key] = entry
+                except (HTTPException, ValueError) as exc:
+                    skipped.append({"path": path, "reason": str(getattr(exc, 'detail', exc))})
 
         for item in raw_files:
             path = str(item.get("path") or "")
@@ -225,8 +273,8 @@ def install(app, db, current, allmods, draft):
             except Exception:
                 skipped.append({"path": path, "reason": "解析 Modrinth 版本失败"})
 
-        if not mods:
-            raise HTTPException(422, "未能识别出任何兼容 1.20.1 / Fabric 的 Mod")
+        if not mods and not shaders:
+            raise HTTPException(422, "未能识别出任何兼容的 Mod 或光影包")
 
         # Two-stage dependency completion then conflict validation across the full set.
         idx = 0
@@ -253,15 +301,18 @@ def install(app, db, current, allmods, draft):
             next_draft = {
                 "mods": mods,
                 "locks": [],
+                "shaders": shaders,
+                "shader_pins": shader_pins,
                 "history": (old.get("history", []) + [postpacks.packed_draft(old)])[-30:],
                 "messages": [],
                 "origin": {"label": label, "mods": list(mods)},
-                "last": f"已导入整合包「{pack_name}」（{len(mods)} 个组件）",
+                "last": f"已导入整合包「{pack_name}」（{len(mods)} 个组件，{len(shaders)} 个光影包）",
             }
             c.execute("INSERT OR REPLACE INTO drafts VALUES(?,?)", (u["id"], json.dumps(next_draft)))
             return {
                 "draft": postpacks.with_diff(next_draft),
                 "pack_name": pack_name,
                 "imported": imported,
+                "shaders": shaders,
                 "skipped": skipped,
             }

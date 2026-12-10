@@ -2844,7 +2844,7 @@ body.is-feed-hero #app > main {
   color: var(--ore-diamond) !important;
 }
 
-#resource-grid {
+#resource-grid, #shader-grid {
   grid-template-columns: repeat(auto-fill, minmax(305px, 1fr)) !important;
   gap: 16px !important;
 }
@@ -4840,3 +4840,7 @@ img[src^="/api/avatars/"],
   color: var(--ink-soft) !important;
   border-color: var(--line-strong) !important;
 }
+
+.launch-mod-sync .sync-mod-row > div { flex: 1; min-width: 0; }
+.launch-mod-sync .sync-mod-row strong, .launch-mod-sync .sync-mod-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.launch-mod-sync .sync-mod-row .sync-pill { flex: none; white-space: nowrap; }
