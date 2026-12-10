@@ -10,6 +10,12 @@ const palette = {
 };
 
 const sprites = {
+  worlds: [
+    '................','.....XXXXXX.....','...XXiCCGGlXX...','..XiCCGllGGDCX..',
+    '.XiCCGlllGDCCCX.','.XCCCGGGDCCCCdX.','.XCCCDDDCCGGCdX.','.XGCCCCCCGllGdX.',
+    '.XGGCCCCGllGGdX.','.XDGGCCCDGGDddX.','..XdGCCddDDddX..','...XXddddddXX...',
+    '.....XXXXXX.....','.......kk.......','....XbbbbbbX....','................',
+  ],
   launch: [
     '................','..XXXXXXXXXXXX..','..XccccccccccX..','..XcCCCCCCCCcX..',
     '..XcCyyCCCCCcX..','..XcCyyyCCCCcX..','..XcCyyyyCCCcX..','..XcCyyyCCCCcX..',

@@ -9,7 +9,7 @@ from .conversation import interpret_online
 from .recommendations import select_mods
 from .resources import preview
 from .providers import CatalogService, ModrinthProvider
-from . import postpacks, ai_settings
+from . import postpacks, ai_settings, worlds
 ROOT=Path(__file__).resolve().parent
 BASE=ROOT.parent
 os.environ.setdefault("ATLAS_SERVICE_ONLY", "1")
@@ -56,6 +56,7 @@ def install(app, db, current, admin, get_post):
     def draft(c,u):
         r=c.execute("SELECT data FROM drafts WHERE uid=?",(u['id'],)).fetchone()
         return json.loads(r[0]) if r else dict(mods=['fabric-api','sodium'],locks=[],history=[],last='初始轻量生存包',messages=[])
+    worlds.install(app, db, current, draft)
     postpacks.install(app,db,current,get_post,allmods,draft)
 
     def merge_shared(c,u,slugs,label):
