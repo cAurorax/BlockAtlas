@@ -420,7 +420,11 @@ class WorldArchiveService:
                     (world / "level.dat").write_bytes(NbtWriter().write({"Data": (10, data)}))
                     (world / marker).touch()
                     (directory(world / "region") / "r.0.0.mca").write_bytes(bytes(8192))
-                    scene.crop((70, 34, 198, 162)).resize((64, 64), Image.Resampling.NEAREST).save(world / "icon.png")
+                    side = min(scene.width, scene.height)
+                    left = (scene.width - side) // 2
+                    top = (scene.height - side) // 2
+                    resample = Image.Resampling.LANCZOS if side >= 256 else Image.Resampling.NEAREST
+                    scene.crop((left, top, left + side, top + side)).resize((64, 64), resample).save(world / "icon.png")
                     world.rename(path)
             gallery.demo(slug, scene)
 
@@ -439,8 +443,29 @@ def demo_generator(seed):
             "dimensions": (10, dimensions)}
 
 
+DEMO_ASSETS = ("iris-sunset.png", "iris-mountain.png")
+
+
 def demo_scene(index):
-    """Paint stepped distant ridges and an isometric shore on a pixel grid."""
+    """Load a bundled HD Minecraft screenshot cropped to 16:9, or paint a pixel fallback."""
+    asset = Path(__file__).resolve().parent / "web" / "images" / "mod-preview" / DEMO_ASSETS[index % len(DEMO_ASSETS)]
+    if asset.is_file():
+        try:
+            with Image.open(asset) as raw:
+                im = raw.convert("RGB")
+                target = 16 / 9
+                ratio = im.width / im.height
+                if ratio > target:
+                    w = round(im.height * target)
+                    x = (im.width - w) // 2
+                    im = im.crop((x, 0, x + w, im.height))
+                elif ratio < target:
+                    h = round(im.width / target)
+                    y = (im.height - h) // 2
+                    im = im.crop((0, y, im.width, y + h))
+                return im.resize((1280, 720), Image.Resampling.LANCZOS)
+        except OSError:
+            pass
     rng = random.Random(417 + index)
     im = Image.new("RGB", (320, 180))
     draw = ImageDraw.Draw(im)
@@ -561,8 +586,12 @@ class ScreenshotGalleryService:
     def demo(self, slug, scene):
         path = self.folder / f"{slug}-demo.png"
         if not os.path.lexists(path):
+            out = scene if scene.size == (1280, 720) else scene.resize(
+                (1280, 720),
+                Image.Resampling.LANCZOS if scene.width >= 640 else Image.Resampling.NEAREST,
+            )
             with path.open("xb") as f:
-                scene.resize((1280, 720), Image.Resampling.NEAREST).save(f, format="PNG")
+                out.save(f, format="PNG")
 
 
 class SnapshotNote(BaseModel):
