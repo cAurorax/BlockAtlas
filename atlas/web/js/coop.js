@@ -22,6 +22,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
     const members = session?.members || [];
     const address = server.address || (radmin.detected ? radmin.address : status.lan_address || '');
     const command = current ? `${address}:${current.port}` : '';
+    const localOnly = /^(127\.|localhost)/i.test(address);
 
     target.innerHTML = `<section class="coop-page" id="coop-page">
       <div class="page-head">
@@ -50,6 +51,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
           </div>
           <h2>${server.running ? `服务端已在 ${esc(address)}:${esc(current?.port || 25565)}` : '启动 Fabric 联机服务端'}</h2>
           <p class="coop-sub">服务端会自动下载 Fabric 1.20.1，写入 EULA、白名单和 server.properties。游戏本体与控制接口仍只在本机管理。</p>
+          ${localOnly ? '<p class="coop-warn">当前是本机测试地址，好友无法加入。请切换到 Radmin 或局域网模式后再发邀请。</p>' : ''}
           <div class="coop-form">
             <label>网络模式
               <select data-mode ${server.running ? 'disabled' : ''}>
@@ -135,12 +137,20 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
     };
     q('[data-copy]').onclick = async () => {
       try {
+        if (localOnly) {
+          toast('这是本机测试地址，不能发给好友；请切换 Radmin 或局域网模式');
+          return;
+        }
         await navigator.clipboard.writeText(command);
         toast('邀请地址已复制');
       } catch { toast('复制失败，请手动复制'); }
     };
     q('[data-send]').onclick = async () => {
       try {
+        if (localOnly) {
+          toast('127.0.0.1 只能本机测试，好友无法加入；请切换 Radmin 或局域网模式');
+          return;
+        }
         const [friends, rooms] = await Promise.all([api('/friends'), api('/rooms').catch(() => [])]);
         const accepted = (friends || []).filter((f) => f.status === 'accepted');
         const rows = [

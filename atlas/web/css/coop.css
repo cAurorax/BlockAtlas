@@ -111,6 +111,17 @@
   line-height: 1.8;
 }
 
+.coop-warn {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--ore-redstone, #f87171);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 .coop-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

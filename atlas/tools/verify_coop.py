@@ -14,6 +14,8 @@ WEB = ROOT / "atlas" / "web"
 
 js = (WEB / "js" / "coop.js").read_text(encoding="utf-8")
 css = (WEB / "css" / "coop.css").read_text(encoding="utf-8")
+chat_js = (WEB / "js" / "chat.js").read_text(encoding="utf-8")
+features_css = (WEB / "css" / "features.css").read_text(encoding="utf-8")
 app_js = (WEB / "js" / "app.js").read_text(encoding="utf-8")
 shell = (WEB / "js" / "shell.js").read_text(encoding="utf-8")
 html = (WEB / "index.html").read_text(encoding="utf-8")
@@ -23,6 +25,9 @@ assert "data-download" in js and "radmin.download_url" in js
 assert "'/coop/server/start'" in js and "'/coop/join'" in js
 assert "--server" in (ROOT / "atlas" / "coop.py").read_text(encoding="utf-8")
 assert ".coop-grid" in css and ".coop-card" in css
+assert "localOnly" in js and "只能本机测试" in js and ".coop-warn" in css
+assert "data-coop-lobby" in chat_js and "127.0.0.1 只会" in chat_js
+assert ".invite-warning" in features_css
 assert "import {coopView}" in app_js and "coop:()=>coopView" in app_js
 assert "['coop','联机大厅','联机']" in shell
 assert "/static/css/coop.css" in html
