@@ -31,7 +31,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
           <span class="coop-badge ${radmin.detected ? 'ok' : ''}">${radmin.detected ? '已检测到 Radmin' : '未检测到 Radmin'}</span>
         </div>
         <h2>先把所有人放进同一个 Radmin 网络</h2>
-        <p class="coop-sub">Radmin VPN 免费；安装时需要允许虚拟网卡驱动。房主和好友都加入同一个网络后，游戏会把你们当作同一局域网。</p>
+        <p class="coop-sub">Radmin VPN 免费；安装时需要允许虚拟网卡驱动。房主和成员都加入同一个网络后，游戏会把你们当作同一局域网。</p>
         <div class="coop-ip"><span>本机虚拟 IP</span><b>${esc(radmin.address || '未检测到')}</b></div>
         <div class="coop-actions">
           <button type="button" data-download>下载 Radmin VPN ↗</button>
@@ -47,7 +47,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
         </div>
         <h2>${server.running ? `服务端已在 ${esc(address)}:${esc(current?.port || 25565)}` : '启动 Fabric 联机服务端'}</h2>
         <p class="coop-sub">自动下载 Fabric 1.20.1，写入 EULA、白名单和 server.properties。游戏本体与控制接口仍只在本机管理。</p>
-        ${localOnly ? '<p class="coop-warn">当前是本机测试地址，好友无法加入。请切换 Radmin 或局域网模式后再发邀请。</p>' : ''}
+        ${localOnly ? '<p class="coop-warn">当前是本机测试地址，成员无法加入。请切换 Radmin 或局域网模式后再发邀请。</p>' : ''}
         <div class="coop-form">
           <label>网络模式
             <select data-mode ${server.running ? 'disabled' : ''}>
@@ -66,7 +66,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
           <button type="button" data-start ${server.running ? 'disabled' : ''}>▶ 开服</button>
           <button type="button" class="ghost" data-stop ${server.running ? '' : 'disabled'}>停止服务端</button>
           <button type="button" class="ghost" data-copy ${command ? '' : 'disabled'}>复制邀请地址</button>
-          <button type="button" class="ghost" data-send ${command ? '' : 'disabled'}>发到好友 / 群聊</button>
+          <button type="button" class="ghost" data-send ${command ? '' : 'disabled'}>发到成员 / 群聊</button>
         </div>
         <pre class="coop-log">${esc(status.logs || '服务端日志会显示在这里')}</pre>
       </section>`;
@@ -77,7 +77,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
           <span class="coop-badge">${members.length} 人</span>
         </div>
         <h2>成员与邀请</h2>
-        <p class="coop-sub">开服后把 Radmin 虚拟地址发给好友；好友加入游戏后会自动标记为 Ready。</p>
+        <p class="coop-sub">开服后把 Radmin 虚拟地址发给成员；成员加入游戏后会自动标记为 Ready。</p>
         <div class="coop-address"><span>当前邀请地址</span><b>${esc(command || '尚未开服')}</b></div>
         <div class="coop-members">
           ${members.length ? members.map((m) => `
@@ -90,7 +90,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
 
     const joinCard = `
       <section class="coop-card join-card">
-        <div class="coop-card-head"><span class="mc-pill">好友 · STEP 01</span>
+        <div class="coop-card-head"><span class="mc-pill">成员 · STEP 01</span>
           <span class="coop-badge">一键进服</span>
         </div>
         <h2>输入房主地址加入</h2>
@@ -103,13 +103,13 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
         <div class="coop-actions"><button type="button" data-join>▶ 加入游戏</button></div>
       </section>`;
 
-    const friendTip = `
+    const memberTip = `
       <section class="coop-card coop-tip">
-        <div class="coop-card-head"><span class="mc-pill">好友 · 说明</span>
+        <div class="coop-card-head"><span class="mc-pill">成员 · 说明</span>
           <span class="coop-badge">地址从哪里来</span>
         </div>
         <h2>不要填自己的 IP</h2>
-        <p class="coop-sub">让房主在「我是房主」入口里点「发到好友 / 群聊」，你会收到类似 <code>26.x.x.x:25565</code> 的地址。</p>
+        <p class="coop-sub">让房主在「我是房主」入口里点「发到成员 / 群聊」，你会收到类似 <code>26.x.x.x:25565</code> 的地址。</p>
         <div class="coop-address"><span>最近一次会话</span><b>${esc(command || '暂无')}</b></div>
         <ol class="coop-steps">
           <li>安装 Radmin VPN，并加入房主创建的同一个网络</li>
@@ -120,7 +120,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
 
     target.innerHTML = `<section class="coop-page" id="coop-page">
       <div class="page-head">
-        <div><h1>联机大厅</h1><p>先选身份：房主负责开服和发邀请，好友负责用 Radmin 虚拟地址加入。</p></div>
+        <div><h1>联机大厅</h1><p>先选身份：房主负责开服和发邀请，成员负责用 Radmin 虚拟地址加入。</p></div>
         <button type="button" class="small ghost" data-refresh>刷新状态</button>
       </div>
 
@@ -131,9 +131,9 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
           <small>安装 Radmin → 一键开服 → 发邀请 → 看成员</small>
           <span class="coop-entry-arrow">→</span>
         </button>
-        <button type="button" class="coop-entry ${role === 'friend' ? 'active' : ''}" data-role="friend">
+        <button type="button" class="coop-entry ${role === 'member' ? 'active' : ''}" data-role="member">
           <span class="coop-entry-kicker">JOIN</span>
-          <b>我是好友</b>
+          <b>我是成员</b>
           <small>加入同一 Radmin 网络 → 填虚拟 IP → 一键进服</small>
           <span class="coop-entry-arrow">→</span>
         </button>
@@ -142,7 +142,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
       <div class="coop-role-panel">
         <div class="coop-grid">
           ${radminCard}
-          ${role === 'host' ? serverCard + membersCard : joinCard + friendTip}
+          ${role === 'host' ? serverCard + membersCard : joinCard + memberTip}
         </div>
       </div>
     </section>`;
@@ -188,7 +188,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
     bind('[data-copy]', async () => {
       try {
         if (localOnly) {
-          toast('这是本机测试地址，不能发给好友；请切换 Radmin 或局域网模式');
+          toast('这是本机测试地址，不能发给成员；请切换 Radmin 或局域网模式');
           return;
         }
         await navigator.clipboard.writeText(command);
@@ -198,7 +198,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
     bind('[data-send]', async () => {
       try {
         if (localOnly) {
-          toast('127.0.0.1 只能本机测试，好友无法加入；请切换 Radmin 或局域网模式');
+          toast('127.0.0.1 只能本机测试，成员无法加入；请切换 Radmin 或局域网模式');
           return;
         }
         const [friends, rooms] = await Promise.all([api('/friends'), api('/rooms').catch(() => [])]);
@@ -207,7 +207,7 @@ export async function coopView({ api, esc, toast, openModal, navigate }) {
           ...accepted.map((f) => `<button type="button" class="small ghost" data-to="${f.other_id}">发给 ${esc(f.nickname)}</button>`),
           ...(rooms || []).map((r) => `<button type="button" class="small ghost" data-room="${r.id}">发到群聊 ${esc(r.name)}</button>`),
         ];
-        openModal('发送联机邀请', rows.length ? `<p class="hint">邀请地址：<code>${esc(command)}</code></p><div class="share-list">${rows.join('')}</div>` : '<p class="hint">还没有好友或群聊。</p>');
+        openModal('发送联机邀请', rows.length ? `<p class="hint">邀请地址：<code>${esc(command)}</code></p><div class="share-list">${rows.join('')}</div>` : '<p class="hint">还没有成员或群聊。</p>');
         const modal = document.querySelector('#modal');
         modal.querySelectorAll('[data-to]').forEach((button) => {
           button.onclick = async () => {

@@ -26,8 +26,11 @@ assert "'/coop/server/start'" in js and "'/coop/join'" in js
 assert "--server" in (ROOT / "atlas" / "coop.py").read_text(encoding="utf-8")
 assert ".coop-grid" in css and ".coop-card" in css
 assert "localOnly" in js and "只能本机测试" in js and ".coop-warn" in css
-assert 'data-role="host"' in js and 'data-role="friend"' in js
+assert 'data-role="host"' in js and 'data-role="member"' in js
+assert "我是成员" in js and "好友" not in js
 assert ".coop-entries" in css and ".coop-entry.active" in css
+assert "/static/images/coop/coop-bg.png" in css
+assert (WEB / "images" / "coop" / "coop-bg.png").is_file()
 assert "data-coop-lobby" in chat_js and "127.0.0.1 只会" in chat_js
 assert ".invite-warning" in features_css
 assert "import {coopView}" in app_js and "coop:()=>coopView" in app_js

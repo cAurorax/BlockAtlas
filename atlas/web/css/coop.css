@@ -1,9 +1,45 @@
 /* 联机大厅：Radmin 虚拟局域网 + Fabric 服务端 */
 
 .coop-page {
+  position: relative;
+  isolation: isolate;
   max-width: 1400px;
   margin: 0 auto;
-  padding-bottom: 28px;
+  padding: 22px 22px 30px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  border-radius: 20px;
+  background-color: #07120c;
+  background-image:
+    linear-gradient(180deg, rgba(5, 10, 8, 0.48), rgba(5, 10, 8, 0.80)),
+    url('/static/images/coop/coop-bg.png');
+  background-size: cover;
+  background-position: center 35%;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  box-shadow: var(--shadow-lg, 0 28px 68px rgba(0, 0, 0, 0.68));
+  overflow: hidden;
+}
+
+.coop-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 0%, rgba(72, 224, 158, 0.20), transparent 34%),
+    radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.10), transparent 32%);
+}
+
+.coop-page .page-head h1 {
+  font-size: clamp(28px, 3vw, 42px);
+  letter-spacing: -0.02em;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+}
+
+.coop-page .page-head p {
+  color: var(--ink-soft, #d5e5dc);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
 }
 
 .coop-grid {
@@ -32,7 +68,8 @@
   padding: 18px 20px;
   border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
   border-radius: var(--radius-card, 16px);
-  background: var(--surface-1, rgba(15, 23, 19, 0.91));
+  background: rgba(10, 18, 14, 0.78);
+  backdrop-filter: blur(10px);
   color: var(--ink, #f4faf6);
   text-align: left;
   cursor: pointer;
@@ -106,7 +143,8 @@
 .coop-card {
   border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
   border-radius: var(--radius-card, 16px);
-  background: var(--surface-glass, rgba(12, 19, 16, 0.86));
+  background: rgba(10, 18, 14, 0.80);
+  backdrop-filter: blur(12px);
   box-shadow: var(--shadow-md, 0 16px 38px rgba(0, 0, 0, 0.46));
   padding: 20px;
   display: flex;
