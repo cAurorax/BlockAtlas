@@ -26,3 +26,9 @@ project.private.config.json
 
 # Local artifacts: hand-run launch logs and diagnosis output are never committed
 test-logs/
+
+# 用户故事验收报告：每次运行 verify_stories 重新生成
+docs/user-stories/last-report.json
+
+# verify_all 的临时数据库与 SQLite 临时文件
+.verify-tmp/

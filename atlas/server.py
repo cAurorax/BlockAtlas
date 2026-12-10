@@ -95,6 +95,8 @@ def install(app, db, current, admin, get_post):
     shaders.install(app,db,current)
     app.state.shader_catalog = shaders.catalog
     shaderpacks.install(app,db,current,draft,shaders.catalog)
+    from .stories import install as story_catalog
+    story_catalog(app,db,current)
 
     def link_save(c,p,b):
         if b.mod_slug and not c.execute("SELECT 1 FROM resources WHERE slug=?",(b.mod_slug,)).fetchone():fail('关联的资源不存在')
