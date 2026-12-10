@@ -303,6 +303,8 @@ def install(app, db, current, admin, get_post):
     install_ui(app, ROOT/'web')
     from .launcher import install as install_launcher
     install_launcher(app, db, current, admin, get_post, draft)
+    from .coop import install as install_coop
+    install_coop(app, db, current, allmods, draft)
 
 def interpret_offline(text,cat):
     if re.fullmatch('撤销(上一步|上一轮)?',text.strip()):return [('undo','')]

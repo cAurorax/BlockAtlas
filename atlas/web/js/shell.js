@@ -1,6 +1,6 @@
 import {itemSvg} from './items.js';
 export const mark=itemSvg('brand',40);
-const mainItems=[['feed','玩家广场','广场'],['library','资源库','资源'],['ai','AI 工坊','AI'],['bench','整合包工作台','整合包'],['launch','启动游戏','启动'],['friends','好友','好友']];
+const mainItems=[['feed','玩家广场','广场'],['library','资源库','资源'],['ai','AI 工坊','AI'],['bench','整合包工作台','整合包'],['launch','启动游戏','启动'],['friends','好友','好友'],['coop','联机大厅','联机']];
 function navItem([key,title,short],active,index){
   return `<button type="button" data-view="${key}" aria-label="${title}" title="${title}（快捷键 ${index+1}）" ${key===active?'aria-current="page" class="active"':''}><span class="hotbar-idx" aria-hidden="true">${index+1}</span><span class="item-slot">${itemSvg(key,28)}</span><span class="nav-label">${title}</span><span class="nav-mini" aria-hidden="true">${short}</span></button>`;
 }
