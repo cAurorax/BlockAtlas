@@ -334,6 +334,8 @@ def create_app(data_dir=None, extension=None):
             in (b"isom", b"iso2", b"mp41", b"mp42", b"avc1", b"M4V ", b"MSNV", b"dash")
         ):
             kind, mime, suffix = "video", "video/mp4", ".mp4"
+        elif raw[:4] == b"\x1a\x45\xdf\xa3" and len(raw) >= 32 and b"webm" in raw[:64].lower():
+            kind, mime, suffix = "video", "video/webm", ".webm"
         else:
             try:
                 with Image.open(io.BytesIO(raw)) as picture:
@@ -357,7 +359,7 @@ def create_app(data_dir=None, extension=None):
                 ValueError,
                 Image.DecompressionBombError,
             ):
-                raise HTTPException(415, "只支持 JPG、PNG、WebP、GIF 图片或 MP4 视频")
+                raise HTTPException(415, "只支持 JPG、PNG、WebP、GIF 图片或 MP4 / WebM 视频")
         filename = secrets.token_hex(20) + suffix
         target = uploads / filename
         target.write_bytes(raw)

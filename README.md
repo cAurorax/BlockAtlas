@@ -318,8 +318,8 @@ BlockAtlas/
 │   │   └── routes.py               #     全部 /api/launch/* 路由
 │   ├── web/                        #   Web 玩家端与独立管理后台源码
 │   │   ├── index.html / admin.html #     玩家社区与管理员后台 HTML 入口
-│   │   ├── css/                    #     11 个模块化样式表
-│   │   ├── js/                     #     21 个原生 ES Modules 交互脚本（含 voxel-3d.js）
+│   │   ├── css/                    #     12 个模块化样式表（含 video-timeline.css）
+│   │   ├── js/                     #     22 个原生 ES Modules 交互脚本（含 video-timeline.js）
 │   │   └── images/                 #     内置 Mod/场景图与高清像素头像资源
 │   ├── miniprogram/                #   原生微信小程序源码（12 个页面）
 │   ├── desktop/                    #   Windows WinForms + WebView2 桌面壳 C# 源码与构建入口
@@ -330,7 +330,7 @@ BlockAtlas/
 │       ├── log_tui.py              #     日志诊断命令行交互工具
 │       └── dev_server.py           #     本地开发启动器（密钥只读环境变量）
 ├── backend/                        # 共享社交、鉴权、媒体权限、敏感词与 SQLite 底座
-├── mc-demo/                        # 内置固定版本 Mod 清单（catalog.js）与示例动画（tree.mp4）
+├── mc-demo/                        # 内置 Mod 清单（catalog.js）、实机录像（minecraft-showcase.webm）与示例动画
 ├── docs/                           # 项目文档中心、设计规范、截图与用户故事清单
 ├── requirements.txt                # 运行时 Python 依赖
 ├── requirements-dev.txt            # 测试验证依赖
@@ -373,7 +373,7 @@ python -m atlas.tools.verify_all
 | 领域 | 验证脚本（`python -m atlas.tools.<名称>`） | 覆盖范围 |
 | --- | --- | --- |
 | **总控 & 需求** | `verify_all`、`verify_stories` | 全套一键回归；16 条用户故事 / 78 条自动化接口验收 |
-| **社区与社交** | `verify`、`verify_profiles`、`verify_chat`、`verify_social` | 广场发帖/权限/后台治理、个人主页头像、群聊共享、Playwright 社交端到端 |
+| **社区与社交** | `verify`、`verify_profiles`、`verify_chat`、`verify_social`、`verify_timeline` | 广场发帖/权限/后台治理、个人主页头像、群聊共享、Playwright 社交端到端、视频多时间点玩法轴与 WebM 上传 |
 | **资源与工坊** | `verify_studio`、`verify_online_search`、`verify_conflicts`、`verify_packdiff`、`verify_health_and_tree`、`verify_shaderpacks`、`verify_workspace_upgrade` | 在线检索与依赖校验、冲突图谱、版本派生谱系与差异、健康度、光影包与工作台集成 |
 | **AI 与启动器** | `verify_models`、`verify_personal_ai`、`verify_launch`、`verify_logs`、`verify_chain` | 两级模型配置与加密、无 Key 路径、游戏安装/启动、日志规则/两轮 AI 诊断与全链路联动 |
 | **浏览器脚本** | `atlas/tools/browser/*.cjs` | Playwright 界面布局、缓存策略（`ui-cache.cjs`）及小程序静态检查（`node atlas/tools/browser/mini.cjs`） |
@@ -394,9 +394,10 @@ python -m atlas.tools.verify_stories --strict               # 把"没有验收�
 - **关于启动游戏**：版本固定为 Minecraft Java 1.20.1 + Fabric 0.19.4，与资源库的版本钉死保持一致。游戏本体与 Mojang Java 运行时由「启动游戏」页一键安装到 `%LOCALAPPDATA%\BlockAtlas\mvp`（可用 `ATLAS_MVP_ROOT` 覆盖），首次约 500 MB。仅允许本机回环地址启动；同一时间只允许一个游戏进程与一个安装任务。仅支持离线启动，不接入正版账号登录。
 - **关于 `.mrpack` 导出**：导出的 `.mrpack` 包含 `modrinth.index.json` 元数据、文件校验哈希与官方 CDN 下载链接，不包含 Mod 或光影本体；在支持 Modrinth 格式的启动器（Modrinth App、Prism Launcher、HMCL、PCL2 等）首次导入安装时需联网，建议使用独立的 Minecraft Java 1.20.1 + Java 17 实例。
 - **关于兼容性校验**：导入与工作台依赖检查基于 Modrinth 固定版本声明的必需前置与冲突字段，生成整合包不等于已完成进游戏实机启动测试；暂不支持 CurseForge 抓取。
-- **关于演示素材**：示例帖中的伐木短片为原创像素动画示意，并非 Minecraft 实机录屏；截图找玩法返回的是资源库候选 Mod 与推理依据。
+- **关于演示素材**：示例帖《实机漫游实录》采用 Wikimedia Commons 真实 Minecraft 实机演示视频；《林场日志》短片为原创像素动画示意；截图找玩法返回的是资源库候选 Mod 与推理依据。
 - **关于单机与联机定位**：默认运行于本机回环地址（`127.0.0.1`），适合个人与本地演示；如需公网多人部署，建议配合反向代理（Nginx + HTTPS）并在公网屏蔽 `/admin` 与 `/api/admin/*` 路由，仅通过 SSH 隧道或内网访问管理后台。
 
 ### 素材归属与致谢
 - 内置资源图标与示例场景图来源于 Modrinth 公开项目图库：[Sodium](https://modrinth.com/mod/sodium)、[Just Enough Items (JEI)](https://modrinth.com/mod/jei)、[FallingTree](https://modrinth.com/mod/fallingtree)、[AppleSkin](https://modrinth.com/mod/appleskin)、[Fabric API](https://modrinth.com/mod/fabric-api) 及 [Iris](https://modrinth.com/mod/iris)。公开再分发前请核对各上游项目授权条款。
+- 内置真实 Minecraft 实机录像素材 `mc-demo/assets/minecraft-showcase.webm` 来源于 Wikimedia Commons [`File:Minecraft_Beta_Gameplay.webm`](https://commons.wikimedia.org/wiki/File:Minecraft_Beta_Gameplay.webm)（CC BY 4.0 授权）。
 - Windows 桌面壳使用的 Microsoft Edge WebView2 SDK 许可详见 [`atlas/desktop/LICENSE.txt`](atlas/desktop/LICENSE.txt)。

@@ -25,10 +25,17 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=8, max_length=72)
 
 
+class ModMarkerInput(BaseModel):
+    second: int = Field(ge=0, le=86400)
+    mod_slug: str = Field(min_length=1, max_length=80)
+    label: str = Field(default="", max_length=40)
+
+
 class PostInput(BaseModel):
     attach_pack: bool = False
     mod_slug: str = Field(default="", max_length=80)
     effect_second: int = Field(default=0, ge=0, le=86400)
+    mod_markers: list[ModMarkerInput] = Field(default_factory=list, max_length=12)
     content: str = Field(default="", max_length=3000)
     tags: list[str] = Field(default_factory=list, max_length=5)
     media_ids: list[int] = Field(default_factory=list, max_length=9)

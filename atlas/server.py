@@ -34,6 +34,14 @@ def install(app, db, current, admin, get_post):
         CREATE TABLE IF NOT EXISTS drafts(uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS bundles(code TEXT PRIMARY KEY,data TEXT NOT NULL,until INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS links(pid INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,slug TEXT,sec INTEGER);
+        CREATE TABLE IF NOT EXISTS post_markers(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pid INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+            sec INTEGER NOT NULL,
+            slug TEXT NOT NULL,
+            label TEXT NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_post_markers_pid ON post_markers(pid, sec, id);
         """)
         catalog=json.loads((BASE/'mc-demo/catalog.js').read_text('utf-8-sig').split(' = ',1)[1].strip().rstrip(';'))
         info=json.loads((ROOT/'sources.json').read_text('utf-8-sig'))
@@ -99,14 +107,57 @@ def install(app, db, current, admin, get_post):
     story_catalog(app,db,current)
 
     def link_save(c,p,b):
-        if b.mod_slug and not c.execute("SELECT 1 FROM resources WHERE slug=?",(b.mod_slug,)).fetchone():fail('关联的资源不存在')
-        c.execute("INSERT OR REPLACE INTO links VALUES(?,?,?)",(p,b.mod_slug,b.effect_second))
+        raw_markers=list(getattr(b,'mod_markers',None) or [])
+        c.execute("DELETE FROM post_markers WHERE pid=?",(p,))
+        if raw_markers:
+            dedup=[]
+            seen=set()
+            for idx,m in enumerate(raw_markers):
+                if not c.execute("SELECT 1 FROM resources WHERE slug=?",(m.mod_slug,)).fetchone():
+                    fail('关联的资源不存在')
+                key=(int(m.second),m.mod_slug)
+                if key in seen:
+                    continue
+                seen.add(key)
+                dedup.append((int(m.second),idx,m.mod_slug,(m.label or '').strip()[:40]))
+            dedup.sort(key=lambda x:(x[0],x[1]))
+            c.executemany(
+                "INSERT INTO post_markers(pid,sec,slug,label) VALUES(?,?,?,?)",
+                [(p,sec,slug,label) for sec,_,slug,label in dedup],
+            )
+            c.execute("INSERT OR REPLACE INTO links VALUES(?,?,?)",(p,dedup[0][2],dedup[0][0]))
+        elif b.mod_slug:
+            if not c.execute("SELECT 1 FROM resources WHERE slug=?",(b.mod_slug,)).fetchone():fail('关联的资源不存在')
+            c.execute("INSERT OR REPLACE INTO links VALUES(?,?,?)",(p,b.mod_slug,b.effect_second))
+            c.execute("INSERT INTO post_markers(pid,sec,slug,label) VALUES(?,?,?,'')",(p,b.effect_second,b.mod_slug))
+        else:
+            c.execute("INSERT OR REPLACE INTO links VALUES(?,?,?)",(p,'',0))
         if b.attach_pack:
             uid=c.execute("SELECT user_id FROM posts WHERE id=?",(p,)).fetchone()[0]
             postpacks.publish(c,p,draft(c,{"id":uid}),allmods(c))
     def link_read(c,p):
+        rows=c.execute("SELECT sec,slug,label FROM post_markers WHERE pid=? ORDER BY sec ASC,id ASC",(p,)).fetchall()
         r=c.execute("SELECT slug,sec FROM links WHERE pid=?",(p,)).fetchone()
-        return {"mod_slug":r[0] if r else "", "effect_second":r[1] if r else 0, "pack":postpacks.summary(c,p)}
+        if not rows and r and r[0]:
+            rows=[(int(r[1] or 0),r[0],'')]
+        cat={k:json.loads(v) for k,v in c.execute("SELECT slug,data FROM resources")}
+        markers=[]
+        for sec,slug,label in rows:
+            res=cat.get(slug) or {}
+            title=res.get('title') or slug
+            markers.append({
+                "second": int(sec),
+                "mod_slug": slug,
+                "label": label or title,
+                "title": title,
+                "description": res.get('description',''),
+                "icon": res.get('icon',''),
+                "version": res.get('version',''),
+                "required": res.get('required',[]),
+            })
+        primary_slug=markers[0]["mod_slug"] if markers else (r[0] if r else "")
+        primary_sec=markers[0]["second"] if markers else (int(r[1] or 0) if r else 0)
+        return {"mod_slug":primary_slug, "effect_second":primary_sec, "mod_markers":markers, "pack":postpacks.summary(c,p)}
     app.state.link_read=link_read;app.state.link_save=link_save
     app.state.catalog_service=CatalogService(ModrinthProvider())
     @app.get('/api/library')

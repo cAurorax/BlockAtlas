@@ -14,6 +14,7 @@ import {renderPortalLeft,renderPortalRight} from './portal-widgets.js';
 import {avatarUrl,bustAvatar,setProfileMap,userProfileMeta} from './avatars.js';
 import {renderSettingsView} from './settings-view.js';
 import {renderShaderLibrary,shaderCard} from './shader-library.js';
+import {videoTimelineMarkup,mountVideoTimelines,mountMarkerEditor,postMarkers} from './video-timeline.js';
 import {initTheme,initFontScale,toggleTheme,syncThemeButtons,mountVoxelDiorama,mountBrandCube,mountPixelParticles,mountLivingBackdrop,mountTypewriter,bindTiltCards} from './voxel-3d.js';
 initTheme();
 initFontScale();
@@ -370,12 +371,22 @@ function card(post,detail=false) {
   const titleMarkup=detail?titleText:`<a href="#post/${post.id}" class="post-open">${titleText}</a>`;
   const tag=post.tags.map(t=>`<span>#${esc(t)}</span>`).join(" ");
   const hasVideo=post.media.some(x=>x.kind==="video");
+  const markers=postMarkers(post);
+  const hasTimeline=hasVideo&&markers.length>0;
+  const videoPoster=post.mod_slug==="fallingtree"&&post.media.some(x=>x.kind==="video"&&post.content.includes("林场日志"))?'/static/images/tree.png':'';
   const visPill=post.visibility==='public'?'':`<span class="post-vis-pill">${visibility[post.visibility]}</span>`;
   const hiddenPill=post.hidden?'<span class="badge">已下架</span>':'';
 
   if (detail) {
-    const media=post.media.map(m=>m.kind==="video"?`<video controls playsinline preload="metadata" ${post.id===1&&post.mod_slug==="fallingtree"?'poster="/static/images/tree.png"':""} src="${mediaSrc(m.url)}"></video>`:`<img src="${mediaSrc(m.url)}" alt="${esc(post.nickname)}的实机截图" loading="lazy" data-photo="${mediaSrc(m.url)}">`).join("");
-    const extras=post.mod_slug?`<div class="post-attachment"><button data-jump="${post.effect_second}">${esc(post.mod_slug)}${hasVideo?' · '+post.effect_second+'s':''}</button><button data-copy="${esc(post.mod_slug)}" title="加入整合包草稿">＋ 加入草稿</button></div>`:"";
+    let usedTimeline=false;
+    const media=post.media.map(m=>{
+      if(m.kind==="video"&&hasTimeline&&!usedTimeline){
+        usedTimeline=true;
+        return videoTimelineMarkup(post,mediaSrc(m.url),{detail:true,poster:videoPoster});
+      }
+      return m.kind==="video"?`<video controls playsinline preload="metadata" ${videoPoster?`poster="${videoPoster}"`:""} src="${mediaSrc(m.url)}"></video>`:`<img src="${mediaSrc(m.url)}" alt="${esc(post.nickname)}的实机截图" loading="lazy" data-photo="${mediaSrc(m.url)}">`;
+    }).join("");
+    const extras=!hasTimeline&&post.mod_slug?`<div class="post-attachment"><button data-jump="${post.effect_second}">${esc(post.mod_slug)}${hasVideo?' · '+post.effect_second+'s':''}</button><button data-copy="${esc(post.mod_slug)}" title="加入整合包草稿">＋ 加入草稿</button></div>`:"";
     const pack=packCard(post,false);
     return `<article class="post journal-card" data-post-id="${post.id}"><div class="post-head"><a class="avatar author-face" href="#player/${post.user_id}" aria-label="查看${esc(post.nickname)}的主页"><img src="${esc(avatarUrl(post.user_id))}" alt=""></a><div class="author"><a class="author-link" href="#player/${post.user_id}"><strong>${esc(post.nickname)}</strong></a><small>${date(post.created_at)}${post.visibility==='public'?'':' · '+visibility[post.visibility]}</small></div>${hiddenPill}<details class="post-options"><summary aria-label="更多帖子操作" title="更多帖子操作">···</summary><div>${controls}</div></details></div>
       ${media?`<div class="media-grid ${post.media.length===1?'one':''}">${media}</div>`:''}
@@ -385,21 +396,24 @@ function card(post,detail=false) {
   }
 
   const firstMedia=post.media[0];
-  const thumb=firstMedia
-    ? `<div class="post-thumb">${firstMedia.kind==="video"?`<video controls playsinline preload="metadata" ${post.id===1&&post.mod_slug==="fallingtree"?'poster="/static/images/tree.png"':""} src="${mediaSrc(firstMedia.url)}"></video>`:`<img src="${mediaSrc(firstMedia.url)}" alt="${esc(post.nickname)}的实机截图" loading="lazy" data-photo="${mediaSrc(firstMedia.url)}">`}${post.media.length>1?`<span class="thumb-count">+${post.media.length-1}</span>`:''}</div>`
+  const videoMedia=hasTimeline?post.media.find(m=>m.kind==="video"):null;
+  const thumb=!hasTimeline&&firstMedia
+    ? `<div class="post-thumb">${firstMedia.kind==="video"?`<video controls playsinline preload="metadata" ${videoPoster?`poster="${videoPoster}"`:""} src="${mediaSrc(firstMedia.url)}"></video>`:`<img src="${mediaSrc(firstMedia.url)}" alt="${esc(post.nickname)}的实机截图" loading="lazy" data-photo="${mediaSrc(firstMedia.url)}">`}${post.media.length>1?`<span class="thumb-count">+${post.media.length-1}</span>`:''}</div>`
     : '';
-  const modPill=post.mod_slug
+  const showcase=videoMedia?`<div class="post-video-showcase">${videoTimelineMarkup(post,mediaSrc(videoMedia.url),{detail:false,poster:videoPoster})}</div>`:'';
+  const modPill=!hasTimeline&&post.mod_slug
     ? `<span class="post-mod-pill"><button type="button" data-jump="${post.effect_second}">🧩 ${esc(post.mod_slug)}${hasVideo?' · '+post.effect_second+'s':''}</button><button type="button" class="mod-add-mini" data-copy="${esc(post.mod_slug)}" title="加入整合包草稿">＋</button></span>`
     : '';
   const packPill=packCard(post,true);
   const compRow=(modPill||packPill)?`<div class="post-comp-row">${modPill}${packPill}</div>`:'';
   const excerptBody=split?body:'';
 
-  return `<article class="post journal-card ${firstMedia?'has-thumb':'no-thumb'}" data-post-id="${post.id}">
+  return `<article class="post journal-card ${thumb?'has-thumb':'no-thumb'} ${showcase?'has-video-timeline':''}" data-post-id="${post.id}">
     <div class="post-main">
       <div class="post-title-row"><span class="post-accent" aria-hidden="true"></span><h3 class="post-text">${titleMarkup}</h3>${hiddenPill}<details class="post-options"><summary aria-label="更多帖子操作" title="更多帖子操作">···</summary><div>${controls}</div></details></div>
       <div class="post-meta-row"><a class="avatar author-face" href="#player/${post.user_id}" aria-label="查看${esc(post.nickname)}的主页"><img src="${esc(avatarUrl(post.user_id))}" alt=""></a><a class="author-link" href="#player/${post.user_id}"><strong>${esc(post.nickname)}</strong></a><span class="post-date">${date(post.created_at)}</span>${visPill}${tag?`<div class="journal-tags">${tag}</div>`:''}</div>
       ${excerptBody?`<p class="post-excerpt">${esc(excerptBody)}</p>`:''}
+      ${showcase}
       ${compRow}
       <div class="post-footer">${starRaterMarkup(post,own)}<button type="button" class="comment-pill" data-comments="${post.id}">💬 ${post.comment_count}</button></div>
     </div>
@@ -561,7 +575,8 @@ document.addEventListener("keydown",e=>{
   if(menu){menu.open=false;menu.querySelector("summary").focus();}
 });
 function bindPosts() {
-  document.querySelectorAll('.journal-card').forEach(el=>{el.onclick=e=>{if(e.target.closest('a,button,details,select,input,img,video,.star-rater')||window.getSelection()?.toString())return;el.querySelector('.post-open')?.click()}});
+  document.querySelectorAll('.journal-card').forEach(el=>{el.onclick=e=>{if(e.target.closest('a,button,details,select,input,img,video,.star-rater,.vt-player,.vt-stage,.vt-rail,.vt-capsules,.vt-overlay')||window.getSelection()?.toString())return;el.querySelector('.post-open')?.click()}});
+  mountVideoTimelines(document,{api,toast,navigate});
 
  document.querySelectorAll("[data-report]").forEach(b=>b.onclick=()=>{openModal("举报帖子",'<form id="flag"><input name="reason" required maxlength="250" placeholder="说明问题"><button>提交举报</button></form>');$("#flag").onsubmit=async e=>{e.preventDefault();try{await api("/posts/"+b.dataset.report+"/report",{method:"POST",body:{reason:e.target.reason.value}});modal.close();toast("举报已提交")}catch(e){toast(e.message)}}});
   document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=async()=>{try{await api("/pack/action",{method:"POST",body:{op:"add",value:b.dataset.copy}});await navigate("bench")}catch(e){toast(e.message)}});
@@ -722,8 +737,15 @@ async function editor(post = null) {
       )
       .join(
         "",
-      )}</select><label>关联玩法（可选）</label><select name="mod_slug"><option value="">不关联 Mod</option>${mods.map(m=>`<option value="${esc(m.slug)}" ${post?.mod_slug===m.slug?"selected":""}>${esc(m.title)}</option>`).join("")}</select><label>效果时间点（秒，视频选填）</label><input name="second" type="number" min="0" max="86400" value="${post?.effect_second||0}">${packEditor(post)}<label for="post-files">图片或视频</label><div id="post-dropzone" class="drop-zone"><input id="post-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" multiple><p class="hint">点击选择、拖拽图片/视频到这里，或按 Ctrl+V 粘贴截图（最多 9 个，单个 ≤ 50 MB）</p></div><div id="previews" class="preview-list"></div><p class="hint" id="upload-status"></p><div class="modal-actions"><button type="submit" id="save-post">${post ? "保存修改" : "发布动态"}</button></div></form>`,
+      )}</select><div id="marker-editor-host"></div>${packEditor(post)}<label for="post-files">图片或视频</label><div id="post-dropzone" class="drop-zone"><input id="post-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" multiple><p class="hint">点击选择、拖拽图片/视频到这里，或按 Ctrl+V 粘贴截图（最多 9 个，单个 ≤ 50 MB，支持 MP4 / WebM）</p></div><div id="previews" class="preview-list"></div><p class="hint" id="upload-status"></p><div class="modal-actions"><button type="submit" id="save-post">${post ? "保存修改" : "发布动态"}</button></div></form>`,
   );
+  const markerEditor = mountMarkerEditor($("#marker-editor-host"), {
+    mods,
+    initialMarkers: post ? postMarkers(post) : [],
+    getVideoEl: () => $("#previews video"),
+    esc,
+    toast,
+  });
   const previews = () => {
     $("#previews").innerHTML = media
       .map(
@@ -783,9 +805,9 @@ async function editor(post = null) {
     dropzone.ondrop = async (e) => {
       e.preventDefault();
       dropzone.classList.remove("is-dragover");
-      const files = [...(e.dataTransfer?.files || [])].filter((f) => /^(image\/(jpeg|png|webp|gif)|video\/mp4)$/i.test(f.type) || /\.(jpe?g|png|webp|gif|mp4)$/i.test(f.name));
+      const files = [...(e.dataTransfer?.files || [])].filter((f) => /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/i.test(f.type) || /\.(jpe?g|png|webp|gif|mp4|webm)$/i.test(f.name));
       if (!files.length) {
-        toast("请拖入 JPG / PNG / WebP / GIF 图片或 MP4 视频");
+        toast("请拖入 JPG / PNG / WebP / GIF 图片或 MP4 / WebM 视频");
         return;
       }
       await uploadFiles(files);
@@ -810,10 +832,15 @@ async function editor(post = null) {
     b.disabled = true;
     try {
       const values = Object.fromEntries(new FormData(event.target));
+      const markers = markerEditor.getMarkers();
       await api("/posts" + (post ? "/" + post.id : ""), {
         method: post ? "PUT" : "POST",
         body: {
-          content: values.content, attach_pack:values.attach_pack==='on', mod_slug:values.mod_slug,effect_second:Number(values.second),
+          content: values.content,
+          attach_pack: values.attach_pack === 'on',
+          mod_slug: markers[0]?.mod_slug || "",
+          effect_second: markers[0]?.second || 0,
+          mod_markers: markers,
           tags: values.tags
             .split(/[,，]/)
             .map((x) => x.trim())
