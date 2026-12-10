@@ -6,6 +6,7 @@ import {launchView} from './launch.js';
 import {packCard,packEditor} from './pack-posts.js';
 import {openConflictGraph} from './conflicts.js';
 import {openChat,openRoom,openSharePackTo,openCreateRoom} from './chat.js';
+import {modPreviewView} from './mod-preview.js';
 import {renderPresetBar} from './pack-presets.js';
 import {mountNotificationCenter} from './notifications.js';
 import {renderHealthDashboard} from './pack-health.js';
@@ -28,6 +29,7 @@ const state = {
   filters: {},
   posts: [],
   reply: null,
+  modSlug: "",
 };
 const esc = (value) =>
   String(value ?? "").replace(
@@ -90,6 +92,8 @@ const pages=new Set(['feed','friends','friendsFeed','mine','library','librarySha
 function landing(){
   const hash=location.hash.slice(1),match=/^(player|post)\/([1-9]\d*)$/.exec(hash);
   if(match){state.entity=Number(match[2]);return match[1]}
+  const modMatch=/^mod\/([A-Za-z0-9._~-]+)$/.exec(hash);
+  if(modMatch){state.modSlug=decodeURIComponent(modMatch[1]);return 'mod'}
   return pages.has(hash)?hash:'feed';
 }
 window.addEventListener('hashchange',()=>{if(state.user&&!adminPage)navigate(landing(),false)});
@@ -244,7 +248,7 @@ async function renderView() {
   document.body.classList.toggle("is-feed-hero", state.view === "feed" && !adminPage);
   target.innerHTML = '<div class="loading">正在加载工坊数据…</div>';
   const titles = {
-    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"资源库",libraryShaders:"资源库",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
+    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"资源库",libraryShaders:"资源库",mod:"Mod 预览",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
     mine: "我的帖子",
     friendsFeed: "好友动态",
     friends: "我的好友",
@@ -258,7 +262,7 @@ async function renderView() {
   document.title=(titles[state.view]||"玩家端")+" · 方块工坊";
   try {
     await {
-      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,libraryShaders:()=>libraryView('shaders'),bench:benchView,launch:()=>launchView({api,toast,userId:state.user.id}), feed: feedView,
+      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,libraryShaders:()=>libraryView('shaders'),mod:()=>modPreviewView(state.modSlug,{api,esc,toast,navigate,onConflicts:()=>openConflictGraph()}),bench:benchView,launch:()=>launchView({api,toast,userId:state.user.id}), feed: feedView,
       mine: feedView,
       friendsFeed: feedView,
       friends: friendsView,
@@ -1101,6 +1105,23 @@ async function libraryView(initialTab='discover'){
    }catch(e){b.disabled=false;b.textContent=orig;toast(e.message)}
   });
  };
+ const bindPreview=(items=[])=>{
+  document.querySelectorAll('[data-preview]').forEach((card)=>{
+   const open=()=>{
+    const slug=card.dataset.preview;
+    const item=items.find(x=>x.slug===slug);
+    if(item){try{sessionStorage.setItem('atlas-mod-preview:'+slug,JSON.stringify(item))}catch{}}
+    location.hash='mod/'+encodeURIComponent(slug);
+   };
+   card.addEventListener('click',(event)=>{
+    if(event.target.closest('button,a'))return;
+    open();
+   });
+   card.addEventListener('keydown',(event)=>{
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();open()}
+   });
+  });
+ };
 
  const bindCloudBookmarks=()=>{
   document.querySelectorAll('[data-bm]').forEach(b=>b.onclick=async()=>{
@@ -1142,9 +1163,9 @@ async function libraryView(initialTab='discover'){
    }
    $('#resource-grid').innerHTML=res.items.map(x=>{
     const inDraft=draftMods.has(x.slug),isSaved=savedSet.has(x.slug);
-    return `<article class="resource"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small class="res-meta"><span class="badge-online">MODRINTH · 1.20.1</span> · ${fmtDownloads(x.downloads)}</small><h3>${esc(x.title)}</h3><p title="${esc(x.description||'')}">${esc(x.description||'适配 Minecraft 1.20.1 / Fabric 的客户端模组')}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">Modrinth ↗</a> <button type="button" class="small ghost ${isSaved?'btn-saved':''}" data-bm="${esc(x.slug)}">${isSaved?'★ 已收藏':'☆ 收藏'}</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
+    return `<article class="resource" data-preview="${esc(x.slug)}" tabindex="0" role="button" aria-label="预览 ${esc(x.title)} 功能"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small class="res-meta"><span class="badge-online">MODRINTH · 1.20.1</span> · ${fmtDownloads(x.downloads)}</small><h3>${esc(x.title)}</h3><p title="${esc(x.description||'')}">${esc(x.description||'适配 Minecraft 1.20.1 / Fabric 的客户端模组')}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">Modrinth ↗</a> <button type="button" class="small ghost ${isSaved?'btn-saved':''}" data-bm="${esc(x.slug)}">${isSaved?'★ 已收藏':'☆ 收藏'}</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
    }).join('')||'<div class="empty">Modrinth 暂无适配 1.20.1 / Fabric 的匹配结果，换个关键词或切换分类试试。</div>';
-   bindCloudBookmarks();bindQuickAdd();bindTiltCards($('#resource-grid'),'.resource',4.5);
+   bindCloudBookmarks();bindQuickAdd();bindPreview(res.items);bindTiltCards($('#resource-grid'),'.resource',4.5);
   }catch(err){
    if(mySeq!==reqSeq||activeTab!=='discover'||!$('#resource-grid'))return;
    try{
@@ -1155,9 +1176,9 @@ async function libraryView(initialTab='discover'){
     $('#online-banner').innerHTML=`<span>⚠️ 当前离线或云端暂不可用，正在展示已保存的 Mod</span><small>${esc(err.message)}</small>`;
     $('#resource-grid').innerHTML=rows.map(x=>{
      const inDraft=draftMods.has(x.slug),isSaved=savedSet.has(x.slug);
-     return `<article class="resource"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small>FABRIC · 1.20.1 · ${esc(x.version)}</small><h3>${esc(x.title)}</h3><p>${esc(alias[x.slug]||x.description)}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">来源 ↗</a> <button type="button" class="small ghost ${isSaved?'btn-saved':''}" data-bm="${esc(x.slug)}">${isSaved?'★ 已收藏':'☆ 收藏'}</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
+     return `<article class="resource" data-preview="${esc(x.slug)}" tabindex="0" role="button" aria-label="预览 ${esc(x.title)} 功能"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small>FABRIC · 1.20.1 · ${esc(x.version)}</small><h3>${esc(x.title)}</h3><p>${esc(alias[x.slug]||x.description)}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">来源 ↗</a> <button type="button" class="small ghost ${isSaved?'btn-saved':''}" data-bm="${esc(x.slug)}">${isSaved?'★ 已收藏':'☆ 收藏'}</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
     }).join('')||'<div class="empty">离线状态下没有匹配项目。</div>';
-    bindCloudBookmarks();bindQuickAdd();bindTiltCards($('#resource-grid'),'.resource',4.5);
+    bindCloudBookmarks();bindQuickAdd();bindPreview(rows);bindTiltCards($('#resource-grid'),'.resource',4.5);
    }catch{
     $('#online-banner').textContent=err.message;$('#resource-grid').innerHTML='';
    }
@@ -1191,7 +1212,7 @@ async function libraryView(initialTab='discover'){
   $('#online-banner').innerHTML=`<span>⭐ 我的收藏 · 共 <b>${rows.length+shaderSaved.size}</b> 个收藏资源</span><small>只保留你手动收藏的玩法，不混入系统自动补齐的依赖库</small>`;
   $('#resource-grid').innerHTML=rows.map(x=>{
    const inDraft=draftMods.has(x.slug);
-   return `<article class="resource"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small>FABRIC · 1.20.1 · ${esc(x.version)}</small><h3>${esc(x.title)}</h3><p title="${esc(x.description||'')}">${esc(alias[x.slug]||x.description)}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">来源 ↗</a> <button type="button" class="small ghost" data-notes="${esc(x.slug)}">实测记录</button> <button type="button" class="small ghost btn-saved" data-unbm="${esc(x.slug)}">★ 取消收藏</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
+   return `<article class="resource" data-preview="${esc(x.slug)}" tabindex="0" role="button" aria-label="预览 ${esc(x.title)} 功能"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small>FABRIC · 1.20.1 · ${esc(x.version)}</small><h3>${esc(x.title)}</h3><p title="${esc(x.description||'')}">${esc(alias[x.slug]||x.description)}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">来源 ↗</a> <button type="button" class="small ghost" data-notes="${esc(x.slug)}">实测记录</button> <button type="button" class="small ghost btn-saved" data-unbm="${esc(x.slug)}">★ 取消收藏</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
   }).join('')+[...shaderSaved.values()].map(item=>shaderCard(item,true,shaderSelected.has(item.id))).join('')||'<div class="empty">还没有收藏的资源。</div>';
   document.querySelectorAll('[data-shader-bookmark]').forEach(b=>b.onclick=()=>toggleShader(b.dataset.shaderBookmark,b));
   document.querySelectorAll('[data-shader-add]').forEach(b=>b.onclick=()=>addShader(b.dataset.shaderAdd,b));
@@ -1208,6 +1229,7 @@ async function libraryView(initialTab='discover'){
    }catch(e){b.disabled=false;toast(e.message)}
   });
   bindQuickAdd();
+  bindPreview(rows);
   bindTiltCards($('#resource-grid'),'.resource',4.5);
  };
 
