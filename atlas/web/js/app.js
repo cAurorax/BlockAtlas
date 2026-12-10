@@ -2,6 +2,7 @@ import {avatarDock,bindAvatar} from './avatar-dock.js';
 import {workshop} from './ai-workshop.js';
 import {mark,sidebar,bindRail,closeRail} from './shell.js';
 import {visionView} from './vision.js';
+import {worldsView} from './worlds.js';
 import {launchView} from './launch.js';
 import {packCard,packEditor} from './pack-posts.js';
 import {openConflictGraph} from './conflicts.js';
@@ -89,7 +90,7 @@ async function api(path, options = {}) {
   }
   return result;
 }
-const pages=new Set(['feed','friends','friendsFeed','mine','library','libraryShaders','vision','ai','bench','launch','coop','settings']);
+const pages=new Set(['feed','friends','friendsFeed','mine','library','libraryShaders','vision','ai','bench','launch','coop','worlds','settings']);
 function landing(){
   const hash=location.hash.slice(1),match=/^(player|post)\/([1-9]\d*)$/.exec(hash);
   if(match){state.entity=Number(match[2]);return match[1]}
@@ -211,14 +212,14 @@ function shell() {
   if(!isAdmin)mountNotificationCenter({api,esc,toast,navigate,openChat,openRoom});
   if(!window.__atlasHotbarKeys){
     window.__atlasHotbarKeys=true;
-    const hotbarOrder=['feed','library','ai','bench','launch','friends','coop'];
+    const hotbarOrder=['feed','library','ai','bench','launch','friends','coop','worlds'];
     document.addEventListener('keydown',e=>{
       if(!state.user||adminPage||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
       if(e.target?.closest('input,textarea,select,[contenteditable]'))return;
       if(document.querySelector('dialog[open]'))return;
       if(e.key==='/'){e.preventDefault();openQuickSearch();return;}
       const idx=Number(e.key)-1;
-      if(idx>=0&&idx<hotbarOrder.length&&/^[1-7]$/.test(e.key)){
+      if(idx>=0&&idx<hotbarOrder.length&&/^[1-8]$/.test(e.key)){
         const target=hotbarOrder[idx];
         if(state.view!==target)navigate(target);
       }
@@ -249,7 +250,7 @@ async function renderView() {
   document.body.classList.toggle("is-feed-hero", state.view === "feed" && !adminPage);
   target.innerHTML = '<div class="loading">正在加载工坊数据…</div>';
   const titles = {
-    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"资源库",libraryShaders:"资源库",mod:"Mod 预览",bench:"整合包工作台",launch:"启动游戏",coop:"联机大厅",feed: "玩家广场",
+    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"资源库",libraryShaders:"资源库",mod:"Mod 预览",bench:"整合包工作台",launch:"启动游戏",coop:"联机大厅",worlds:"世界存档与实机画廊",feed: "玩家广场",
     mine: "我的帖子",
     friendsFeed: "好友动态",
     friends: "我的好友",
@@ -263,7 +264,7 @@ async function renderView() {
   document.title=(titles[state.view]||"玩家端")+" · 方块工坊";
   try {
     await {
-      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,libraryShaders:()=>libraryView('shaders'),mod:()=>modPreviewView(state.modSlug,{api,esc,toast,navigate,onConflicts:()=>openConflictGraph()}),bench:benchView,launch:()=>launchView({api,toast,userId:state.user.id}),coop:()=>coopView({api,esc,toast,openModal,navigate}), feed: feedView,
+      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,libraryShaders:()=>libraryView('shaders'),mod:()=>modPreviewView(state.modSlug,{api,esc,toast,navigate,onConflicts:()=>openConflictGraph()}),bench:benchView,launch:()=>launchView({api,toast,userId:state.user.id}),coop:()=>coopView({api,esc,toast,openModal,navigate}),worlds:()=>worldsView({api,esc,openModal,toast,navigate}), feed: feedView,
       mine: feedView,
       friendsFeed: feedView,
       friends: friendsView,
