@@ -48,29 +48,19 @@ const SCENES = {
   recipe: {
     key: 'recipe',
     name: '配方查询',
-    intro: 'JEI：点发光的书本，展开材料到成品的配方网格。',
-    build() {
-      const blocks = plate([], 'stone');
-      blocks.push(
-        cube(-1, 0, -1, 'bookshelf'),
-        cube(0, 0, -1, 'bookshelf'),
-        cube(1, 0, -1, 'bookshelf'),
-        cube(-1, 0, 0, 'diamond', { floatDelay: 0 }),
-        cube(0, 0, 0, 'emerald', { floatDelay: 0.7 }),
-        demoCube('crafting', '点击展开配方', { label: '点击展开配方', x: 1 * UNIT, y: 0, z: 0 }),
-      );
-      return blocks;
-    },
-    steps: [
+    intro: 'JEI 官方实机图：物品清单、配方 GUI、Uses/Recipes 查询。',
+    media: [
       {
-        label: 'JEI：材料 → 成品，一眼看清',
-        stageClass: 'mp-recipe-on',
-        overlay: `<div class="mp-recipe"><span>钻石</span><b>→</b><span>成品</span></div><span class="mp-sub">按物品查询合成与使用方式</span>`,
+        type: 'ui',
+        src: '/static/images/mod-preview/jei-recipe-gui.png',
+        label: '官方实机：JEI 配方 GUI',
+        note: '悬停物品按 R 看配方、按 U 看用途；官方定位是稳定且高性能的物品与配方查看器。',
       },
       {
-        label: '还能反查：这个材料能做什么',
-        stageClass: 'mp-recipe-on',
-        overlay: '<div class="mp-recipe"><span>材料</span><b>⇄</b><span>用途</span></div><span class="mp-sub">正反双向查询</span>',
+        type: 'ui',
+        src: '/static/images/mod-preview/jei-header.jpeg',
+        label: '官方展示：高分辨率界面',
+        note: '物品清单支持搜索、按 Mod 过滤（@mod）与多关键词组合。',
       },
     ],
   },
@@ -104,27 +94,37 @@ const SCENES = {
   performance: {
     key: 'performance',
     name: '性能优化',
-    intro: 'Sodium：点性能核心，看帧率与渲染管线变化。',
-    build() {
-      const blocks = plate([], 'stone');
-      blocks.push(
-        cube(0, 0, 0, 'beacon', { size: UNIT * 1.12, glow: true }),
-        cube(-1.4, -1.1, 0.6, 'diamond', { size: UNIT * 0.6, floatDelay: 0.2 }),
-        cube(1.3, -1, -0.6, 'emerald', { size: UNIT * 0.58, floatDelay: 1 }),
-        demoCube('beacon', '点击演示帧率提升', { label: '点击演示帧率提升' }),
-      );
-      return blocks;
-    },
-    steps: [
+    intro: 'Sodium 官方对比图：渲染优化与画面改进，不是凭空编的 FPS 数字。',
+    media: [
       {
-        label: 'Sodium：渲染批次减少，帧率上升',
-        stageClass: 'mp-perf-on',
-        overlay: '<div class="mp-fps"><b>60</b><span>→</span><strong>144 FPS</strong></div><span class="mp-sub">更少的微卡顿</span>',
+        type: 'compare',
+        src: '/static/images/mod-preview/sodium-comparison.png',
+        label: '官方对比：Sodium 0.5.2',
+        note: '官方说明：优化渲染器，帧率可提升 300% 或更多。',
       },
       {
-        label: '视距与区块渲染更顺滑',
-        stageClass: 'mp-perf-on',
-        overlay: '<div class="mp-speed"><i></i><i></i><i></i></div><span class="mp-sub">渲染管线已优化</span>',
+        type: 'compare',
+        src: '/static/images/mod-preview/sodium-underwater.webp',
+        label: '水下光照改进',
+        note: '官方图：修复平滑光照在水下的问题。',
+      },
+      {
+        type: 'compare',
+        src: '/static/images/mod-preview/sodium-biome.webp',
+        label: '群系过渡改进',
+        note: '官方图：跨方块的渐变让群系过渡更自然。',
+      },
+      {
+        type: 'compare',
+        src: '/static/images/mod-preview/sodium-fluid.webp',
+        label: '流体渲染改进',
+        note: '官方图：为所有流体加入平滑光照。',
+      },
+      {
+        type: 'compare',
+        src: '/static/images/mod-preview/sodium-shading.webp',
+        label: '方块阴影改进',
+        note: '官方图：方块阴影更平滑、一致。',
       },
     ],
   },
@@ -132,27 +132,31 @@ const SCENES = {
   shader: {
     key: 'shader',
     name: '光影效果',
-    intro: 'Iris / 光影包：点棱镜，看天空与光线变化。',
-    build() {
-      const blocks = plate([], 'obsidian');
-      blocks.push(
-        cube(-1, 0, -1, 'amethyst', { glow: true, floatDelay: 0.2 }),
-        cube(1, 0, -1, 'diamond', { glow: true, floatDelay: 0.8 }),
-        cube(0, -1, 0, 'beacon', { size: UNIT * 1.16, glow: true }),
-        demoCube('amethyst', '点击切换光影', { label: '点击切换光影' }),
-      );
-      return blocks;
-    },
-    steps: [
+    intro: 'Iris 官方图库：展示光影包加载后的真实天空、阴影与地貌。',
+    media: [
       {
-        label: '光影开启：天空、阴影和水面一起变化',
-        stageClass: 'mp-shader-on',
-        overlay: '<span class="mp-chip prism">光影 ON</span><span class="mp-sub">动态光照 / 柔和阴影 / 天空渐变</span>',
+        type: 'shader',
+        src: '/static/images/mod-preview/iris-sunset.png',
+        label: 'A nice sunset · Complementary Shaders',
+        note: '官方图库：Iris 加载 Complementary 光影后的日落。',
       },
       {
-        label: '关闭光影，回到基础渲染',
-        stageClass: '',
-        overlay: '<span class="mp-chip">光影 OFF</span><span class="mp-sub">基础渲染 · 性能优先</span>',
+        type: 'shader',
+        src: '/static/images/mod-preview/iris-mountain.png',
+        label: 'Wide Mountain · Complementary Shaders',
+        note: '官方图库：山脉与天空的光影效果。',
+      },
+      {
+        type: 'shader',
+        src: '/static/images/mod-preview/iris-crying-obsidian.png',
+        label: 'Crying Obsidian Sky',
+        note: '官方图库：不同光影包下的天空表现。',
+      },
+      {
+        type: 'shader',
+        src: '/static/images/mod-preview/iris-grand-teton.png',
+        label: 'Grand Teton National Park · Continuum',
+        note: '官方精选图：Iris 兼容现有 OptiFine 光影包。',
       },
     ],
   },
@@ -174,26 +178,13 @@ const SCENES = {
   foundation: {
     key: 'foundation',
     name: '基础依赖',
-    intro: 'Fabric API：地基亮起，依赖链依次连通。',
-    build() {
-      const blocks = [
-        cube(-1, 1, -1, 'obsidian'), cube(0, 1, -1, 'obsidian'), cube(1, 1, -1, 'obsidian'),
-        cube(-1, 1, 0, 'obsidian'), cube(0, 1, 0, 'beacon'), cube(1, 1, 0, 'obsidian'),
-        cube(-1, 1, 1, 'obsidian'), cube(0, 1, 1, 'obsidian'), cube(1, 1, 1, 'obsidian'),
-        demoCube('beacon', '点击查看依赖链', { label: '点击查看依赖链' }),
-      ];
-      return blocks;
-    },
-    steps: [
+    intro: 'Fabric API 官方资料：这是 Fabric 模组生态的基础钩子与互操作层。',
+    media: [
       {
-        label: 'Fabric API：基础能力层先就位',
-        stageClass: 'mp-foundation-on',
-        overlay: '<div class="mp-chain"><span>Fabric Loader</span><b>→</b><span>Fabric API</span><b>→</b><span>其他 Mod</span></div>',
-      },
-      {
-        label: '依赖检查通过，可以安全加载其他 Mod',
-        stageClass: 'mp-foundation-on',
-        overlay: '<span class="mp-chip good">依赖链完整</span><span class="mp-sub">基础层不会缺席</span>',
+        type: 'icon',
+        src: '/static/images/mod-preview/fabric-api-icon.png',
+        label: 'Fabric API 官方图标',
+        note: '官方说明：提供粒子、群系、维度、注册表同步、崩溃报告等基础能力。',
       },
     ],
   },
@@ -201,29 +192,7 @@ const SCENES = {
   core: {
     key: 'core',
     name: '通用能力',
-    intro: '这个 Mod 的能力核心：点一下查看它在包里的作用。',
-    build() {
-      const blocks = plate([], 'stone');
-      blocks.push(
-        cube(0, 0, 0, 'beacon', { size: UNIT * 1.12, glow: true }),
-        cube(-1.3, -1, 0.7, 'diamond', { size: UNIT * 0.6, floatDelay: 0.3 }),
-        cube(1.3, -1, -0.5, 'amethyst', { size: UNIT * 0.6, floatDelay: 1 }),
-        demoCube('crafting', '点击查看能力说明', { label: '点击查看能力说明' }),
-      );
-      return blocks;
-    },
-    steps: [
-      {
-        label: '能力核心：加入草稿后会在启动命令中生效',
-        stageClass: 'mp-core-on',
-        overlay: '<span class="mp-chip">已识别能力</span><span class="mp-sub">可加入草稿并参与依赖检查</span>',
-      },
-      {
-        label: '同时检查冲突与实测记录',
-        stageClass: 'mp-core-on',
-        overlay: '<span class="mp-chip good">预检通过</span><span class="mp-sub">没有声明冲突</span>',
-      },
-    ],
+    intro: '未收录专属实机素材的 Mod：显示官方图标与项目真实数据，不再绘制假 3D 效果。',
   },
 };
 
@@ -235,8 +204,8 @@ function classify(item) {
   if (/fallingtree|chop|tree|伐木|连锁/.test(text)) return 'tree';
   if (/\bjei\b|recipe|配方|物品查询/.test(text)) return 'recipe';
   if (/appleskin|hunger|饥饿|食物|饱和度/.test(text)) return 'hunger';
-  if (/sodium|fps|performance|optim|性能|优化|渲染/.test(text)) return 'performance';
   if (/iris|shader|光影|光核|optifine/.test(text)) return 'shader';
+  if (/sodium|fps|performance|optim|性能|优化|渲染/.test(text)) return 'performance';
   if (/journeymap|xaeros|map|小地图|地图/.test(text)) return 'map';
   if (/fabric-api|fabric api|基础依赖|library/.test(text)) return 'foundation';
   return 'core';
@@ -349,12 +318,17 @@ export async function modPreviewView(slug, { api, esc, toast, navigate, onConfli
   }
   item = item || { slug: key, title: key, description: '', version: '', source: '', icon: '' };
 
-  const notes = await api('/library/' + encodeURIComponent(key) + '/notes').catch(() => null);
+  const notes = library.some((row) => row.slug === key)
+    ? await api('/library/' + encodeURIComponent(key) + '/notes').catch(() => null)
+    : null;
   const node = (graph.nodes || []).find((row) => row.slug === key) || {};
   const scene = SCENES[classify(item)] || SCENES.core;
-  const isMedia = !!scene.media;
   const title = item.title || key;
   const icon = safeIcon(item.icon, esc);
+  const mediaItems = scene.media || (scene.key === 'core'
+    ? [{ type: 'icon', src: icon || '/static/images/fabric-api.jpg', label: '官方项目图标', note: '该 Mod 暂未收录专属实机素材；这里展示官方图标与项目真实数据。' }]
+    : null);
+  const isMedia = !!mediaItems;
   const source = /^https?:\/\//.test(item.source || '') ? esc(item.source) : '';
   const inDraft = (pack.mods || []).includes(key);
   const required = item.required || node.required || [];
@@ -421,8 +395,8 @@ export async function modPreviewView(slug, { api, esc, toast, navigate, onConfli
   let step = -1;
   const showStep = () => {
     if (isMedia) {
-      step = (step + 1) % scene.media.length;
-      const shot = scene.media[step];
+      step = (step + 1) % mediaItems.length;
+      const shot = mediaItems[step];
       media.innerHTML = `<figure class="mp-shot ${shot.type || ''}"><img src="${esc(shot.src)}" alt="${esc(shot.label)}"><figcaption>${esc(shot.label)}</figcaption></figure>`;
       overlay.innerHTML = `<span class="mp-chip">官方说明</span><span class="mp-sub">${esc(shot.note || '')}</span>`;
       status.textContent = shot.label;

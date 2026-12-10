@@ -30,6 +30,18 @@ for asset in (
     "appleskin-saturation.png",
     "appleskin-health.png",
     "xaeros-minimap.png",
+    "jei-recipe-gui.png",
+    "jei-header.jpeg",
+    "sodium-comparison.png",
+    "sodium-underwater.webp",
+    "sodium-biome.webp",
+    "sodium-fluid.webp",
+    "sodium-shading.webp",
+    "iris-sunset.png",
+    "iris-mountain.png",
+    "iris-crying-obsidian.png",
+    "iris-grand-teton.png",
+    "fabric-api-icon.png",
 ):
     assert (WEB / "images" / "mod-preview" / asset).exists(), asset
 

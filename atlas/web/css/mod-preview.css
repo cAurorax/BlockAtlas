@@ -574,6 +574,10 @@
 .mp-shot.gif img { width: min(94%, 820px); }
 .mp-shot.hud img { width: min(92%, 760px); max-height: none; }
 .mp-shot.map img { width: min(94%, 860px); }
+.mp-shot.ui img { width: min(94%, 900px); max-height: none; }
+.mp-shot.compare img { width: min(96%, 980px); max-height: none; }
+.mp-shot.shader img { width: min(94%, 900px); max-height: 460px; }
+.mp-shot.icon img { width: min(38%, 260px); max-height: none; image-rendering: auto; background: transparent; }
 
 .mp-shot figcaption {
   color: var(--muted, #9eb7a9);
