@@ -75,7 +75,7 @@ export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '
       const tone = PIN_TONES[idx % PIN_TONES.length];
       const iconHtml = m.icon ? `<img class="vt-cap-ico" src="${esc(m.icon)}" alt="" loading="lazy">` : '';
       const subLabel = m.label && m.label !== m.title ? ` · ${esc(m.label)}` : '';
-      return `<div class="vt-capsule vt-tone-${tone}" data-vt-idx="${idx}"><button type="button" class="vt-cap-seek" data-vt-seek="${idx}" title="点击跳至 ${fmtSec(m.second)} 并圈出画面">${`<span class="vt-cap-time">▶ ${fmtSec(m.second)}</span>`}${iconHtml}<span class="vt-cap-name">${esc(m.title)}${subLabel}</span></button><button type="button" class="vt-cap-add" data-vt-add="${esc(m.mod_slug)}" title="把 ${esc(m.title)} 加入我的整合包草稿" aria-label="加入 ${esc(m.title)}">＋</button></div>`;
+      return `<div class="vt-capsule vt-tone-${tone}" data-vt-idx="${idx}"><button type="button" class="vt-cap-seek" data-vt-seek="${idx}" title="点击跳至 ${fmtSec(m.second)} 停顿 5 秒并圈出画面">${`<span class="vt-cap-time">▶ ${fmtSec(m.second)}</span>`}${iconHtml}<span class="vt-cap-name">${esc(m.title)}${subLabel}</span></button><button type="button" class="vt-cap-add" data-vt-add="${esc(m.mod_slug)}" title="把 ${esc(m.title)} 加入我的整合包草稿" aria-label="加入 ${esc(m.title)}">＋</button></div>`;
     })
     .join('');
 
@@ -85,7 +85,8 @@ export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '
 
   return `<div class="vt-player ${detail ? 'is-detail' : 'is-feed'}" data-vt-post="${post.id}" data-vt-markers="${esc(JSON.stringify(markers))}">
     <div class="vt-stage">
-      <video controls controlsList="nofullscreen" playsinline preload="metadata" ${poster ? `poster="${esc(poster)}"` : ''} src="${esc(videoUrl)}"></video>
+      <video playsinline preload="metadata" ${poster ? `poster="${esc(poster)}"` : ''} src="${esc(videoUrl)}"></video>
+      <button type="button" class="vt-big-play" aria-label="播放视频" title="点击播放">▶</button>
       <div class="vt-spotlight" hidden aria-hidden="true">
         <span class="vt-spot-tag"></span>
         <i class="vt-corner tl"></i><i class="vt-corner tr"></i>
@@ -111,12 +112,14 @@ export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '
       </div>
     </div>
     <div class="vt-rail">
+      <button type="button" class="vt-ctl-btn vt-play-btn" aria-label="播放或暂停" title="播放 / 暂停">▶</button>
       <div class="vt-track" role="slider" aria-label="视频玩法时间轴" tabindex="0">
         <div class="vt-progress"></div>
         ${pinsHtml}
       </div>
       <span class="vt-clock" aria-label="当前时间"><b class="vt-cur">00:00</b> / <span class="vt-dur">${fmtSec(fallbackDur)}</span></span>
-      <button type="button" class="vt-ctl-btn vt-auto-pause is-on" aria-pressed="true" title="播到锚点时短暂定格并圈出对应画面">⏸ 锚点停顿</button>
+      <button type="button" class="vt-ctl-btn vt-mute-btn" aria-label="静音或取消静音" title="切换静音">🔊</button>
+      <button type="button" class="vt-ctl-btn vt-auto-pause is-on" aria-pressed="true" title="播到锚点时自动停顿 5 秒并圈出对应画面">⏸ 锚点停顿</button>
       <button type="button" class="vt-ctl-btn vt-fs-btn" aria-label="全屏播放（保留 Mod 提示与框选）" title="全屏播放（保留 Mod 提示与框选）">⛶ 全屏</button>
     </div>
     <div class="vt-capsules-wrap">
@@ -172,6 +175,9 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
 
     const stage = player.querySelector('.vt-stage');
     const video = player.querySelector('video');
+    const bigPlay = player.querySelector('.vt-big-play');
+    const playBtn = player.querySelector('.vt-play-btn');
+    const muteBtn = player.querySelector('.vt-mute-btn');
     const spotlight = player.querySelector('.vt-spotlight');
     const spotTag = player.querySelector('.vt-spot-tag');
     const track = player.querySelector('.vt-track');
@@ -196,10 +202,33 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
     let activeIdx = -1;
     let dismissedKey = null;
     let autoPauseEnabled = true;
+    let isAnchorPaused = false;
     const pausedOnce = new Set();
     let resumeTimer = null;
     let countdownTimer = null;
     let pendingSeekIdx = -1;
+
+    const syncTransportUI = () => {
+      const paused = video.paused || video.ended;
+      if (playBtn) {
+        playBtn.textContent = paused ? '▶' : '⏸';
+        playBtn.title = paused ? '播放' : '暂停';
+      }
+      if (bigPlay) {
+        bigPlay.hidden = !paused || isAnchorPaused;
+      }
+      if (muteBtn) {
+        const muted = video.muted || video.volume === 0;
+        muteBtn.textContent = muted ? '🔇' : '🔊';
+        muteBtn.title = muted ? '取消静音' : '静音';
+      }
+    };
+
+    const hideSpotlight = () => {
+      if (!spotlight) return;
+      spotlight.hidden = true;
+      spotlight.classList.remove('is-visible', 'is-paused', 'tag-inside');
+    };
 
     const layoutPins = () => {
       const safeDur = Math.max(1, duration);
@@ -240,21 +269,19 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
 
     const positionSpotlight = (idx) => {
       if (!spotlight) return;
-      if (idx < 0 || idx >= markers.length) {
-        spotlight.hidden = true;
-        spotlight.classList.remove('is-visible', 'is-paused', 'tag-inside');
+      if (!isAnchorPaused || idx < 0 || idx >= markers.length) {
+        hideSpotlight();
         return;
       }
       const m = markers[idx];
       const key = `${idx}:${m.mod_slug}`;
       if (dismissedKey === key || !Array.isArray(m.box) || m.box.length !== 4) {
-        spotlight.hidden = true;
-        spotlight.classList.remove('is-visible', 'is-paused', 'tag-inside');
+        hideSpotlight();
         return;
       }
       const rect = getRenderedVideoRect();
       if (!rect || rect.width < 20 || rect.height < 20) {
-        spotlight.hidden = true;
+        hideSpotlight();
         return;
       }
       const [x1, y1, x2, y2] = m.box;
@@ -274,6 +301,7 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
     };
 
     const cancelAutoResume = () => {
+      isAnchorPaused = false;
       if (resumeTimer) {
         clearTimeout(resumeTimer);
         resumeTimer = null;
@@ -286,21 +314,24 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         ovResume.hidden = true;
         ovResume.textContent = '▶ 继续播放';
       }
-      spotlight?.classList.remove('is-paused');
+      hideSpotlight();
+      syncTransportUI();
     };
 
     const pauseForMarker = (idx) => {
       if (!autoPauseEnabled || idx < 0 || idx >= markers.length) return;
       cancelAutoResume();
       pausedOnce.add(idx);
+      isAnchorPaused = true;
       try {
         video.pause();
       } catch {}
       showOverlay(idx);
       positionSpotlight(idx);
       spotlight?.classList.add('is-paused');
+      syncTransportUI();
 
-      const totalMs = 2800;
+      const totalMs = 5000;
       const started = Date.now();
       if (ovResume) {
         ovResume.hidden = false;
@@ -380,9 +411,12 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         pins.forEach((p, i) => p.classList.toggle('is-active', i === activeIdx));
         capsules.forEach((c, i) => c.classList.toggle('is-active', i === activeIdx));
         showOverlay(activeIdx);
+        if (isAnchorPaused) positionSpotlight(activeIdx);
+        else hideSpotlight();
+      } else if (isAnchorPaused && activeIdx >= 0) {
         positionSpotlight(activeIdx);
-      } else if (activeIdx >= 0 && !spotlight?.hidden) {
-        positionSpotlight(activeIdx);
+      } else {
+        hideSpotlight();
       }
 
       if (
@@ -408,20 +442,28 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       pausedOnce.add(idx);
       const targetTime = Math.min(Math.max(0, m.second), Math.max(0, (video.duration || duration) - 0.1));
       activeIdx = -1;
-      if (autoPauseEnabled) {
-        pendingSeekIdx = idx;
-      } else {
-        pendingSeekIdx = -1;
-      }
+      pendingSeekIdx = autoPauseEnabled ? idx : -1;
       try {
         video.currentTime = targetTime;
       } catch {}
-      syncAtTime(targetTime, idx);
       if (autoPauseEnabled) {
+        syncAtTime(targetTime, idx);
         pauseForMarker(idx);
       } else {
+        syncAtTime(targetTime, idx);
         video.play().catch(() => {});
       }
+    };
+
+    const togglePlay = () => {
+      if (video.paused || video.ended) {
+        cancelAutoResume();
+        video.play().catch(() => {});
+      } else {
+        cancelAutoResume();
+        video.pause();
+      }
+      syncTransportUI();
     };
 
     const toggleFullscreen = async () => {
@@ -449,7 +491,7 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         fsBtn.textContent = isFs ? '✕ 退出全屏' : '⛶ 全屏';
         fsBtn.title = isFs ? '退出全屏（ESC）' : '全屏播放（保留 Mod 提示与框选）';
       }
-      const resync = () => { if (activeIdx >= 0) positionSpotlight(activeIdx); };
+      const resync = () => { if (isAnchorPaused && activeIdx >= 0) positionSpotlight(activeIdx); };
       requestAnimationFrame(resync);
       setTimeout(resync, 80);
       setTimeout(resync, 240);
@@ -461,7 +503,7 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         if (durLabel) durLabel.textContent = fmtSec(duration);
         layoutPins();
       }
-      if (activeIdx >= 0) positionSpotlight(activeIdx);
+      if (isAnchorPaused && activeIdx >= 0) positionSpotlight(activeIdx);
     });
     video.addEventListener('timeupdate', () => syncAtTime(video.currentTime || 0));
     video.addEventListener('seeked', () => {
@@ -472,27 +514,50 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         pins.forEach((p, i) => p.classList.toggle('is-active', i === idx));
         capsules.forEach((c, i) => c.classList.toggle('is-active', i === idx));
         showOverlay(idx);
-        positionSpotlight(idx);
+        if (isAnchorPaused) positionSpotlight(idx);
         return;
       }
       syncAtTime(video.currentTime || 0);
     });
-    video.addEventListener('play', () => cancelAutoResume());
+    video.addEventListener('play', () => {
+      cancelAutoResume();
+      syncTransportUI();
+    });
+    video.addEventListener('pause', () => syncTransportUI());
+    video.addEventListener('volumechange', () => syncTransportUI());
     video.addEventListener('seeking', () => {
       if (pendingSeekIdx < 0) cancelAutoResume();
     });
     video.addEventListener('ended', () => {
       cancelAutoResume();
       pausedOnce.clear();
+      syncTransportUI();
+    });
+    video.addEventListener('click', (e) => {
+      e.preventDefault();
+      togglePlay();
     });
     video.addEventListener('dblclick', (e) => {
       e.preventDefault();
       toggleFullscreen();
     });
+    bigPlay?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePlay();
+    });
+    playBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      togglePlay();
+    });
+    muteBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      video.muted = !video.muted;
+      syncTransportUI();
+    });
 
     if (typeof ResizeObserver !== 'undefined' && stage) {
       const ro = new ResizeObserver(() => {
-        if (activeIdx >= 0) positionSpotlight(activeIdx);
+        if (isAnchorPaused && activeIdx >= 0) positionSpotlight(activeIdx);
       });
       ro.observe(stage);
       ro.observe(video);
@@ -510,7 +575,7 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         window.removeEventListener('resize', onWinResize);
         return;
       }
-      if (activeIdx >= 0) positionSpotlight(activeIdx);
+      if (isAnchorPaused && activeIdx >= 0) positionSpotlight(activeIdx);
     };
     window.addEventListener('resize', onWinResize);
     document.addEventListener('fullscreenchange', onFsChange);
@@ -582,10 +647,6 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       }
       overlay.classList.remove('is-visible');
       overlay.hidden = true;
-      if (spotlight) {
-        spotlight.classList.remove('is-visible', 'is-paused');
-        spotlight.hidden = true;
-      }
     });
 
     autoPauseBtn?.addEventListener('click', (e) => {
@@ -594,10 +655,11 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       autoPauseBtn.classList.toggle('is-on', autoPauseEnabled);
       autoPauseBtn.setAttribute('aria-pressed', autoPauseEnabled ? 'true' : 'false');
       if (!autoPauseEnabled) {
+        const wasPausedAtAnchor = isAnchorPaused;
         cancelAutoResume();
-        if (video.paused && activeIdx >= 0) video.play().catch(() => {});
+        if (wasPausedAtAnchor && video.paused) video.play().catch(() => {});
       }
-      toast(autoPauseEnabled ? '已开启：播到锚点自动停顿并圈出画面' : '已关闭：连续播放不自动停顿');
+      toast(autoPauseEnabled ? '已开启：播到锚点自动停顿 5 秒并圈出画面' : '已关闭：连续播放不自动停顿');
     });
 
     fsBtn?.addEventListener('click', (e) => {
@@ -635,6 +697,7 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
     });
 
     layoutPins();
+    syncTransportUI();
   });
 }
 
@@ -653,7 +716,7 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
   container.innerHTML = `<div class="marker-editor">
     <div class="me-head">
       <label>视频玩法时间点标记（支持多个锚点与画面框选）</label>
-      <small class="hint">播到对应秒数时会自动停顿、圈出画面并弹出 Mod 推荐卡</small>
+      <small class="hint">播到对应秒数时会自动停顿 5 秒、圈出画面并弹出 Mod 推荐卡</small>
     </div>
     <div id="marker-list" class="me-list"></div>
     <div class="me-controls">

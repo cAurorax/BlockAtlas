@@ -38,6 +38,40 @@
   max-height: 360px;
   object-fit: contain;
   background: #060a08;
+  cursor: pointer;
+}
+
+.vt-big-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  width: 58px;
+  height: 58px;
+  padding: 0 0 0 3px;
+  border-radius: 999px;
+  border: 2px solid rgba(62, 207, 142, 0.75);
+  background: rgba(9, 17, 14, 0.72);
+  color: #eef5f0;
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.vt-big-play:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+  background: rgba(30, 158, 104, 0.88);
+  border-color: #8ce9be;
+}
+
+.vt-big-play[hidden] {
+  display: none;
 }
 
 .vt-player.is-detail .vt-stage video {
@@ -426,6 +460,23 @@
 .vt-ctl-btn:hover {
   border-color: var(--green-bright);
   color: var(--ink);
+}
+
+.vt-play-btn,
+.vt-mute-btn {
+  padding: 4px 8px;
+  font-weight: 700;
+}
+
+.vt-fs-btn {
+  border-color: rgba(62, 207, 142, 0.45);
+  color: var(--green-bright);
+  font-weight: 600;
+}
+
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-fs-btn {
+  color: #166441;
+  border-color: rgba(30, 158, 104, 0.45);
 }
 
 .vt-auto-pause.is-on {
