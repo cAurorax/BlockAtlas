@@ -97,18 +97,28 @@ function conflictCard(message) {
 function inviteCard(message) {
   const payload = message.payload || {};
   const status = message.status || '';
-  const label = status === 'accepted' ? '已接受' : status === 'declined' ? '已拒绝' : active?.kind === 'room' ? '群内公告' : '等待回应';
-  const actions = active?.kind === 'dm' && !message.mine && status === 'pending'
-    ? `<span class="issue-actions">
-         <button class="small" data-answer="accept" data-mid="${message.id}">接受</button>
-         <button class="small ghost" data-answer="decline" data-mid="${message.id}">拒绝</button>
-       </span>`
-    : `<span class="msg-status ${status === 'accepted' ? 'ok' : ''}">${label}</span>`;
+  const address = payload.address || '';
+  const localOnly = /^(127\.|localhost|::1|0:0:0:0:0:0:0:1)/i.test(address);
+  const rawLabel = status === 'accepted' ? '已接受' : status === 'declined' ? '已拒绝' : active?.kind === 'room' ? '群内公告' : '等待回应';
+  const label = localOnly ? `本机测试 · ${rawLabel}` : rawLabel;
+  const actions = localOnly
+    ? '<span class="msg-status">请使用联机大厅重新生成可访问地址</span>'
+    : active?.kind === 'dm' && !message.mine && status === 'pending'
+      ? `<span class="issue-actions">
+           <button class="small" data-answer="accept" data-mid="${message.id}">接受</button>
+           <button class="small ghost" data-answer="decline" data-mid="${message.id}">拒绝</button>
+         </span>`
+      : `<span class="msg-status ${status === 'accepted' ? 'ok' : ''}">${label}</span>`;
+  const addressRow = localOnly
+    ? `<div class="invite-row"><code>${esc(address)}</code>
+         <button class="small ghost" data-coop-lobby>打开联机大厅</button></div>
+       <p class="invite-warning">127.0.0.1 只会指向玩家自己的电脑，好友无法加入。请安装 Radmin VPN 或改用局域网地址。</p>`
+    : `<div class="invite-row"><code>${esc(address)}</code>
+         <button class="small ghost" data-copy="${esc(address)}">复制地址</button></div>`;
   return `<div class="msg-card">
     <div class="msg-card-head"><b>联机邀请</b><span class="tag">${label}</span></div>
     <div class="msg-card-body">
-      <div class="invite-row"><code>${esc(payload.address || '')}</code>
-        <button class="small ghost" data-copy="${esc(payload.address || '')}">复制地址</button></div>
+      ${addressRow}
       ${payload.note ? `<p class="muted-note">${esc(payload.note)}</p>` : ''}
       ${actions}
     </div>
@@ -196,11 +206,16 @@ async function openGraphFromCard() {
 async function handleLogClick(event) {
   const button = event.target.closest(
     'button[data-import],button[data-compare],button[data-answer],button[data-copy],' +
-      'button[data-pin],button[data-conflict-import],button[data-open-graph],' +
+      'button[data-coop-lobby],button[data-pin],button[data-conflict-import],button[data-open-graph],' +
       'button[data-retry],button[data-drop-queue]',
   );
   if (!button || !active) return;
   try {
+    if (button.hasAttribute('data-coop-lobby')) {
+      closeChat();
+      location.hash = '#coop';
+      return;
+    }
     if (button.dataset.import) {
       const result = await api(`${base()}/pack/${button.dataset.import}/import`, { method: 'POST' });
       button.disabled = true;

@@ -75,6 +75,7 @@
 .msg-card-body li small{color:var(--muted);font-size:11px;white-space:nowrap}
 .msg-card .invite-row{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
 .msg-card .invite-row code{background:var(--soft);border:1px solid #dbe6d8;padding:3px 8px;border-radius:6px;font-size:12px}
+.msg-card .invite-warning{margin:6px 0 0;padding:6px 8px;border-radius:8px;background:#fbe4e2;color:#a0322b;font-size:11px;line-height:1.6}
 .msg-card .muted-note{color:var(--muted);font-size:12px;margin:4px 0 0}
 .msg-status{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
 .msg-status.ok{color:#2c6b43}
