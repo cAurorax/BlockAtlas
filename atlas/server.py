@@ -85,13 +85,16 @@ def install(app, db, current, admin, get_post):
 
     from .conflicts import install as conflict_graph
     from .chat import install as friend_chat
-    from . import notifications, pack_health, pack_presets, profiles
+    from . import notifications, pack_health, pack_presets, profiles, shaders, shaderpacks
     conflict_graph(app,db,current,allmods,draft)
     friend_chat(app,db,current,allmods,draft,merge_shared)
     pack_presets.install(app,db,current,allmods,draft)
     pack_health.install(app,db,current,allmods,draft)
     notifications.install(app,db,current)
     profiles.install(app,db,current,app.state.uploads)
+    shaders.install(app,db,current)
+    app.state.shader_catalog = shaders.catalog
+    shaderpacks.install(app,db,current,draft,shaders.catalog)
     from .stories import install as story_catalog
     story_catalog(app,db,current)
 
@@ -110,8 +113,8 @@ def install(app, db, current, admin, get_post):
     def library(u=Depends(current)):
         with db.connect() as c:return list(allmods(c).values())
     @app.get('/api/library/search')
-    def library_search(q:str=Query(default='',max_length=120), category:str=Query(default='',max_length=40), limit:int=Query(default=12,ge=1,le=20), u=Depends(current)):
-        with db.connect() as c:return app.state.catalog_service.search_online(c,q,limit,category)
+    def library_search(q:str=Query(default='',max_length=120), category:str=Query(default='',max_length=40), limit:int=Query(default=12,ge=1,le=20), offset:int=Query(default=0,ge=0,le=100000), u=Depends(current)):
+        with db.connect() as c:return app.state.catalog_service.search_online(c,q,limit,category,offset)
     @app.post('/api/library/preview')
     def peek(b:Import,u=Depends(current)):
         with db.connect() as c:return preview(b.link,allmods(c))
@@ -278,8 +281,12 @@ def install(app, db, current, admin, get_post):
     def export(u=Depends(current)):
         with db.connect() as c:
             s=draft(c,u);cat={**allmods(c),**s.get('pins',{})}
-            if not s['mods']:fail('当前整合包为空')
-            m=dict(formatVersion=1,game='minecraft',name='Block Atlas Survival',versionId='1.0',dependencies={'minecraft':'1.20.1','fabric-loader':'0.19.4'},files=[cat[k]['file'] for k in s['mods']]);code=secrets.token_urlsafe(12)
+            if not s['mods'] and not s.get('shaders'):fail('当前整合包为空')
+            files=[cat[k]['file'] for k in s['mods'] if k in cat and cat[k].get('file')]
+            shader_pins=s.get('shader_pins') or {}
+            files.extend(shader_pins[k]['file'] for k in s.get('shaders') or []
+                         if k in shader_pins and (shader_pins[k].get('file') or {}).get('path','').startswith('shaderpacks/'))
+            m=dict(formatVersion=1,game='minecraft',name='Block Atlas Survival',versionId='1.0',dependencies={'minecraft':'1.20.1','fabric-loader':'0.19.4'},files=files);code=secrets.token_urlsafe(12)
             c.execute("DELETE FROM bundles WHERE until<?",(int(time.time()),));c.execute("INSERT INTO bundles VALUES(?,?,?)",(code,json.dumps(m),int(time.time())+86400));return {'code':code,'url':'/download/'+code}
     @app.get('/download/{code}')
     def download(code:str):

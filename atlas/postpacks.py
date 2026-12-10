@@ -16,8 +16,11 @@ class Trial(BaseModel):
 
 
 def packed_draft(draft):
-    keys = ("mods", "locks", "origin", "pins", "messages")
-    return {k: draft[k] for k in keys if k in draft}
+    keys = ("mods", "locks", "origin", "pins", "messages", "shaders", "shader_pins")
+    result = {k: draft[k] for k in keys if k in draft}
+    result.setdefault("shaders", [])
+    result.setdefault("shader_pins", {})
+    return result
 
 
 def with_diff(draft):

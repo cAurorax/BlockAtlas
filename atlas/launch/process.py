@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import threading
 import time
+import os
+import uuid
 from pathlib import Path
 
 from backend.security import now
@@ -67,6 +69,11 @@ class GameRegistry:
         current = self.get()
         return current if current and current.alive() else None
 
+    def retire_finished(self) -> None:
+        with self._lock:
+            if self._current and not self._current.alive():
+                self._current = None
+
     def start(self, process: subprocess.Popen, log_path: Path, settings: dict) -> GameProcess:
         game = GameProcess(process, log_path, settings)
         with self._lock:
@@ -110,18 +117,29 @@ def failure_log_path() -> Path:
 
 
 def save_failure_log(log_path: Path) -> str:
+    temporary = None
     try:
         target = failure_log_path()
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(log_path, target)
+        temporary = target.with_name(f'.{target.name}.{uuid.uuid4().hex}.tmp')
+        shutil.copyfile(log_path, temporary)
+        os.replace(temporary, target)
         return str(target)
     except OSError:
         return ""
+    finally:
+        if temporary:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
-def record_failure(log_path: Path, exit_code=None, reason: str = "") -> dict:
-    saved = save_failure_log(log_path)
+def record_failure(log_path: Path, exit_code=None, reason: str = "", game=None) -> dict:
     with _FAILURE_LOCK:
+        if game is not None and (GAMES.get() is not game or game.failed or game.stopped_by_user):
+            return dict(LAST_FAILURE)
+        saved = save_failure_log(log_path)
         LAST_FAILURE.clear()
         LAST_FAILURE.update(
             path=saved,
@@ -130,6 +148,9 @@ def record_failure(log_path: Path, exit_code=None, reason: str = "") -> dict:
             reason=reason,
             stamp=f"{now()}-{time.time_ns()}",
         )
+        if game is not None:
+            game.failed = True
+            game.failure_log = saved
         return dict(LAST_FAILURE)
 
 
@@ -149,6 +170,4 @@ def _watch_exit(game: "GameProcess") -> None:
     code = game.process.poll()
     if code in (None, 0) or game.stopped_by_user or game.failed:
         return
-    result = record_failure(game.log_path, code, f"游戏进程退出，退出码 {code}")
-    game.failed = True
-    game.failure_log = result.get("path", "")
+    record_failure(game.log_path, code, f"游戏进程退出，退出码 {code}", game=game)

@@ -193,7 +193,7 @@ export function renderPortalRight(host, { totalPosts = 0, navigate, openTree }) 
       </div>
       <div class="ps-quick-links">
         <button type="button" class="small ghost" data-rgo="vision">🔍 截图找 Mod</button>
-        <button type="button" class="small ghost" data-rgo="library">🌐 发现 Mod</button>
+        <button type="button" class="small ghost" data-rgo="library">🌐 资源库</button>
         <button type="button" class="small ghost" id="pw-open-tree">🌿 演化图谱</button>
         <button type="button" class="small ghost" data-rgo="launch">▶ 启动控制</button>
       </div>

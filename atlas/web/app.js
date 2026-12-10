@@ -13,6 +13,7 @@ import {openCommunityTreeModal} from './pack-tree.js';
 import {renderPortalLeft,renderPortalRight} from './portal-widgets.js';
 import {avatarUrl,bustAvatar,setProfileMap,userProfileMeta} from './avatars.js';
 import {renderSettingsView} from './settings-view.js';
+import {renderShaderLibrary,shaderCard} from './shader-library.js';
 import {initTheme,initFontScale,toggleTheme,syncThemeButtons,mountVoxelDiorama,mountBrandCube,mountPixelParticles,mountLivingBackdrop,mountTypewriter,bindTiltCards} from './voxel-3d.js';
 initTheme();
 initFontScale();
@@ -85,7 +86,7 @@ async function api(path, options = {}) {
   }
   return result;
 }
-const pages=new Set(['feed','friends','friendsFeed','mine','library','vision','ai','bench','launch','settings']);
+const pages=new Set(['feed','friends','friendsFeed','mine','library','libraryShaders','vision','ai','bench','launch','settings']);
 function landing(){
   const hash=location.hash.slice(1),match=/^(player|post)\/([1-9]\d*)$/.exec(hash);
   if(match){state.entity=Number(match[2]);return match[1]}
@@ -151,7 +152,7 @@ function openQuickSearch() {
       <button type="button" class="ghost" id="hud-q-mod">搜 Modrinth 云端</button>
     </div>
     <div class="hud-search-jumps">
-      <button type="button" class="small ghost" data-qgo="library">🌐 发现 Mod</button>
+      <button type="button" class="small ghost" data-qgo="library">🌐 资源库</button>
       <button type="button" class="small ghost" data-qgo="bench">⚒️ 整合包工作台</button>
       <button type="button" class="small ghost" data-qgo="vision">🔍 截图找玩法</button>
       <button type="button" class="small ghost" data-qgo="launch">▶ 启动控制台</button>
@@ -212,7 +213,7 @@ function shell() {
       if(document.querySelector('dialog[open]'))return;
       if(e.key==='/'){e.preventDefault();openQuickSearch();return;}
       const idx=Number(e.key)-1;
-      if(idx>=0&&idx<hotbarOrder.length&&/^[1-6]$/.test(e.key)){
+      if(idx>=0&&idx<hotbarOrder.length&&/^[1-7]$/.test(e.key)){
         const target=hotbarOrder[idx];
         if(state.view!==target)navigate(target);
       }
@@ -243,7 +244,7 @@ async function renderView() {
   document.body.classList.toggle("is-feed-hero", state.view === "feed" && !adminPage);
   target.innerHTML = '<div class="loading">正在加载工坊数据…</div>';
   const titles = {
-    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"发现 Mod",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
+    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"资源库",libraryShaders:"资源库",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
     mine: "我的帖子",
     friendsFeed: "好友动态",
     friends: "我的好友",
@@ -257,7 +258,7 @@ async function renderView() {
   document.title=(titles[state.view]||"玩家端")+" · 方块工坊";
   try {
     await {
-      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,bench:benchView,launch:()=>launchView({api,toast,userId:state.user.id}), feed: feedView,
+      player:playerView,post:singlePost,ai:()=>workshop({api,navigate}),vision:()=>visionView({api,navigate,toast}),reports:reportsView,library:libraryView,libraryShaders:()=>libraryView('shaders'),bench:benchView,launch:()=>launchView({api,toast,userId:state.user.id}), feed: feedView,
       mine: feedView,
       friendsFeed: feedView,
       friends: friendsView,
@@ -1058,27 +1059,27 @@ async function reportsView(){const rows=await api('/admin/reports');$('#content'
 const alias={sodium:'性能优化',jei:'配方查询',appleskin:'食物信息','fabric-api':'基础依赖',fallingtree:'连锁伐木'};
 function asset(path){return path?.startsWith('/static/images/')||path?.startsWith('https://cdn.modrinth.com/')?esc(path):'';}
 function fmtDownloads(n){const v=Number(n||0);if(v>=1e8)return (v/1e8).toFixed(1)+' 亿次下载';if(v>=1e4)return (v/1e4).toFixed(1)+' 万次下载';return v+' 次下载';}
-async function libraryView(){
+async function libraryView(initialTab='discover'){
 
- const [packData,bmList]=await Promise.all([api('/pack'),api('/bookmarks')]);
+ const [packData,bmList,shaderBookmarks]=await Promise.all([api('/pack'),api('/bookmarks'),api('/shaders/bookmarks')]);
  let draftMods=new Set(packData.mods||[]);
- let savedSet=new Set(bmList||[]);
- let activeTab='discover',activeCat='',currentQuery='',reqSeq=0;
+ let savedSet=new Set(bmList||[]), shaderSaved=new Map((shaderBookmarks||[]).map(x=>[x.id,x])), shaderSelected=new Set(Object.values(packData.shader_pins||{}).map(x=>x.project_id).filter(Boolean));
+ let activeTab=initialTab,activeCat='',currentQuery='',reqSeq=0, page=0, total=0;
  const categories=[['','🔥 热门'],['optimization','⚡ 性能优化'],['adventure','🧭 探索地图'],['utility','🛠️ 实用工具'],['decoration','✨ 画质外观']];
 
- $('#content').innerHTML=head('发现 Mod','直连 Modrinth 云端（适配 Java 1.20.1 / Fabric），搜到即可一键加入草稿并自动补齐前置依赖。','<button class="small ghost" id="conflict-map">冲突图</button>')
-  +`<div class="lib-tabs-row"><nav aria-label="发现 Mod 分区" class="friends-sections"><button type="button" data-lib-tab="discover" aria-current="page">🌐 全网发现</button><button type="button" data-lib-tab="saved">⭐ 我的收藏 (${savedSet.size})</button></nav></div>`
+ $('#content').innerHTML=head('资源库','直连 Modrinth 云端（适配 Java 1.20.1 / Fabric），搜到即可一键加入草稿并自动补齐前置依赖。','<button class="small ghost" id="conflict-map">冲突图</button>')
+  +`<div class="lib-tabs-row"><nav aria-label="发现资源分区" class="friends-sections"><button type="button" data-lib-tab="discover" aria-current="page">🧩 Mod</button><button type="button" data-lib-tab="shaders">🌈 光影包</button><button type="button" data-lib-tab="saved">⭐ 我的收藏 (${savedSet.size})</button></nav></div>`
   +`<div id="discover-controls"><form id="online-search-form" class="lib-toolbar"><input id="findmod" placeholder="直接搜索全网 Mod（如 zoomify、小地图、光影…），回车即搜"><button type="submit" id="search-online">搜索</button><button type="button" class="small ghost" id="reset-search" hidden>恢复热门</button></form><div class="cat-pills">${categories.map(([k,label])=>`<button type="button" data-cat="${k}" class="${k===''?'active':''}">${label}</button>`).join('')}</div></div>`
-  +`<div id="online-banner" class="online-banner">正在连接 Modrinth 云端…</div><div id="resource-grid"></div>`;
+  +`<div id="mod-area"><div id="online-banner" class="online-banner">正在连接 Modrinth 云端…</div><div id="resource-grid"></div></div><div id="shader-area" hidden></div><div class="shader-pagination" id="mod-pagination"><button type="button" class="small ghost" id="mod-prev">上一页</button><span id="mod-page"></span><button type="button" class="small ghost" id="mod-next">下一页</button></div>`;
 
  const syncTabUI=()=>{
   const savedBtn=$('[data-lib-tab="saved"]');
-  if(savedBtn)savedBtn.textContent=`⭐ 我的收藏 (${savedSet.size})`;
+  if(savedBtn)savedBtn.textContent=`⭐ 我的收藏 (${savedSet.size+shaderSaved.size})`;
   document.querySelectorAll('[data-lib-tab]').forEach(btn=>{
    if(btn.dataset.libTab===activeTab)btn.setAttribute('aria-current','page');
    else btn.removeAttribute('aria-current');
   });
-  $('#discover-controls').hidden=activeTab!=='discover';
+  $('#discover-controls').hidden=activeTab!=='discover'; $('#mod-pagination').hidden=activeTab!=='discover'; $('#mod-area').hidden=activeTab==='shaders'; $('#shader-area').hidden=activeTab!=='shaders';
  };
  const syncDraftButtons=()=>{
   document.querySelectorAll('[data-quick-add]').forEach(b=>{
@@ -1129,8 +1130,9 @@ async function libraryView(){
   const searchBtn=$('#search-online');searchBtn.disabled=true;
   $('#online-banner').innerHTML=currentQuery?`<span>🌐 正在全网搜索：<b>${esc(currentQuery)}</b>…</span>`:'<span>🌐 正在加载 Modrinth 云端热门 Mod（适配 1.20.1 / Fabric）…</span>';
   try{
-   const res=await api('/library/search?'+query({q:currentQuery,category:activeCat,limit:12}));
+   const res=await api('/library/search?'+query({q:currentQuery,category:activeCat,limit:12,offset:page*12}));
    if(mySeq!==reqSeq||activeTab!=='discover'||!$('#resource-grid'))return;
+   total=Number(res.total_hits||0); $('#mod-page').textContent=`第 ${page+1} 页 · 共 ${Math.max(1,Math.ceil(total/12))} 页`; $('#mod-prev').disabled=page===0; $('#mod-next').disabled=(page+1)*12>=total;
    if(res.mode==='discover'){
     const totalTxt=Number(res.total_hits||0).toLocaleString('zh-CN');
     $('#online-banner').innerHTML=`<span>🌐 已直连 Modrinth 云端 · 共 <b>${esc(totalTxt)}</b> 个适配 1.20.1 / Fabric 的客户端 Mod</span><small>点「＋ 加入草稿」自动补齐缺失前置依赖</small>`;
@@ -1146,6 +1148,7 @@ async function libraryView(){
   }catch(err){
    if(mySeq!==reqSeq||activeTab!=='discover'||!$('#resource-grid'))return;
    try{
+    $('#mod-prev').disabled=true; $('#mod-next').disabled=true; $('#mod-page').textContent='离线资源';
     const fallback=await api('/library');
     if(mySeq!==reqSeq||activeTab!=='discover'||!$('#resource-grid'))return;
     const rows=currentQuery?fallback.filter(x=>[x.title,x.slug,alias[x.slug],x.description].join(' ').toLowerCase().includes(currentQuery.toLowerCase())):fallback;
@@ -1161,18 +1164,37 @@ async function libraryView(){
   }finally{if(searchBtn)searchBtn.disabled=false;}
  };
 
+ const toggleShader=async(id,button)=>{
+  button.disabled=true;
+  try{
+   const out=await api('/shaders/bookmarks/'+encodeURIComponent(id),{method:'PUT'});
+   if(out.saved)shaderSaved.set(id,out.item);else shaderSaved.delete(id);
+   syncTabUI();
+   if(activeTab==='saved')await loadSaved();
+   else {button.classList.toggle('btn-saved',out.saved);button.textContent=out.saved?'★ 已收藏':'☆ 收藏';}
+   toast(out.saved?'光影已加入收藏':'已取消收藏');
+  }catch(e){toast(e.message)}finally{button.disabled=false}
+ };
+ const addShader=async(id,button)=>{
+  button.disabled=true;button.textContent='解析前置中…';
+  try{const current=await api('/pack/shaders');const out=await api('/pack/shaders',{method:'POST',body:{slugs:current.shaders||[],project_id:id}});shaderSelected.add(id);button.textContent='已在草稿 ✓';toast('光影已加入草稿，Iris 及所需前置已检查');}
+  catch(e){button.disabled=false;button.textContent='＋ 加入草稿';toast(e.message)}
+ };
+ const loadShaders=()=>renderShaderLibrary({api,toast,container:$('#shader-area'),savedIds:new Set(shaderSaved.keys()),selectedIds:shaderSelected,onBookmark:toggleShader,onAdd:addShader});
  const loadSaved=async()=>{
   const mySeq=++reqSeq;
   $('#online-banner').innerHTML='<span>⭐ 正在加载你的收藏清单…</span>';
-  const [ids,allItems,curPack]=await Promise.all([api('/bookmarks'),api('/library'),api('/pack')]);
+  const [ids,allItems,curPack,shaderItems]=await Promise.all([api('/bookmarks'),api('/library'),api('/pack'),api('/shaders/bookmarks')]);
   if(mySeq!==reqSeq||activeTab!=='saved'||!$('#resource-grid'))return;
-  savedSet=new Set(ids||[]);draftMods=new Set(curPack.mods||[]);syncTabUI();
+  savedSet=new Set(ids||[]);shaderSaved=new Map((shaderItems||[]).map(x=>[x.id,x]));draftMods=new Set(curPack.mods||[]);syncTabUI();
   const rows=allItems.filter(x=>savedSet.has(x.slug));
-  $('#online-banner').innerHTML=`<span>⭐ 我的收藏 · 共 <b>${rows.length}</b> 个常驻收藏 Mod</span><small>只保留你手动收藏的玩法，不混入系统自动补齐的依赖库</small>`;
+  $('#online-banner').innerHTML=`<span>⭐ 我的收藏 · 共 <b>${rows.length+shaderSaved.size}</b> 个收藏资源</span><small>只保留你手动收藏的玩法，不混入系统自动补齐的依赖库</small>`;
   $('#resource-grid').innerHTML=rows.map(x=>{
    const inDraft=draftMods.has(x.slug);
    return `<article class="resource"><img src="${asset(x.icon)||'/static/images/fabric-api.jpg'}" alt=""><small>FABRIC · 1.20.1 · ${esc(x.version)}</small><h3>${esc(x.title)}</h3><p title="${esc(x.description||'')}">${esc(alias[x.slug]||x.description)}</p><div><a href="${esc(x.source)}" target="_blank" rel="noopener">来源 ↗</a> <button type="button" class="small ghost" data-notes="${esc(x.slug)}">实测记录</button> <button type="button" class="small ghost btn-saved" data-unbm="${esc(x.slug)}">★ 取消收藏</button> <button type="button" class="small" data-quick-add="${esc(x.slug)}" ${inDraft?'disabled':''}>${inDraft?'已在草稿 ✓':'＋ 加入草稿'}</button></div></article>`;
-  }).join('')||'<div class="empty">还没有收藏的 Mod。去「🌐 全网发现」点 ☆ 收藏，可以把常用玩法存进自己的账号。</div>';
+  }).join('')+[...shaderSaved.values()].map(item=>shaderCard(item,true,shaderSelected.has(item.id))).join('')||'<div class="empty">还没有收藏的资源。</div>';
+  document.querySelectorAll('[data-shader-bookmark]').forEach(b=>b.onclick=()=>toggleShader(b.dataset.shaderBookmark,b));
+  document.querySelectorAll('[data-shader-add]').forEach(b=>b.onclick=()=>addShader(b.dataset.shaderAdd,b));
   document.querySelectorAll('[data-notes]').forEach(b=>b.onclick=()=>{
    const item=rows.find(x=>x.slug===b.dataset.notes);
    if(item)resourceNotes(item,(slug,isSaved)=>{if(isSaved)savedSet.add(slug);else savedSet.delete(slug);syncTabUI();if(activeTab==='saved')loadSaved();}).catch(e=>toast(e.message));
@@ -1192,20 +1214,21 @@ async function libraryView(){
  document.querySelectorAll('[data-lib-tab]').forEach(btn=>btn.onclick=()=>{
   const next=btn.dataset.libTab;if(next===activeTab)return;
   activeTab=next;syncTabUI();
-  if(activeTab==='discover')loadDiscover(currentQuery,activeCat);else loadSaved();
+  if(activeTab==='discover')loadDiscover(currentQuery,activeCat);else if(activeTab==='saved')loadSaved();else loadShaders();
  });
  document.querySelectorAll('[data-cat]').forEach(btn=>btn.onclick=()=>{
   if(activeTab!=='discover')return;
-  loadDiscover($('#findmod').value,btn.dataset.cat);
+  page=0;loadDiscover($('#findmod').value,btn.dataset.cat);
  });
- $('#online-search-form').onsubmit=e=>{e.preventDefault();loadDiscover($('#findmod').value,activeCat)};
- $('#reset-search').onclick=()=>{$('#findmod').value='';loadDiscover('',activeCat)};
+ $('#online-search-form').onsubmit=e=>{e.preventDefault();page=0;loadDiscover($('#findmod').value,activeCat)};
+ $('#reset-search').onclick=()=>{$('#findmod').value='';page=0;loadDiscover('',activeCat)};
+ $('#mod-prev').onclick=()=>{if(page>0){page--;loadDiscover(currentQuery,activeCat)}}; $('#mod-next').onclick=()=>{if((page+1)*12<total){page++;loadDiscover(currentQuery,activeCat)}};
  $('#conflict-map').onclick=()=>openConflictGraph().catch(e=>toast(e.message));
  syncTabUI();
- await loadDiscover('','');
+ if(activeTab==='shaders')await loadShaders();else await loadDiscover('','');
 }
 async function benchView(){
- const [s,rows]=await Promise.all([api('/pack'),api('/library')]);const dict=Object.fromEntries(rows.map(x=>[x.slug,x]));
+ const [s,rows]=await Promise.all([api('/pack'),api('/library')]);const dict={...Object.fromEntries(rows.map(x=>[x.slug,x])),...(s.pins||{})};
  const choices = s.recommendations || (s.recommendation ? [s.recommendation] : []);
  const cards = choices.map((item,index)=>{
    const added = s.mods.includes(item.slug);
@@ -1217,7 +1240,19 @@ async function benchView(){
    const showCards = choiceList && index===latestList;
    return `<p><b>你：</b>${esc(question)}<br>工坊：${showCards?'':esc(answer).replaceAll("\n","<br>")}</p>${showCards?choiceList:''}`;
  }).join('');
- $('#content').innerHTML=head('我的整合包','私人草稿 · Java 1.20.1 / Fabric 0.19.4','<div class="page-head-actions"><button class="small ghost" id="pack-tree-btn">🌿 演化图谱</button><button class="small ghost" id="share-pack">分享给好友</button><button id="pack-export">生成最终包 ↓</button></div>')+`<div id="pack-presets-bar"></div><div id="pack-health-slot"></div><div class="pack-origin"><b>草稿来源 · ${esc(s.origin?.label||"初始轻量生存包")}</b><small>新增：${esc(s.diff?.added.join("、")||"无")}　移除：${esc(s.diff?.removed.join("、")||"无")}</small></div><div class="benches"><section class="panel"><h3>组件清单 · ${s.mods.length}</h3>${s.mods.map(k=>`<div class="packrow"><img src="${asset(dict[k]?.icon)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(dict[k]?.title||k)}<small>${esc(dict[k]?.version||'')}</small></strong><button class="small ghost" data-op="${s.locks.includes(k)?'unlock':'lock'}" data-k="${esc(k)}">${s.locks.includes(k)?'已锁定':'锁定'}</button><button class="small ghost" data-op="remove" data-k="${esc(k)}">移除</button></div>`).join('')||'还没有组件'}<p>改动：${esc(s.last)}</p><button class="small ghost" data-op="undo" ${s.history.length?'':'disabled'}>撤销上一轮</button> <button id="go-library" class="small ghost">发现更多 Mod</button></section><section class="panel"><h3>AI 对话改包 <small>${s.online?'在线模型':'离线指令 + 联网查库'}</small></h3><div class="ai-chat-feed">${messages}${latestList===-1?choiceList:''}</div><form id="adjust"><label>想找什么，或怎么改包？</label><input name="q" required maxlength="400" placeholder="${s.online?'例如：找一个只显示小地图的 Mod':'例如：加上配方查询'}"><button type="submit">发送</button></form><p class="hint">${s.online?'问「推荐一个小地图」会先显示理由，由你点加入。说「帮我选一个小地图并加入」会直接修改草稿。':'离线模式支持添加、移除、锁定与撤销。'}<br><a href="#ai" class="ai-inline">查看 AI 模型与配置入口 →</a></p></section></div>`;
+ const shaderRows=(s.shaders||[]).map(k=>({key:k,...(s.shader_pins?.[k]||{})}));
+ $('#content').innerHTML=head('我的整合包','私人草稿 · Java 1.20.1 / Fabric 0.19.4','<div class="page-head-actions"><button class="small ghost" id="pack-tree-btn">🌿 演化图谱</button><button class="small ghost" id="share-pack">分享给好友</button><button id="pack-export">生成最终包 ↓</button></div>')+`<div id="pack-presets-bar"></div><div id="pack-health-slot"></div><div class="pack-origin"><b>草稿来源 · ${esc(s.origin?.label||"初始轻量生存包")}</b><small>新增：${esc(s.diff?.added.join("、")||"无")}　移除：${esc(s.diff?.removed.join("、")||"无")}</small></div><div class="benches"><section class="panel"><h3>组件清单 · ${s.mods.length+shaderRows.length}</h3><div class="pack-component-group"><h4>🧩 Mod · ${s.mods.length}</h4>${s.mods.map(k=>`<div class="packrow"><img src="${asset(dict[k]?.icon)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(dict[k]?.title||k)}<small>${esc(dict[k]?.version||'')}</small></strong><button class="small ghost" data-op="${s.locks.includes(k)?'unlock':'lock'}" data-k="${esc(k)}">${s.locks.includes(k)?'已锁定':'锁定'}</button><button class="small ghost" data-op="remove" data-k="${esc(k)}">移除</button></div>`).join('')||'<p class="hint">当前草稿没有 Mod</p>'}</div><div class="pack-component-group pack-shader-group"><h4>🌈 光影包 · ${shaderRows.length}</h4>${shaderRows.map(x=>`<div class="packrow"><img src="${asset(x.thumbnail_url)||'/static/images/fabric-api.jpg'}" alt=""><strong>${esc(x.title||x.name||x.key)}<small>${esc(x.version||'')}</small></strong><button class="small ghost" data-remove-shader="${esc(x.key)}">移除</button></div>`).join('')||'<p class="hint">当前草稿没有光影包</p>'}</div><button class="small" id="sync-pack-shaders">安装到游戏</button><p class="hint" id="pack-install-status">将草稿中的 Mod 和光影安装到游戏目录；光影需在游戏内选择启用。</p><p>改动：${esc(s.last)}</p><button class="small ghost" data-op="undo" ${s.history.length?'':'disabled'}>撤销上一轮</button> <button id="go-library" class="small ghost">发现更多 Mod</button></section><section class="panel"><h3>AI 对话改包 <small>${s.online?'在线模型':'离线指令 + 联网查库'}</small></h3><div class="ai-chat-feed">${messages}${latestList===-1?choiceList:''}</div><form id="adjust"><label>想找什么，或怎么改包？</label><input name="q" required maxlength="400" placeholder="${s.online?'例如：找一个只显示小地图的 Mod':'例如：加上配方查询'}"><button type="submit">发送</button></form><p class="hint">${s.online?'问「推荐一个小地图」会先显示理由，由你点加入。说「帮我选一个小地图并加入」会直接修改草稿。':'离线模式支持添加、移除、锁定与撤销。'}<br><a href="#ai" class="ai-inline">查看 AI 模型与配置入口 →</a></p></section></div>`;
+ document.querySelectorAll('[data-remove-shader]').forEach(b=>b.onclick=async()=>{try{await api('/pack/shaders',{method:'POST',body:{slugs:(s.shaders||[]).filter(k=>k!==b.dataset.removeShader)}});await benchView()}catch(e){toast(e.message)}});
+ const syncShaders=$('#sync-pack-shaders');if(syncShaders)syncShaders.onclick=async()=>{
+  const status=$('#pack-install-status');syncShaders.disabled=true;
+  const poll=async(path)=>{for(;;){const x=await api(path);if(x.task.status==='failed')throw Error(x.task.error||'安装失败');if(x.task.status==='success')return x;status.textContent=x.task.detail||'正在安装…';await new Promise(r=>setTimeout(r,800));}};
+  try{
+   if((s.shaders||[]).length){status.textContent='正在检查光影前置兼容性…';await api('/pack/shaders',{method:'POST',body:{slugs:s.shaders}});}
+   status.textContent='正在安装 Mod…';await api('/launch/mods/sync',{method:'POST',body:{remove_extra:false}});const mods=await poll('/launch/mods/plan');
+   if((s.shaders||[]).length){status.textContent='正在安装光影…';await api('/launch/shaders/sync',{method:'POST'});await poll('/launch/shaders/plan');}
+   status.textContent=mods.plan.extra_count?`安装完成。游戏目录还有 ${mods.plan.extra_count} 个草稿外的 Mod，请在启动页查看，避免版本冲突。`:'安装完成；光影请在游戏内选择启用。';toast('整合包已安装到游戏');
+  }catch(e){status.textContent='安装失败：'+e.message;toast(e.message)}finally{syncShaders.disabled=false}
+ };
  $('#go-library').onclick=()=>navigate('library');$('#pack-tree-btn').onclick=()=>openCommunityTreeModal({api,toast,navigate});renderPresetBar($('#pack-presets-bar'),{api,openModal,toast,esc,onReload:benchView});renderHealthDashboard($('#pack-health-slot'),{api,toast,esc,onReload:benchView,onOpenConflicts:()=>openConflictGraph().catch(e=>toast(e.message)),onGotoLaunch:()=>navigate('launch')});let pendingRequest;
  async function act(op,value=''){
    if(!pendingRequest || pendingRequest.op!==op || pendingRequest.value!==value){
