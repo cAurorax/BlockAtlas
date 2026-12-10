@@ -29,6 +29,23 @@ class ModMarkerInput(BaseModel):
     second: int = Field(ge=0, le=86400)
     mod_slug: str = Field(min_length=1, max_length=80)
     label: str = Field(default="", max_length=40)
+    box: list[float] | None = None
+
+    @field_validator("box")
+    @classmethod
+    def valid_box(cls, value):
+        if value is None or value == []:
+            return None
+        if len(value) != 4:
+            raise ValueError("画面框选坐标须为 [x1, y1, x2, y2]")
+        try:
+            coords = [round(float(v), 4) for v in value]
+        except (TypeError, ValueError) as exc:
+            raise ValueError("画面框选坐标须为有效数字") from exc
+        x1, y1, x2, y2 = coords
+        if not (0.0 <= x1 < x2 <= 1.0 and 0.0 <= y1 < y2 <= 1.0):
+            raise ValueError("画面框选坐标须为 [x1, y1, x2, y2] 且范围在 0~1")
+        return coords
 
 
 class PostInput(BaseModel):

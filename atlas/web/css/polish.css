@@ -4845,8 +4845,30 @@ img[src^="/api/avatars/"],
 .launch-mod-sync .sync-mod-row strong, .launch-mod-sync .sync-mod-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .launch-mod-sync .sync-mod-row .sync-pill { flex: none; white-space: nowrap; }
 
-/* Vision Search drag-drop, zoom & pan controls */
+/* Vision Search drag-drop, video scrubber, zoom & pan controls */
 .canvaswrap { position: relative; }
+.lens-video-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.lens-video-bar[hidden] { display: none; }
+.lens-video-bar #lens-vid-seek {
+  flex: 1;
+  min-width: 120px;
+}
+.lens-vid-clock {
+  font: 600 11.5px/1 "JetBrains Mono", Consolas, monospace;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .lens-drop-overlay {
   position: absolute;
   inset: 10px;

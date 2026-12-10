@@ -1,4 +1,4 @@
-/* Interactive Video Mod Timeline, Floating Live Cards & Marker Editor */
+/* Interactive Video Mod Timeline, Fullscreen Overlay, Spotlight Box & Marker Editor */
 
 .journal-card.has-video-timeline {
   display: block;
@@ -44,13 +44,152 @@
   max-height: 460px;
 }
 
+/* Custom container fullscreen so overlay card, spotlight & timeline stay visible */
+.vt-player:fullscreen,
+.vt-player:-webkit-full-screen,
+.vt-player.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  padding: 16px 20px;
+  border-radius: 0;
+  border: 0;
+  background: #050907;
+  color: #eef5f0;
+  box-sizing: border-box;
+  gap: 12px;
+}
+
+.vt-player:fullscreen .vt-stage,
+.vt-player:-webkit-full-screen .vt-stage,
+.vt-player.is-fullscreen .vt-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vt-player:fullscreen .vt-stage video,
+.vt-player:-webkit-full-screen .vt-stage video,
+.vt-player.is-fullscreen .vt-stage video {
+  width: 100%;
+  height: 100%;
+  max-height: none !important;
+  object-fit: contain;
+}
+
+.vt-player:fullscreen .vt-clock b,
+.vt-player.is-fullscreen .vt-clock b {
+  color: #f4faf6;
+}
+
+.vt-player:fullscreen .vt-clock,
+.vt-player.is-fullscreen .vt-clock {
+  color: #b4c7bd;
+}
+
+.vt-player:fullscreen .vt-track,
+.vt-player.is-fullscreen .vt-track {
+  background: #14201b;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.vt-player:fullscreen .vt-capsule,
+.vt-player.is-fullscreen .vt-capsule,
+.vt-player:fullscreen .vt-collect-all,
+.vt-player.is-fullscreen .vt-collect-all {
+  background: #101b16;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #eef5f0;
+}
+
+.vt-player:fullscreen .vt-cap-seek,
+.vt-player.is-fullscreen .vt-cap-seek {
+  color: #eef5f0;
+}
+
+/* Highlighted visual spotlight box over recognized video region */
+.vt-spotlight {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px solid var(--pin-color, #3ecf8e);
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 9999px rgba(4, 10, 8, 0.34),
+    0 0 20px var(--pin-color, #3ecf8e),
+    inset 0 0 14px rgba(62, 207, 142, 0.2);
+  opacity: 0;
+  transform: scale(0.97);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.vt-spotlight.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.vt-spotlight.is-paused {
+  animation: vt-spot-pulse 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes vt-spot-pulse {
+  from {
+    box-shadow:
+      0 0 0 9999px rgba(4, 10, 8, 0.38),
+      0 0 16px var(--pin-color, #3ecf8e),
+      inset 0 0 12px rgba(62, 207, 142, 0.18);
+  }
+  to {
+    box-shadow:
+      0 0 0 9999px rgba(4, 10, 8, 0.44),
+      0 0 30px var(--pin-color, #3ecf8e),
+      inset 0 0 20px rgba(62, 207, 142, 0.32);
+  }
+}
+
+.vt-spot-tag {
+  position: absolute;
+  left: 0;
+  top: -26px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--pin-color, #3ecf8e);
+  color: #061b12;
+  font: 700 11px/1.35 system-ui, -apple-system, sans-serif;
+  white-space: nowrap;
+  max-width: max(220px, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.vt-spotlight.tag-inside .vt-spot-tag {
+  top: 6px;
+  left: 6px;
+}
+
+.vt-corner {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-color: #ffffff;
+  border-style: solid;
+}
+
+.vt-corner.tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-top-left-radius: 6px; }
+.vt-corner.tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; border-top-right-radius: 6px; }
+.vt-corner.bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; border-bottom-left-radius: 6px; }
+.vt-corner.br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-bottom-right-radius: 6px; }
+
 /* Floating live Mod card anchored safely in the top-right corner */
 .vt-overlay {
   position: absolute;
   top: 12px;
   right: 12px;
   z-index: 4;
-  width: min(286px, calc(100% - 24px));
+  width: min(268px, calc(100% - 24px));
   padding: 11px 12px;
   border-radius: 12px;
   background: rgba(12, 20, 17, 0.90);
@@ -64,7 +203,7 @@
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-[data-theme="light"] .vt-overlay {
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-overlay {
   background: rgba(255, 255, 255, 0.94);
   border-color: rgba(30, 158, 104, 0.45);
   color: #162920;
@@ -119,7 +258,7 @@
   color: #3ecf8e;
 }
 
-[data-theme="light"] .vt-ov-time {
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-ov-time {
   color: #1e7f54;
 }
 
@@ -131,7 +270,7 @@
   color: #8ce9be;
 }
 
-[data-theme="light"] .vt-ov-tag {
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-ov-tag {
   background: rgba(30, 158, 104, 0.14);
   color: #166441;
 }
@@ -184,16 +323,28 @@
   color: #ffffff;
 }
 
-/* Colored timeline seek track & chapter pins */
+.vt-ov-resume {
+  font-variant-numeric: tabular-nums;
+  border-color: rgba(62, 207, 142, 0.48) !important;
+  color: #8ce9be !important;
+}
+
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-ov-resume {
+  color: #156e47 !important;
+}
+
+/* Colored timeline seek track, pins & custom fullscreen controls */
 .vt-rail {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .vt-track {
   position: relative;
   flex: 1;
+  min-width: 140px;
   height: 10px;
   border-radius: 999px;
   background: var(--surface-3);
@@ -260,6 +411,42 @@
   color: var(--ink-soft);
 }
 
+.vt-ctl-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-1);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.vt-ctl-btn:hover {
+  border-color: var(--green-bright);
+  color: var(--ink);
+}
+
+.vt-auto-pause.is-on {
+  background: rgba(62, 207, 142, 0.16);
+  border-color: rgba(62, 207, 142, 0.55);
+  color: #3ecf8e;
+  font-weight: 600;
+}
+
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-auto-pause.is-on {
+  background: rgba(30, 158, 104, 0.14);
+  color: #166441;
+}
+
+.vt-player:fullscreen .vt-ctl-btn,
+.vt-player.is-fullscreen .vt-ctl-btn {
+  background: #101b16;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #dcebe3;
+}
+
 /* Clickable chapter capsule pills */
 .vt-capsules-wrap {
   display: flex;
@@ -316,10 +503,10 @@
   color: var(--pin-color, var(--green-bright));
 }
 
-[data-theme="light"] .vt-tone-emerald .vt-cap-time { color: #197c52; }
-[data-theme="light"] .vt-tone-gold .vt-cap-time { color: #a16207; }
-[data-theme="light"] .vt-tone-diamond .vt-cap-time { color: #0369a1; }
-[data-theme="light"] .vt-tone-amethyst .vt-cap-time { color: #6d28d9; }
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-tone-emerald .vt-cap-time { color: #197c52; }
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-tone-gold .vt-cap-time { color: #a16207; }
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-tone-diamond .vt-cap-time { color: #0369a1; }
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-tone-amethyst .vt-cap-time { color: #6d28d9; }
 
 .vt-cap-ico,
 .media-grid .vt-player .vt-cap-ico {
@@ -343,7 +530,7 @@
   box-shadow: none;
 }
 
-[data-theme="light"] .vt-cap-add {
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-cap-add {
   color: var(--green);
 }
 
@@ -419,9 +606,20 @@
   white-space: nowrap;
 }
 
+.me-box-badge {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(62, 207, 142, 0.14);
+  color: var(--green-bright);
+  white-space: nowrap;
+}
+
+[data-theme="light"] .me-box-badge { color: var(--green); }
+
 .me-controls {
   display: grid;
-  grid-template-columns: auto minmax(120px, 1fr) minmax(130px, 1fr) auto;
+  grid-template-columns: auto minmax(110px, 1fr) minmax(110px, 1fr) minmax(110px, auto) auto;
   gap: 8px;
   align-items: center;
 }
@@ -437,13 +635,13 @@
 }
 
 @media (max-width: 720px) {
-  .vt-overlay {
+  .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-overlay {
     position: static;
     width: 100%;
     margin-top: 8px;
     transform: none;
   }
-  .vt-overlay.is-visible {
+  .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-overlay.is-visible {
     transform: none;
   }
   .me-controls {

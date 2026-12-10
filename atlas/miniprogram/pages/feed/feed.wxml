@@ -5,7 +5,7 @@
   </view>
 
   <button wx:if="{{scope==='all'}}" class="lens-cover" bindtap="lens" style="background-image:linear-gradient(90deg,#163025e8,#1c332977),url({{banner}})">
-    <view class="cover-note"><text class="pixel"></text> 截图找玩法</view>
+    <view class="cover-note"><text class="pixel"></text> 画面找玩法</view>
     <view class="cover-title">这一帧，用了什么 Mod？</view>
     <view class="cover-foot"><text>选取画面，查找相似效果</text><text class="arrow">→</text></view>
   </button>

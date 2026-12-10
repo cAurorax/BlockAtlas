@@ -39,10 +39,14 @@ def install(app, db, current, admin, get_post):
             pid INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
             sec INTEGER NOT NULL,
             slug TEXT NOT NULL,
-            label TEXT NOT NULL DEFAULT ''
+            label TEXT NOT NULL DEFAULT '',
+            box TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_post_markers_pid ON post_markers(pid, sec, id);
         """)
+        marker_cols = {r[1] for r in c.execute("PRAGMA table_info(post_markers)").fetchall()}
+        if "box" not in marker_cols:
+            c.execute("ALTER TABLE post_markers ADD COLUMN box TEXT NOT NULL DEFAULT ''")
         catalog=json.loads((BASE/'mc-demo/catalog.js').read_text('utf-8-sig').split(' = ',1)[1].strip().rstrip(';'))
         info=json.loads((ROOT/'sources.json').read_text('utf-8-sig'))
         for k,v in catalog.items():
@@ -119,32 +123,42 @@ def install(app, db, current, admin, get_post):
                 if key in seen:
                     continue
                 seen.add(key)
-                dedup.append((int(m.second),idx,m.mod_slug,(m.label or '').strip()[:40]))
+                box_val = getattr(m, 'box', None)
+                box_json = json.dumps(box_val) if box_val else ''
+                dedup.append((int(m.second),idx,m.mod_slug,(m.label or '').strip()[:40],box_json))
             dedup.sort(key=lambda x:(x[0],x[1]))
             c.executemany(
-                "INSERT INTO post_markers(pid,sec,slug,label) VALUES(?,?,?,?)",
-                [(p,sec,slug,label) for sec,_,slug,label in dedup],
+                "INSERT INTO post_markers(pid,sec,slug,label,box) VALUES(?,?,?,?,?)",
+                [(p,sec,slug,label,box_json) for sec,_,slug,label,box_json in dedup],
             )
             c.execute("INSERT OR REPLACE INTO links VALUES(?,?,?)",(p,dedup[0][2],dedup[0][0]))
         elif b.mod_slug:
             if not c.execute("SELECT 1 FROM resources WHERE slug=?",(b.mod_slug,)).fetchone():fail('关联的资源不存在')
             c.execute("INSERT OR REPLACE INTO links VALUES(?,?,?)",(p,b.mod_slug,b.effect_second))
-            c.execute("INSERT INTO post_markers(pid,sec,slug,label) VALUES(?,?,?,'')",(p,b.effect_second,b.mod_slug))
+            c.execute("INSERT INTO post_markers(pid,sec,slug,label,box) VALUES(?,?,?,'','')",(p,b.effect_second,b.mod_slug))
         else:
             c.execute("INSERT OR REPLACE INTO links VALUES(?,?,?)",(p,'',0))
         if b.attach_pack:
             uid=c.execute("SELECT user_id FROM posts WHERE id=?",(p,)).fetchone()[0]
             postpacks.publish(c,p,draft(c,{"id":uid}),allmods(c))
     def link_read(c,p):
-        rows=c.execute("SELECT sec,slug,label FROM post_markers WHERE pid=? ORDER BY sec ASC,id ASC",(p,)).fetchall()
+        rows=c.execute("SELECT sec,slug,label,box FROM post_markers WHERE pid=? ORDER BY sec ASC,id ASC",(p,)).fetchall()
         r=c.execute("SELECT slug,sec FROM links WHERE pid=?",(p,)).fetchone()
         if not rows and r and r[0]:
-            rows=[(int(r[1] or 0),r[0],'')]
+            rows=[(int(r[1] or 0),r[0],'','')]
         cat={k:json.loads(v) for k,v in c.execute("SELECT slug,data FROM resources")}
         markers=[]
-        for sec,slug,label in rows:
+        for sec,slug,label,raw_box in rows:
             res=cat.get(slug) or {}
             title=res.get('title') or slug
+            parsed_box=None
+            if raw_box:
+                try:
+                    cand=json.loads(raw_box)
+                    if isinstance(cand,list) and len(cand)==4:
+                        parsed_box=[float(v) for v in cand]
+                except (ValueError,TypeError):
+                    parsed_box=None
             markers.append({
                 "second": int(sec),
                 "mod_slug": slug,
@@ -154,6 +168,7 @@ def install(app, db, current, admin, get_post):
                 "icon": res.get('icon',''),
                 "version": res.get('version',''),
                 "required": res.get('required',[]),
+                "box": parsed_box,
             })
         primary_slug=markers[0]["mod_slug"] if markers else (r[0] if r else "")
         primary_sec=markers[0]["second"] if markers else (int(r[1] or 0) if r else 0)

@@ -21,23 +21,23 @@ def seed():
                 c.execute('INSERT INTO media(user_id,post_id,filename,kind,mime,size,created_at) VALUES(?,?,?,?,?,?,?)',(uid,pid,path.name,'video' if video else 'image','video/mp4' if video else 'image/jpeg',len(raw),stamp))
             other=2 if uid!=2 else 3;c.execute('INSERT INTO ratings VALUES(?,?,?)',(pid,other,5));c.execute('INSERT INTO comments(post_id,user_id,content,created_at) VALUES(?,?,?,?)',(pid,other,['已经加进我的生存包了。','这个配方界面找材料挺方便。','准备对比一下我的整合包。','周末可以一起！'][i],stamp))
 
-        # 实机漫游实录：真实 Minecraft CC BY 4.0 实机录像 + 4 个交互式时间点玩法锚点
+        # 实机漫游实录：真实 Minecraft CC BY 4.0 实机录像 + 4 个按实机帧标注的交互式时间点玩法锚点
         showcase = BASE/'mc-demo/assets/minecraft-showcase.webm'
         if showcase.exists():
             stamp_now=datetime.now(timezone.utc).isoformat()
             pid5=c.execute(
                 'INSERT INTO posts(user_id,content,visibility,created_at,updated_at) VALUES(?,?,?,?,?)',
-                (2,'实机漫游实录｜一段视频标记 4 款核心玩法\n真实 Minecraft 实机录像演示：点击下方彩色时间轴锚点跳转对应秒数，播放到锚点时画面右上角会自动弹出玩法卡片，支持边看边收进整合包草稿。','public',stamp_now,stamp_now)
+                (2,'实机漫游实录｜一段视频标记 4 款核心玩法\n真实 Minecraft 实机录像演示（作者按实际画面帧人工标注锚点）：播放或全屏观看至对应秒数时会自动短暂定格、圈出识别到的画面区域并弹出玩法卡片，点击即可收进整合包草稿。','public',stamp_now,stamp_now)
             ).lastrowid
             c.execute('INSERT INTO tags VALUES(?,?)',(pid5,'实机演示'))
-            c.execute('INSERT INTO links VALUES(?,?,?)',(pid5,'sodium',1))
+            c.execute('INSERT INTO links VALUES(?,?,?)',(pid5,'jei',4))
             c.executemany(
-                'INSERT INTO post_markers(pid,sec,slug,label) VALUES(?,?,?,?)',
+                'INSERT INTO post_markers(pid,sec,slug,label,box) VALUES(?,?,?,?,?)',
                 [
-                    (pid5,1,'sodium','高帧率渲染优化'),
-                    (pid5,4,'fallingtree','连锁伐木体验'),
-                    (pid5,8,'jei','合成配方速查'),
-                    (pid5,11,'appleskin','饱食度 HUD 提示'),
+                    (pid5,4,'jei','合成台配方界面','[0.35,0.16,0.65,0.83]'),
+                    (pid5,6,'fallingtree','河岸橡木林地','[0.02,0.20,0.48,0.56]'),
+                    (pid5,9,'sodium','水下视野与渲染','[0.08,0.12,0.92,0.78]'),
+                    (pid5,11,'appleskin','底部生命与饱食度 HUD','[0.31,0.78,0.69,0.95]'),
                 ],
             )
             raw=showcase.read_bytes()

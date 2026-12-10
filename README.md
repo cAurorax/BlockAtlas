@@ -80,14 +80,14 @@ flowchart LR
     <td align="center" width="50%">
       <img src="docs/screenshots/ai-workshop.png" alt="AI 工坊" />
       <br />
-      <sub><b>AI 工坊</b> · 对话改整合包与截图找玩法双入口及模式状态</sub>
+      <sub><b>AI 工坊</b> · 对话改整合包与画面找玩法双入口及模式状态</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/vision-search.png" alt="截图找玩法" />
+      <img src="docs/screenshots/vision-search.png" alt="画面找玩法" />
       <br />
-      <sub><b>截图找玩法</b> · 框选截图局部区域检索相似效果 Mod</sub>
+      <sub><b>画面找玩法</b> · 支持图片/视频抽帧框选检索相似效果 Mod</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/screenshots/personal-models.png" alt="我的模型设置" />
@@ -144,7 +144,7 @@ flowchart LR
 
 ### 5. AI 工坊（对话改包、候选推荐与截图检索）
 - **对话改包与多轮推荐追问**：支持添加、移除、锁定、解锁与多步撤销（最多保留 30 步历史）；可在工作台直接发送「推荐三个小地图」等指令由模型给出真实候选列表与理由，继续追问或确认加入后才修改草稿，并自动补齐必需前置、防止误删锁定/基础依赖与跨端并发覆盖。
-- **截图找玩法**：上传 JPG / PNG / WebP 截图并自由框选局部区域，结合可选描述从资源库中检索实现相似效果的候选 Mod 与理由（原始截图不落库）。
+- **画面找玩法（图片 / 视频抽帧）**：支持上传或拖入 JPG / PNG / WebP 截图及 MP4 / WebM 游戏录像（视频可拖动进度条定格抽帧），缩放平移并自由框选局部区域，结合可选描述检索实现相似效果的候选 Mod 与理由（原始画面不落库）。
 - **离线可用 + 在线大模型双模式**：默认本地模式采用中文指令解析与参考图特征比对，无需任何 API Key 即可完整体验；配置在线模型后无缝切换。
 
 ### 6. 启动游戏与 AI 日志诊断
@@ -217,7 +217,7 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
 1. **看玩法与时间点标记**：用 `alice` 登录，打开《林场日志｜一斧伐倒整棵树》，展开 **「关联玩法与整合包」**，点击作者标记跳至视频第 3 秒。
 2. **从作者版本派生整合包**：点击 **「查看整包与实测 → 基于这一版修改」**，在工作台查看草稿来源、血缘树与差异，后续增删不影响原帖。
 3. **对话改包与规则保护**：输入 `加上配方查询，锁定性能优化`，观察 `JEI` 自动加入、`Sodium` 被锁定；再输入 `移除性能优化` 或 `移除基础依赖` 触发保护提示，点击 **「撤销」** 回退。
-4. **截图找玩法 & Modrinth 导入**：在「AI 工坊 → 截图找玩法」框选样图检索候选 Mod；在「资源库」检索 Mod 或光影并加入草稿、确认入库。
+4. **画面找玩法 & Modrinth 导入**：在「AI 工坊 → 画面找玩法」上传图片或拖入游戏视频抽帧框选检索候选 Mod；在「资源库」检索 Mod 或光影并加入草稿、确认入库。
 5. **导出 `.mrpack` 或本地启动游戏**：在工作台点击 **「生成最终包」** 下载 `.mrpack` 或复制取包码到 `/pickup`，也可同步安装到游戏目录并在「启动游戏」页拉起实例。
 6. **独立后台审核闭环**：打开 `/admin` 使用 `admin` 登录，查看运营统计、用户/帖子管理及举报证据摘要审核流程。
 
@@ -260,7 +260,7 @@ python -m uvicorn atlas.server:app --host 127.0.0.1 --port 18182
   export GEMINI_MODEL="<模型 ID>"
   export GEMINI_API_KEY="<本机密钥>"
 
-  # 视觉模型（截图找玩法，可选）
+  # 视觉模型（画面找玩法，可选）
   export ATLAS_VISION_URL="https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
   export ATLAS_VISION_MODEL="qwen-vl-max"
   export ATLAS_VISION_KEY="your-vision-key"
@@ -394,7 +394,7 @@ python -m atlas.tools.verify_stories --strict               # 把"没有验收�
 - **关于启动游戏**：版本固定为 Minecraft Java 1.20.1 + Fabric 0.19.4，与资源库的版本钉死保持一致。游戏本体与 Mojang Java 运行时由「启动游戏」页一键安装到 `%LOCALAPPDATA%\BlockAtlas\mvp`（可用 `ATLAS_MVP_ROOT` 覆盖），首次约 500 MB。仅允许本机回环地址启动；同一时间只允许一个游戏进程与一个安装任务。仅支持离线启动，不接入正版账号登录。
 - **关于 `.mrpack` 导出**：导出的 `.mrpack` 包含 `modrinth.index.json` 元数据、文件校验哈希与官方 CDN 下载链接，不包含 Mod 或光影本体；在支持 Modrinth 格式的启动器（Modrinth App、Prism Launcher、HMCL、PCL2 等）首次导入安装时需联网，建议使用独立的 Minecraft Java 1.20.1 + Java 17 实例。
 - **关于兼容性校验**：导入与工作台依赖检查基于 Modrinth 固定版本声明的必需前置与冲突字段，生成整合包不等于已完成进游戏实机启动测试；暂不支持 CurseForge 抓取。
-- **关于演示素材**：示例帖《实机漫游实录》采用 Wikimedia Commons 真实 Minecraft 实机演示视频；《林场日志》短片为原创像素动画示意；截图找玩法返回的是资源库候选 Mod 与推理依据。
+- **关于演示素材**：示例帖《实机漫游实录》采用 Wikimedia Commons 真实 Minecraft 实机演示视频；《林场日志》短片为原创像素动画示意；画面找玩法返回的是资源库候选 Mod 与推理依据。
 - **关于单机与联机定位**：默认运行于本机回环地址（`127.0.0.1`），适合个人与本地演示；如需公网多人部署，建议配合反向代理（Nginx + HTTPS）并在公网屏蔽 `/admin` 与 `/api/admin/*` 路由，仅通过 SSH 隧道或内网访问管理后台。
 
 ### 素材归属与致谢

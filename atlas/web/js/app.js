@@ -159,7 +159,7 @@ function openQuickSearch() {
     <div class="hud-search-jumps">
       <button type="button" class="small ghost" data-qgo="library">🌐 资源库</button>
       <button type="button" class="small ghost" data-qgo="bench">⚒️ 整合包工作台</button>
-      <button type="button" class="small ghost" data-qgo="vision">🔍 截图找玩法</button>
+      <button type="button" class="small ghost" data-qgo="vision">🔍 画面找玩法</button>
       <button type="button" class="small ghost" data-qgo="launch">▶ 启动控制台</button>
     </div>
   </form>`);
@@ -251,7 +251,7 @@ async function renderView(opts = {}) {
   document.body.classList.toggle("is-feed-hero", state.view === "feed" && !adminPage);
   if (!silent) target.innerHTML = '<div class="loading">正在加载工坊数据…</div>';
   const titles = {
-    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"截图找玩法",reports:"举报处理",library:"资源库",libraryShaders:"资源库",mod:"Mod 预览",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
+    player:"玩家主页",post:"帖子详情",ai:"AI 工坊",vision:"画面找玩法",reports:"举报处理",library:"资源库",libraryShaders:"资源库",mod:"Mod 预览",bench:"整合包工作台",launch:"启动游戏",feed: "玩家广场",
     mine: "我的帖子",
     friendsFeed: "好友动态",
     friends: "我的好友",

@@ -14,6 +14,15 @@ export function fmtSec(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function normalizeBox(raw) {
+  if (!Array.isArray(raw) || raw.length !== 4) return null;
+  const nums = raw.map((v) => Number(v));
+  if (nums.some((n) => !Number.isFinite(n))) return null;
+  const [x1, y1, x2, y2] = nums;
+  if (x1 < 0 || x2 > 1 || x1 >= x2 || y1 < 0 || y2 > 1 || y1 >= y2) return null;
+  return nums.map((n) => Math.round(n * 10000) / 10000);
+}
+
 export function postMarkers(post) {
   if (Array.isArray(post?.mod_markers) && post.mod_markers.length) {
     return [...post.mod_markers]
@@ -26,6 +35,7 @@ export function postMarkers(post) {
         description: String(m.description || ''),
         icon: String(m.icon || ''),
         version: String(m.version || ''),
+        box: normalizeBox(m.box),
       }))
       .sort((a, b) => a.second - b.second);
   }
@@ -38,6 +48,7 @@ export function postMarkers(post) {
       description: '',
       icon: '',
       version: '',
+      box: null,
     }];
   }
   return [];
@@ -64,7 +75,7 @@ export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '
       const tone = PIN_TONES[idx % PIN_TONES.length];
       const iconHtml = m.icon ? `<img class="vt-cap-ico" src="${esc(m.icon)}" alt="" loading="lazy">` : '';
       const subLabel = m.label && m.label !== m.title ? ` · ${esc(m.label)}` : '';
-      return `<div class="vt-capsule vt-tone-${tone}" data-vt-idx="${idx}"><button type="button" class="vt-cap-seek" data-vt-seek="${idx}" title="点击跳至 ${fmtSec(m.second)} 播放"><span class="vt-cap-time">▶ ${fmtSec(m.second)}</span>${iconHtml}<span class="vt-cap-name">${esc(m.title)}${subLabel}</span></button><button type="button" class="vt-cap-add" data-vt-add="${esc(m.mod_slug)}" title="把 ${esc(m.title)} 加入我的整合包草稿" aria-label="加入 ${esc(m.title)}">＋</button></div>`;
+      return `<div class="vt-capsule vt-tone-${tone}" data-vt-idx="${idx}"><button type="button" class="vt-cap-seek" data-vt-seek="${idx}" title="点击跳至 ${fmtSec(m.second)} 并圈出画面">${`<span class="vt-cap-time">▶ ${fmtSec(m.second)}</span>`}${iconHtml}<span class="vt-cap-name">${esc(m.title)}${subLabel}</span></button><button type="button" class="vt-cap-add" data-vt-add="${esc(m.mod_slug)}" title="把 ${esc(m.title)} 加入我的整合包草稿" aria-label="加入 ${esc(m.title)}">＋</button></div>`;
     })
     .join('');
 
@@ -74,7 +85,12 @@ export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '
 
   return `<div class="vt-player ${detail ? 'is-detail' : 'is-feed'}" data-vt-post="${post.id}" data-vt-markers="${esc(JSON.stringify(markers))}">
     <div class="vt-stage">
-      <video controls playsinline preload="metadata" ${poster ? `poster="${esc(poster)}"` : ''} src="${esc(videoUrl)}"></video>
+      <video controls controlsList="nofullscreen" playsinline preload="metadata" ${poster ? `poster="${esc(poster)}"` : ''} src="${esc(videoUrl)}"></video>
+      <div class="vt-spotlight" hidden aria-hidden="true">
+        <span class="vt-spot-tag"></span>
+        <i class="vt-corner tl"></i><i class="vt-corner tr"></i>
+        <i class="vt-corner bl"></i><i class="vt-corner br"></i>
+      </div>
       <div class="vt-overlay" hidden aria-live="polite">
         <div class="vt-ov-head">
           <div class="vt-ov-brand">
@@ -89,6 +105,7 @@ export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '
         <p class="vt-ov-note"></p>
         <div class="vt-ov-actions">
           <button type="button" class="small vt-ov-add">＋ 收进草稿</button>
+          <button type="button" class="small ghost vt-ov-resume" hidden>▶ 继续播放</button>
           <button type="button" class="small ghost vt-ov-bench" hidden>去工作台 ↗</button>
         </div>
       </div>
@@ -99,6 +116,8 @@ export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '
         ${pinsHtml}
       </div>
       <span class="vt-clock" aria-label="当前时间"><b class="vt-cur">00:00</b> / <span class="vt-dur">${fmtSec(fallbackDur)}</span></span>
+      <button type="button" class="vt-ctl-btn vt-auto-pause is-on" aria-pressed="true" title="播到锚点时短暂定格并圈出对应画面">⏸ 锚点停顿</button>
+      <button type="button" class="vt-ctl-btn vt-fs-btn" aria-label="全屏播放（保留 Mod 提示与框选）" title="全屏播放（保留 Mod 提示与框选）">⛶ 全屏</button>
     </div>
     <div class="vt-capsules-wrap">
       <div class="vt-capsules">${capsulesHtml}</div>
@@ -151,7 +170,10 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
     }
     if (!markers.length) return;
 
+    const stage = player.querySelector('.vt-stage');
     const video = player.querySelector('video');
+    const spotlight = player.querySelector('.vt-spotlight');
+    const spotTag = player.querySelector('.vt-spot-tag');
     const track = player.querySelector('.vt-track');
     const progress = player.querySelector('.vt-progress');
     const curLabel = player.querySelector('.vt-cur');
@@ -162,14 +184,22 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
     const ovTitle = player.querySelector('.vt-ov-title');
     const ovNote = player.querySelector('.vt-ov-note');
     const ovAdd = player.querySelector('.vt-ov-add');
+    const ovResume = player.querySelector('.vt-ov-resume');
     const ovBench = player.querySelector('.vt-ov-bench');
     const ovClose = player.querySelector('.vt-ov-close');
+    const autoPauseBtn = player.querySelector('.vt-auto-pause');
+    const fsBtn = player.querySelector('.vt-fs-btn');
     const pins = [...player.querySelectorAll('.vt-pin')];
     const capsules = [...player.querySelectorAll('.vt-capsule')];
 
     let duration = Math.max(12, Math.max(...markers.map((m) => m.second)) + 3);
     let activeIdx = -1;
     let dismissedKey = null;
+    let autoPauseEnabled = true;
+    const pausedOnce = new Set();
+    let resumeTimer = null;
+    let countdownTimer = null;
+    let pendingSeekIdx = -1;
 
     const layoutPins = () => {
       const safeDur = Math.max(1, duration);
@@ -180,7 +210,114 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       });
     };
 
-    const showOverlay = (idx) => {
+    const getRenderedVideoRect = () => {
+      if (!stage || !video) return null;
+      const stageRect = stage.getBoundingClientRect();
+      const vidRect = video.getBoundingClientRect();
+      if (vidRect.width <= 0 || vidRect.height <= 0) return null;
+      const vw = video.videoWidth || vidRect.width;
+      const vh = video.videoHeight || vidRect.height;
+      const elemAspect = vidRect.width / vidRect.height;
+      const vidAspect = vw / vh;
+      let renderW = vidRect.width;
+      let renderH = vidRect.height;
+      let offsetX = 0;
+      let offsetY = 0;
+      if (elemAspect > vidAspect) {
+        renderW = vidRect.height * vidAspect;
+        offsetX = (vidRect.width - renderW) / 2;
+      } else if (elemAspect < vidAspect) {
+        renderH = vidRect.width / vidAspect;
+        offsetY = (vidRect.height - renderH) / 2;
+      }
+      return {
+        left: vidRect.left - stageRect.left + offsetX,
+        top: vidRect.top - stageRect.top + offsetY,
+        width: renderW,
+        height: renderH,
+      };
+    };
+
+    const positionSpotlight = (idx) => {
+      if (!spotlight) return;
+      if (idx < 0 || idx >= markers.length) {
+        spotlight.hidden = true;
+        spotlight.classList.remove('is-visible', 'is-paused', 'tag-inside');
+        return;
+      }
+      const m = markers[idx];
+      const key = `${idx}:${m.mod_slug}`;
+      if (dismissedKey === key || !Array.isArray(m.box) || m.box.length !== 4) {
+        spotlight.hidden = true;
+        spotlight.classList.remove('is-visible', 'is-paused', 'tag-inside');
+        return;
+      }
+      const rect = getRenderedVideoRect();
+      if (!rect || rect.width < 20 || rect.height < 20) {
+        spotlight.hidden = true;
+        return;
+      }
+      const [x1, y1, x2, y2] = m.box;
+      spotlight.style.left = `${(rect.left + x1 * rect.width).toFixed(1)}px`;
+      spotlight.style.top = `${(rect.top + y1 * rect.height).toFixed(1)}px`;
+      spotlight.style.width = `${Math.max(18, (x2 - x1) * rect.width).toFixed(1)}px`;
+      spotlight.style.height = `${Math.max(18, (y2 - y1) * rect.height).toFixed(1)}px`;
+
+      PIN_TONES.forEach((t) => spotlight.classList.remove(`vt-tone-${t}`));
+      spotlight.classList.add(`vt-tone-${PIN_TONES[idx % PIN_TONES.length]}`);
+      spotlight.classList.toggle('tag-inside', y1 < 0.14);
+      if (spotTag) {
+        spotTag.textContent = m.label && m.label !== m.title ? `${m.title} · ${m.label}` : m.title;
+      }
+      spotlight.hidden = false;
+      requestAnimationFrame(() => spotlight.classList.add('is-visible'));
+    };
+
+    const cancelAutoResume = () => {
+      if (resumeTimer) {
+        clearTimeout(resumeTimer);
+        resumeTimer = null;
+      }
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+      if (ovResume) {
+        ovResume.hidden = true;
+        ovResume.textContent = '▶ 继续播放';
+      }
+      spotlight?.classList.remove('is-paused');
+    };
+
+    const pauseForMarker = (idx) => {
+      if (!autoPauseEnabled || idx < 0 || idx >= markers.length) return;
+      cancelAutoResume();
+      pausedOnce.add(idx);
+      try {
+        video.pause();
+      } catch {}
+      showOverlay(idx);
+      positionSpotlight(idx);
+      spotlight?.classList.add('is-paused');
+
+      const totalMs = 2800;
+      const started = Date.now();
+      if (ovResume) {
+        ovResume.hidden = false;
+        const paintCountdown = () => {
+          const left = Math.max(0.1, (totalMs - (Date.now() - started)) / 1000);
+          ovResume.textContent = `▶ 继续播放 (${left.toFixed(1)}s)`;
+        };
+        paintCountdown();
+        countdownTimer = setInterval(paintCountdown, 200);
+      }
+      resumeTimer = setTimeout(() => {
+        cancelAutoResume();
+        if (video.isConnected) video.play().catch(() => {});
+      }, totalMs);
+    };
+
+    function showOverlay(idx) {
       if (idx < 0 || idx >= markers.length) {
         overlay.hidden = true;
         overlay.classList.remove('is-visible');
@@ -188,7 +325,11 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       }
       const m = markers[idx];
       const key = `${idx}:${m.mod_slug}`;
-      if (dismissedKey === key) return;
+      if (dismissedKey === key) {
+        overlay.hidden = true;
+        overlay.classList.remove('is-visible');
+        return;
+      }
 
       if (m.icon) {
         ovIcon.src = m.icon;
@@ -211,7 +352,7 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
 
       overlay.hidden = false;
       requestAnimationFrame(() => overlay.classList.add('is-visible'));
-    };
+    }
 
     const findActiveMarker = (t) => {
       for (let i = markers.length - 1; i >= 0; i -= 1) {
@@ -226,6 +367,7 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
     };
 
     const syncAtTime = (t, forceIdx = null) => {
+      if (t < 0.25) pausedOnce.clear();
       const safeDur = Math.max(1, duration);
       const pct = Math.min(100, Math.max(0, (t / safeDur) * 100));
       if (progress) progress.style.width = `${pct.toFixed(2)}%`;
@@ -238,6 +380,23 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         pins.forEach((p, i) => p.classList.toggle('is-active', i === activeIdx));
         capsules.forEach((c, i) => c.classList.toggle('is-active', i === activeIdx));
         showOverlay(activeIdx);
+        positionSpotlight(activeIdx);
+      } else if (activeIdx >= 0 && !spotlight?.hidden) {
+        positionSpotlight(activeIdx);
+      }
+
+      if (
+        autoPauseEnabled &&
+        forceIdx === null &&
+        !video.paused &&
+        !video.seeking &&
+        activeIdx >= 0 &&
+        !pausedOnce.has(activeIdx)
+      ) {
+        const m = markers[activeIdx];
+        if (m && t >= Math.max(0, m.second - 0.12) && t <= m.second + 0.9) {
+          pauseForMarker(activeIdx);
+        }
       }
     };
 
@@ -245,13 +404,55 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       const m = markers[idx];
       if (!m) return;
       dismissedKey = null;
+      cancelAutoResume();
+      pausedOnce.add(idx);
       const targetTime = Math.min(Math.max(0, m.second), Math.max(0, (video.duration || duration) - 0.1));
+      activeIdx = -1;
+      if (autoPauseEnabled) {
+        pendingSeekIdx = idx;
+      } else {
+        pendingSeekIdx = -1;
+      }
       try {
         video.currentTime = targetTime;
       } catch {}
-      activeIdx = -1;
       syncAtTime(targetTime, idx);
-      video.play().catch(() => {});
+      if (autoPauseEnabled) {
+        pauseForMarker(idx);
+      } else {
+        video.play().catch(() => {});
+      }
+    };
+
+    const toggleFullscreen = async () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl === player) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch {}
+      } else {
+        try {
+          if (player.requestFullscreen) await player.requestFullscreen();
+          else if (player.webkitRequestFullscreen) player.webkitRequestFullscreen();
+        } catch {
+          toast('当前浏览器环境不支持网页容器全屏');
+        }
+      }
+    };
+
+    const syncFullscreenUI = () => {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      const isFs = fsEl === player;
+      player.classList.toggle('is-fullscreen', isFs);
+      if (fsBtn) {
+        fsBtn.textContent = isFs ? '✕ 退出全屏' : '⛶ 全屏';
+        fsBtn.title = isFs ? '退出全屏（ESC）' : '全屏播放（保留 Mod 提示与框选）';
+      }
+      const resync = () => { if (activeIdx >= 0) positionSpotlight(activeIdx); };
+      requestAnimationFrame(resync);
+      setTimeout(resync, 80);
+      setTimeout(resync, 240);
     };
 
     video.addEventListener('loadedmetadata', () => {
@@ -260,12 +461,64 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         if (durLabel) durLabel.textContent = fmtSec(duration);
         layoutPins();
       }
+      if (activeIdx >= 0) positionSpotlight(activeIdx);
     });
     video.addEventListener('timeupdate', () => syncAtTime(video.currentTime || 0));
-    video.addEventListener('seeked', () => syncAtTime(video.currentTime || 0));
+    video.addEventListener('seeked', () => {
+      if (pendingSeekIdx >= 0) {
+        const idx = pendingSeekIdx;
+        pendingSeekIdx = -1;
+        activeIdx = idx;
+        pins.forEach((p, i) => p.classList.toggle('is-active', i === idx));
+        capsules.forEach((c, i) => c.classList.toggle('is-active', i === idx));
+        showOverlay(idx);
+        positionSpotlight(idx);
+        return;
+      }
+      syncAtTime(video.currentTime || 0);
+    });
+    video.addEventListener('play', () => cancelAutoResume());
+    video.addEventListener('seeking', () => {
+      if (pendingSeekIdx < 0) cancelAutoResume();
+    });
+    video.addEventListener('ended', () => {
+      cancelAutoResume();
+      pausedOnce.clear();
+    });
+    video.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      toggleFullscreen();
+    });
+
+    if (typeof ResizeObserver !== 'undefined' && stage) {
+      const ro = new ResizeObserver(() => {
+        if (activeIdx >= 0) positionSpotlight(activeIdx);
+      });
+      ro.observe(stage);
+      ro.observe(video);
+    }
+    const onFsChange = () => {
+      if (!player.isConnected) {
+        document.removeEventListener('fullscreenchange', onFsChange);
+        document.removeEventListener('webkitfullscreenchange', onFsChange);
+        return;
+      }
+      syncFullscreenUI();
+    };
+    const onWinResize = () => {
+      if (!player.isConnected) {
+        window.removeEventListener('resize', onWinResize);
+        return;
+      }
+      if (activeIdx >= 0) positionSpotlight(activeIdx);
+    };
+    window.addEventListener('resize', onWinResize);
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
 
     track?.addEventListener('click', (e) => {
       if (e.target.closest('.vt-pin')) return;
+      cancelAutoResume();
       const rect = track.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)));
       const t = ratio * duration;
@@ -304,18 +557,52 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       if (ovBench && addedSlugs.has(slug)) ovBench.hidden = false;
     });
 
-    ovBench?.addEventListener('click', (e) => {
+    ovResume?.addEventListener('click', (e) => {
       e.stopPropagation();
+      cancelAutoResume();
+      video.play().catch(() => {});
+    });
+
+    ovBench?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl === player) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+        } catch {}
+      }
       navigate('bench');
     });
 
     ovClose?.addEventListener('click', (e) => {
       e.stopPropagation();
+      cancelAutoResume();
       if (activeIdx >= 0 && markers[activeIdx]) {
         dismissedKey = `${activeIdx}:${markers[activeIdx].mod_slug}`;
       }
       overlay.classList.remove('is-visible');
       overlay.hidden = true;
+      if (spotlight) {
+        spotlight.classList.remove('is-visible', 'is-paused');
+        spotlight.hidden = true;
+      }
+    });
+
+    autoPauseBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      autoPauseEnabled = !autoPauseEnabled;
+      autoPauseBtn.classList.toggle('is-on', autoPauseEnabled);
+      autoPauseBtn.setAttribute('aria-pressed', autoPauseEnabled ? 'true' : 'false');
+      if (!autoPauseEnabled) {
+        cancelAutoResume();
+        if (video.paused && activeIdx >= 0) video.play().catch(() => {});
+      }
+      toast(autoPauseEnabled ? '已开启：播到锚点自动停顿并圈出画面' : '已关闭：连续播放不自动停顿');
+    });
+
+    fsBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFullscreen();
     });
 
     const collectBtn = player.querySelector('[data-vt-collect-all]');
@@ -351,14 +638,22 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
   });
 }
 
+const BOX_PRESETS = {
+  '': null,
+  center: [0.28, 0.14, 0.72, 0.84],
+  hud: [0.28, 0.78, 0.72, 0.99],
+  left: [0.02, 0.18, 0.50, 0.62],
+  right: [0.52, 0.14, 0.98, 0.82],
+};
+
 export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl, esc: escapeFn = esc, toast }) {
   let markers = [...(initialMarkers || [])].sort((a, b) => a.second - b.second);
   const modBySlug = Object.fromEntries((mods || []).map((m) => [m.slug, m]));
 
   container.innerHTML = `<div class="marker-editor">
     <div class="me-head">
-      <label>视频玩法时间点标记（支持多个锚点）</label>
-      <small class="hint">播到对应秒数时会自动弹出 Mod 推荐卡</small>
+      <label>视频玩法时间点标记（支持多个锚点与画面框选）</label>
+      <small class="hint">播到对应秒数时会自动停顿、圈出画面并弹出 Mod 推荐卡</small>
     </div>
     <div id="marker-list" class="me-list"></div>
     <div class="me-controls">
@@ -371,6 +666,13 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
         ${(mods || []).map((m) => `<option value="${escapeFn(m.slug)}">${escapeFn(m.title)}</option>`).join('')}
       </select>
       <input id="marker-label" type="text" maxlength="40" placeholder="玩法简述（选填，如：连锁伐木）" aria-label="玩法简述">
+      <select id="marker-box" aria-label="高亮画面区域">
+        <option value="">不框选区域</option>
+        <option value="center">🎯 中央界面</option>
+        <option value="hud">🎯 底部 HUD 栏</option>
+        <option value="left">🎯 左侧场景</option>
+        <option value="right">🎯 右侧面板</option>
+      </select>
       <button type="button" class="small" id="marker-add">＋ 添加锚点</button>
     </div>
   </div>`;
@@ -379,6 +681,7 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
   const secEl = container.querySelector('#marker-sec');
   const modEl = container.querySelector('#marker-mod');
   const labelEl = container.querySelector('#marker-label');
+  const boxEl = container.querySelector('#marker-box');
 
   const renderList = () => {
     markers.sort((a, b) => a.second - b.second);
@@ -390,7 +693,8 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
       .map((m, idx) => {
         const title = modBySlug[m.mod_slug]?.title || m.title || m.mod_slug;
         const note = m.label && m.label !== title ? ` · ${escapeFn(m.label)}` : '';
-        return `<div class="me-item"><span class="me-time">${fmtSec(m.second)}</span><strong class="me-mod">${escapeFn(title)}</strong><span class="me-note">${note}</span><button type="button" class="small ghost me-del" data-me-del="${idx}" aria-label="移除该锚点">移除</button></div>`;
+        const boxBadge = Array.isArray(m.box) && m.box.length === 4 ? '<span class="me-box-badge">🎯 已框选</span>' : '';
+        return `<div class="me-item"><span class="me-time">${fmtSec(m.second)}</span><strong class="me-mod">${escapeFn(title)}</strong><span class="me-note">${note}</span>${boxBadge}<button type="button" class="small ghost me-del" data-me-del="${idx}" aria-label="移除该锚点">移除</button></div>`;
       })
       .join('');
     listEl.querySelectorAll('[data-me-del]').forEach((b) => {
@@ -428,11 +732,13 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
       toast('同一秒数下已标记过这个 Mod');
       return;
     }
+    const boxPreset = BOX_PRESETS[boxEl?.value || ''] || null;
     markers.push({
       second: sec,
       mod_slug: slug,
       label,
       title: modBySlug[slug]?.title || slug,
+      box: boxPreset ? [...boxPreset] : null,
     });
     labelEl.value = '';
     renderList();
@@ -444,6 +750,7 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
       second: m.second,
       mod_slug: m.mod_slug,
       label: m.label || '',
+      box: normalizeBox(m.box),
     })),
   };
 }

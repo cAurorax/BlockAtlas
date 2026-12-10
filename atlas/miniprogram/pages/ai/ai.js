@@ -2,7 +2,7 @@ const api = require("../../utils/api");
 
 const CHANNELS = [
   { kind: "text", title: "对话改包", label: "文本模型", local: "本地指令", page: "/pages/bench/bench", providers: ["DeepSeek", "阿里云百炼（北京）", "OpenAI", "自填支持的兼容地址"] },
-  { kind: "vision", title: "截图找玩法", label: "视觉模型", local: "本地图库", page: "/pages/vision/vision", providers: ["阿里云百炼（北京）", "OpenAI", "自填支持的兼容地址"] },
+  { kind: "vision", title: "画面找玩法", label: "视觉模型", local: "本地图库", page: "/pages/vision/vision", providers: ["阿里云百炼（北京）", "OpenAI", "自填支持的兼容地址"] },
 ];
 const URLS = {
   DeepSeek: "https://api.deepseek.com/chat/completions",
