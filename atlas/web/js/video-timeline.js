@@ -14,7 +14,7 @@ export function fmtSec(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function normalizeBox(raw) {
+export function normalizeBox(raw) {
   if (!Array.isArray(raw) || raw.length !== 4) return null;
   const nums = raw.map((v) => Number(v));
   if (nums.some((n) => !Number.isFinite(n))) return null;
@@ -54,34 +54,86 @@ export function postMarkers(post) {
   return [];
 }
 
+/** Sample evenly spaced frames from a video URL via an offscreen <video> and run backend Mod detection. */
+export async function analyzeVideoSource(videoSrc, { api, online = false, maxFrames = 8, onProgress } = {}) {
+  if (!videoSrc) throw new Error('未找到可分析的视频地址');
+  if (typeof api !== 'function') throw new Error('缺少接口调用器');
+
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.crossOrigin = 'anonymous';
+  v.src = videoSrc;
+
+  try {
+    await new Promise((resolve, reject) => {
+      if (v.readyState >= 1) return resolve();
+      v.addEventListener('loadedmetadata', resolve, { once: true });
+      v.addEventListener('error', () => reject(new Error('无法读取该视频以抽取识别帧')), { once: true });
+      setTimeout(() => reject(new Error('读取视频元信息超时')), 12000);
+    });
+
+    const vw = v.videoWidth || 640;
+    const vh = v.videoHeight || 360;
+    const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 10;
+    const count = Math.max(1, Math.min(maxFrames, Math.max(3, Math.ceil(dur / 3))));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.min(vw, 640);
+    canvas.height = Math.max(1, Math.round(canvas.width * vh / vw));
+    const ctx = canvas.getContext('2d');
+
+    const times = [];
+    for (let i = 0; i < count; i += 1) {
+      const t = count === 1
+        ? Math.min(dur * 0.5, Math.max(0, dur - 0.1))
+        : Math.min(Math.max(0, dur - 0.15), (dur * (i + 0.35)) / (count + 0.15));
+      times.push(t);
+    }
+
+    const frames = [];
+    for (let i = 0; i < times.length; i += 1) {
+      if (onProgress) onProgress(i + 1, times.length);
+      const t = times[i];
+      await new Promise((resolve) => {
+        let doneFlag = false;
+        const finish = () => {
+          if (doneFlag) return;
+          doneFlag = true;
+          resolve();
+        };
+        v.addEventListener('seeked', finish, { once: true });
+        setTimeout(finish, 1800);
+        try {
+          v.currentTime = t;
+        } catch {
+          finish();
+        }
+      });
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      frames.push({ second: Math.max(0, Math.round(t)), image: dataUrl });
+    }
+
+    return await api('/vision/analyze-video', {
+      method: 'POST',
+      body: { frames, online: Boolean(online) },
+    });
+  } finally {
+    try {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    } catch {}
+  }
+}
+
 const PIN_TONES = ['emerald', 'diamond', 'gold', 'amethyst'];
 
 export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '' } = {}) {
   const markers = postMarkers(post);
   const maxSec = markers.length ? Math.max(...markers.map((m) => m.second)) : 0;
   const fallbackDur = Math.max(12, maxSec + 3);
-  const uniqueSlugs = [...new Set(markers.map((m) => m.mod_slug))];
-
-  const pinsHtml = markers
-    .map((m, idx) => {
-      const pct = Math.min(98, Math.max(2, (m.second / fallbackDur) * 100));
-      const tone = PIN_TONES[idx % PIN_TONES.length];
-      return `<button type="button" class="vt-pin vt-tone-${tone}" data-vt-idx="${idx}" data-vt-sec="${m.second}" style="left:${pct.toFixed(2)}%" title="${fmtSec(m.second)} · ${esc(m.title)}（${esc(m.label)}）" aria-label="跳到 ${fmtSec(m.second)} ${esc(m.title)}"><span class="vt-pin-dot"></span></button>`;
-    })
-    .join('');
-
-  const capsulesHtml = markers
-    .map((m, idx) => {
-      const tone = PIN_TONES[idx % PIN_TONES.length];
-      const iconHtml = m.icon ? `<img class="vt-cap-ico" src="${esc(m.icon)}" alt="" loading="lazy">` : '';
-      const subLabel = m.label && m.label !== m.title ? ` · ${esc(m.label)}` : '';
-      return `<div class="vt-capsule vt-tone-${tone}" data-vt-idx="${idx}"><button type="button" class="vt-cap-seek" data-vt-seek="${idx}" title="点击跳至 ${fmtSec(m.second)} 停顿 5 秒并圈出画面">${`<span class="vt-cap-time">▶ ${fmtSec(m.second)}</span>`}${iconHtml}<span class="vt-cap-name">${esc(m.title)}${subLabel}</span></button><button type="button" class="vt-cap-add" data-vt-add="${esc(m.mod_slug)}" title="把 ${esc(m.title)} 加入我的整合包草稿" aria-label="加入 ${esc(m.title)}">＋</button></div>`;
-    })
-    .join('');
-
-  const collectAllHtml = uniqueSlugs.length >= 2
-    ? `<button type="button" class="vt-collect-all" data-vt-collect-all="${esc(uniqueSlugs.join(','))}" title="一键将本视频涉及的全部组件加入整合包草稿">＋ 一键全收 (${uniqueSlugs.length})</button>`
-    : '';
 
   return `<div class="vt-player ${detail ? 'is-detail' : 'is-feed'}" data-vt-post="${post.id}" data-vt-markers="${esc(JSON.stringify(markers))}">
     <div class="vt-stage">
@@ -115,16 +167,16 @@ export function videoTimelineMarkup(post, videoUrl, { detail = false, poster = '
       <button type="button" class="vt-ctl-btn vt-play-btn" aria-label="播放或暂停" title="播放 / 暂停">▶</button>
       <div class="vt-track" role="slider" aria-label="视频玩法时间轴" tabindex="0">
         <div class="vt-progress"></div>
-        ${pinsHtml}
+        <div class="vt-pins"></div>
       </div>
       <span class="vt-clock" aria-label="当前时间"><b class="vt-cur">00:00</b> / <span class="vt-dur">${fmtSec(fallbackDur)}</span></span>
       <button type="button" class="vt-ctl-btn vt-mute-btn" aria-label="静音或取消静音" title="切换静音">🔊</button>
+      <button type="button" class="vt-ctl-btn vt-auto-detect" title="按视频实机画面多帧抽取并自动识别出现的 Mod">🤖 自动识别</button>
       <button type="button" class="vt-ctl-btn vt-auto-pause is-on" aria-pressed="true" title="播到锚点时自动停顿 5 秒并圈出对应画面">⏸ 锚点停顿</button>
       <button type="button" class="vt-ctl-btn vt-fs-btn" aria-label="全屏播放（保留 Mod 提示与框选）" title="全屏播放（保留 Mod 提示与框选）">⛶ 全屏</button>
     </div>
     <div class="vt-capsules-wrap">
-      <div class="vt-capsules">${capsulesHtml}</div>
-      ${collectAllHtml}
+      <div class="vt-capsules"></div>
     </div>
   </div>`;
 }
@@ -171,16 +223,17 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
     } catch {
       markers = [];
     }
-    if (!markers.length) return;
 
     const stage = player.querySelector('.vt-stage');
     const video = player.querySelector('video');
     const bigPlay = player.querySelector('.vt-big-play');
     const playBtn = player.querySelector('.vt-play-btn');
     const muteBtn = player.querySelector('.vt-mute-btn');
+    const autoDetectBtn = player.querySelector('.vt-auto-detect');
     const spotlight = player.querySelector('.vt-spotlight');
     const spotTag = player.querySelector('.vt-spot-tag');
     const track = player.querySelector('.vt-track');
+    const pinsHost = player.querySelector('.vt-pins');
     const progress = player.querySelector('.vt-progress');
     const curLabel = player.querySelector('.vt-cur');
     const durLabel = player.querySelector('.vt-dur');
@@ -195,10 +248,12 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
     const ovClose = player.querySelector('.vt-ov-close');
     const autoPauseBtn = player.querySelector('.vt-auto-pause');
     const fsBtn = player.querySelector('.vt-fs-btn');
-    const pins = [...player.querySelectorAll('.vt-pin')];
-    const capsules = [...player.querySelectorAll('.vt-capsule')];
+    const capsulesWrap = player.querySelector('.vt-capsules-wrap');
 
-    let duration = Math.max(12, Math.max(...markers.map((m) => m.second)) + 3);
+    let pins = [];
+    let capsules = [];
+    const maxSecInit = markers.length ? Math.max(...markers.map((m) => m.second)) : 0;
+    let duration = Math.max(12, maxSecInit + 3);
     let activeIdx = -1;
     let dismissedKey = null;
     let autoPauseEnabled = true;
@@ -446,13 +501,97 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       try {
         video.currentTime = targetTime;
       } catch {}
+      syncAtTime(targetTime, idx);
       if (autoPauseEnabled) {
-        syncAtTime(targetTime, idx);
         pauseForMarker(idx);
       } else {
-        syncAtTime(targetTime, idx);
         video.play().catch(() => {});
       }
+    };
+
+    const renderMarkersUI = () => {
+      const safeDur = Math.max(1, duration);
+      if (pinsHost) {
+        pinsHost.innerHTML = markers
+          .map((m, idx) => {
+            const pct = Math.min(98, Math.max(2, (m.second / safeDur) * 100));
+            const tone = PIN_TONES[idx % PIN_TONES.length];
+            return `<button type="button" class="vt-pin vt-tone-${tone}" data-vt-idx="${idx}" data-vt-sec="${m.second}" style="left:${pct.toFixed(2)}%" title="${fmtSec(m.second)} · ${esc(m.title)}（${esc(m.label)}）" aria-label="跳到 ${fmtSec(m.second)} ${esc(m.title)}"><span class="vt-pin-dot"></span></button>`;
+          })
+          .join('');
+      }
+      if (capsulesWrap) {
+        if (!markers.length) {
+          capsulesWrap.innerHTML = '<div class="vt-capsules"><span class="hint vt-empty-cap">尚未标注或扫描 Mod，可点击上方「🤖 自动识别」抽帧检测画面中的 Mod</span></div>';
+        } else {
+          const uniqueSlugs = [...new Set(markers.map((m) => m.mod_slug))];
+          const capHtml = markers
+            .map((m, idx) => {
+              const tone = PIN_TONES[idx % PIN_TONES.length];
+              const iconHtml = m.icon ? `<img class="vt-cap-ico" src="${esc(m.icon)}" alt="" loading="lazy">` : '';
+              const subLabel = m.label && m.label !== m.title ? ` · ${esc(m.label)}` : '';
+              const confBadge = m.confidence ? ` <small class="vt-conf">${Math.round(m.confidence * 100)}%</small>` : '';
+              const added = addedSlugs.has(m.mod_slug);
+              return `<div class="vt-capsule vt-tone-${tone}" data-vt-idx="${idx}"><button type="button" class="vt-cap-seek" data-vt-seek="${idx}" title="点击跳至 ${fmtSec(m.second)} 停顿 5 秒并圈出画面"><span class="vt-cap-time">▶ ${fmtSec(m.second)}</span>${iconHtml}<span class="vt-cap-name">${esc(m.title)}${subLabel}${confBadge}</span></button><button type="button" class="vt-cap-add${added ? ' is-added' : ''}" data-vt-add="${esc(m.mod_slug)}" title="把 ${esc(m.title)} 加入我的整合包草稿" aria-label="加入 ${esc(m.title)}">${added ? '✓' : '＋'}</button></div>`;
+            })
+            .join('');
+          const collectAllHtml = uniqueSlugs.length >= 2
+            ? `<button type="button" class="vt-collect-all" data-vt-collect-all="${esc(uniqueSlugs.join(','))}" title="一键将本视频涉及的全部组件加入整合包草稿">＋ 一键全收 (${uniqueSlugs.length})</button>`
+            : '';
+          capsulesWrap.innerHTML = `<div class="vt-capsules">${capHtml}</div>${collectAllHtml}`;
+        }
+      }
+
+      pins = [...player.querySelectorAll('.vt-pin')];
+      capsules = [...player.querySelectorAll('.vt-capsule')];
+      pins.forEach((pin) => {
+        pin.addEventListener('click', (e) => {
+          e.stopPropagation();
+          jumpToMarker(Number(pin.dataset.vtIdx));
+        });
+      });
+      player.querySelectorAll('[data-vt-seek]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          jumpToMarker(Number(btn.dataset.vtSeek));
+        });
+      });
+      player.querySelectorAll('[data-vt-add]').forEach((btn) => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          await addSlugToDraft(btn.dataset.vtAdd, btn);
+          if (ovBench && ovAdd?.dataset.slug === btn.dataset.vtAdd) ovBench.hidden = false;
+        });
+      });
+      const collectBtn = player.querySelector('[data-vt-collect-all]');
+      collectBtn?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const slugs = (collectBtn.dataset.vtCollectAll || '').split(',').filter(Boolean);
+        if (!slugs.length) return;
+        collectBtn.disabled = true;
+        const orig = collectBtn.textContent;
+        collectBtn.textContent = '收集中…';
+        let addedCount = 0;
+        try {
+          for (const slug of slugs) {
+            await api('/pack/action', { method: 'POST', body: { op: 'add', value: slug } });
+            addedSlugs.add(slug);
+            addedCount += 1;
+          }
+          collectBtn.textContent = `已全部收进草稿 (${addedCount}) ✓`;
+          collectBtn.classList.add('is-added');
+          player.querySelectorAll('[data-vt-add]').forEach((b) => {
+            b.textContent = '✓';
+            b.classList.add('is-added');
+          });
+          toast(`已将 ${addedCount} 个视频玩法组件全部加入整合包草稿`);
+        } catch (err) {
+          collectBtn.disabled = false;
+          collectBtn.textContent = orig;
+          toast(err.message);
+        }
+      });
+      layoutPins();
     };
 
     const togglePlay = () => {
@@ -555,6 +694,55 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       syncTransportUI();
     });
 
+    autoDetectBtn?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const src = video.currentSrc || video.getAttribute('src');
+      if (!src) {
+        toast('未找到可分析的视频地址');
+        return;
+      }
+      autoDetectBtn.disabled = true;
+      const orig = autoDetectBtn.textContent;
+      autoDetectBtn.textContent = '抽帧中…';
+      try {
+        const out = await analyzeVideoSource(src, {
+          api,
+          online: false,
+          maxFrames: 7,
+          onProgress: (cur, tot) => {
+            autoDetectBtn.textContent = `抽帧 ${cur}/${tot}`;
+          },
+        });
+        const detected = Array.isArray(out?.markers) ? out.markers : [];
+        if (!detected.length) {
+          toast('已完成抽帧分析：当前视频未检测到明显的 Mod 界面或特效特征');
+          return;
+        }
+        markers = detected.map((m) => ({
+          second: Math.max(0, Number(m.second) || 0),
+          mod_slug: String(m.mod_slug),
+          label: String(m.label || m.title || m.mod_slug),
+          title: String(m.title || m.mod_slug),
+          description: String(m.description || ''),
+          icon: String(m.icon || ''),
+          version: String(m.version || ''),
+          box: normalizeBox(m.box),
+          confidence: Number(m.confidence) || 0,
+        }));
+        activeIdx = -1;
+        dismissedKey = null;
+        pausedOnce.clear();
+        renderMarkersUI();
+        toast(`${out.mode || '自动识别'}完成：发现 ${markers.length} 处 Mod 画面`);
+        jumpToMarker(0);
+      } catch (err) {
+        toast(err.message || '自动识别失败');
+      } finally {
+        autoDetectBtn.disabled = false;
+        autoDetectBtn.textContent = orig;
+      }
+    });
+
     if (typeof ResizeObserver !== 'undefined' && stage) {
       const ro = new ResizeObserver(() => {
         if (isAnchorPaused && activeIdx >= 0) positionSpotlight(activeIdx);
@@ -591,28 +779,6 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
         video.currentTime = t;
       } catch {}
       syncAtTime(t);
-    });
-
-    pins.forEach((pin) => {
-      pin.addEventListener('click', (e) => {
-        e.stopPropagation();
-        jumpToMarker(Number(pin.dataset.vtIdx));
-      });
-    });
-
-    player.querySelectorAll('[data-vt-seek]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        jumpToMarker(Number(btn.dataset.vtSeek));
-      });
-    });
-
-    player.querySelectorAll('[data-vt-add]').forEach((btn) => {
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await addSlugToDraft(btn.dataset.vtAdd, btn);
-        if (ovBench && ovAdd?.dataset.slug === btn.dataset.vtAdd) ovBench.hidden = false;
-      });
     });
 
     ovAdd?.addEventListener('click', async (e) => {
@@ -667,36 +833,7 @@ export function mountVideoTimelines(root, { api, toast, navigate }) {
       toggleFullscreen();
     });
 
-    const collectBtn = player.querySelector('[data-vt-collect-all]');
-    collectBtn?.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const slugs = (collectBtn.dataset.vtCollectAll || '').split(',').filter(Boolean);
-      if (!slugs.length) return;
-      collectBtn.disabled = true;
-      const orig = collectBtn.textContent;
-      collectBtn.textContent = '收集中…';
-      let addedCount = 0;
-      try {
-        for (const slug of slugs) {
-          await api('/pack/action', { method: 'POST', body: { op: 'add', value: slug } });
-          addedSlugs.add(slug);
-          addedCount += 1;
-        }
-        collectBtn.textContent = `已全部收进草稿 (${addedCount}) ✓`;
-        collectBtn.classList.add('is-added');
-        player.querySelectorAll('[data-vt-add]').forEach((b) => {
-          b.textContent = '✓';
-          b.classList.add('is-added');
-        });
-        toast(`已将 ${addedCount} 个视频玩法组件全部加入整合包草稿`);
-      } catch (err) {
-        collectBtn.disabled = false;
-        collectBtn.textContent = orig;
-        toast(err.message);
-      }
-    });
-
-    layoutPins();
+    renderMarkersUI();
     syncTransportUI();
   });
 }
@@ -706,17 +843,20 @@ const BOX_PRESETS = {
   center: [0.28, 0.14, 0.72, 0.84],
   hud: [0.28, 0.78, 0.72, 0.99],
   left: [0.02, 0.18, 0.50, 0.62],
-  right: [0.52, 0.14, 0.98, 0.82],
+  right: [0.64, 0.04, 0.99, 0.95],
 };
 
-export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl, esc: escapeFn = esc, toast }) {
+export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl, api, esc: escapeFn = esc, toast }) {
   let markers = [...(initialMarkers || [])].sort((a, b) => a.second - b.second);
   const modBySlug = Object.fromEntries((mods || []).map((m) => [m.slug, m]));
 
   container.innerHTML = `<div class="marker-editor">
     <div class="me-head">
-      <label>视频玩法时间点标记（支持多个锚点与画面框选）</label>
-      <small class="hint">播到对应秒数时会自动停顿 5 秒、圈出画面并弹出 Mod 推荐卡</small>
+      <div>
+        <label>视频玩法时间点标记（支持多个锚点与画面框选）</label>
+        <small class="hint">播到对应秒数时会自动停顿 5 秒、圈出画面并弹出 Mod 推荐卡</small>
+      </div>
+      <button type="button" class="small ghost" id="marker-auto" title="对上传的视频抽帧，自动识别里面出现的 Mod">🤖 自动识别视频 Mod</button>
     </div>
     <div id="marker-list" class="me-list"></div>
     <div class="me-controls">
@@ -731,10 +871,10 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
       <input id="marker-label" type="text" maxlength="40" placeholder="玩法简述（选填，如：连锁伐木）" aria-label="玩法简述">
       <select id="marker-box" aria-label="高亮画面区域">
         <option value="">不框选区域</option>
+        <option value="right">🎯 右侧面板</option>
         <option value="center">🎯 中央界面</option>
         <option value="hud">🎯 底部 HUD 栏</option>
         <option value="left">🎯 左侧场景</option>
-        <option value="right">🎯 右侧面板</option>
       </select>
       <button type="button" class="small" id="marker-add">＋ 添加锚点</button>
     </div>
@@ -745,11 +885,12 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
   const modEl = container.querySelector('#marker-mod');
   const labelEl = container.querySelector('#marker-label');
   const boxEl = container.querySelector('#marker-box');
+  const autoBtn = container.querySelector('#marker-auto');
 
   const renderList = () => {
     markers.sort((a, b) => a.second - b.second);
     if (!markers.length) {
-      listEl.innerHTML = '<p class="hint me-empty">尚未添加时间点锚点；可直接在下方选 Mod 并点击「＋ 添加锚点」。</p>';
+      listEl.innerHTML = '<p class="hint me-empty">尚未添加时间点锚点；上传视频后可点右上角「🤖 自动识别视频 Mod」，或手动添加。</p>';
       return;
     }
     listEl.innerHTML = markers
@@ -767,6 +908,61 @@ export function mountMarkerEditor(container, { mods, initialMarkers, getVideoEl,
       };
     });
   };
+
+  if (autoBtn) {
+    autoBtn.onclick = async () => {
+      const v = getVideoEl ? getVideoEl() : null;
+      const src = v?.currentSrc || v?.getAttribute('src');
+      if (!v || !src) {
+        toast('请先在下方上传一段视频，再点自动识别');
+        return;
+      }
+      if (typeof api !== 'function') {
+        toast('暂不支持在当前窗口调用识别接口');
+        return;
+      }
+      autoBtn.disabled = true;
+      const orig = autoBtn.textContent;
+      autoBtn.textContent = '抽帧中…';
+      try {
+        const out = await analyzeVideoSource(src, {
+          api,
+          online: false,
+          maxFrames: 7,
+          onProgress: (cur, tot) => {
+            autoBtn.textContent = `分析 ${cur}/${tot}`;
+          },
+        });
+        const detected = out?.markers || [];
+        if (!detected.length) {
+          toast('未在上传视频中检测到明显的 Mod 界面或特效特征，请手动标记或换一段视频');
+          return;
+        }
+        let added = 0;
+        for (const d of detected) {
+          if (markers.length >= 12) break;
+          const exists = markers.some((m) => m.second === d.second && m.mod_slug === d.mod_slug);
+          if (!exists) {
+            markers.push({
+              second: d.second,
+              mod_slug: d.mod_slug,
+              label: d.label || '',
+              title: modBySlug[d.mod_slug]?.title || d.title || d.mod_slug,
+              box: normalizeBox(d.box),
+            });
+            added += 1;
+          }
+        }
+        renderList();
+        toast(`自动识别完成：已填入 ${added} 个视频 Mod 锚点`);
+      } catch (err) {
+        toast(err.message || '自动识别失败');
+      } finally {
+        autoBtn.disabled = false;
+        autoBtn.textContent = orig;
+      }
+    };
+  }
 
   container.querySelector('#marker-grab').onclick = () => {
     const v = getVideoEl ? getVideoEl() : null;

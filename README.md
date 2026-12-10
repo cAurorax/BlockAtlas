@@ -394,10 +394,10 @@ python -m atlas.tools.verify_stories --strict               # 把"没有验收�
 - **关于启动游戏**：版本固定为 Minecraft Java 1.20.1 + Fabric 0.19.4，与资源库的版本钉死保持一致。游戏本体与 Mojang Java 运行时由「启动游戏」页一键安装到 `%LOCALAPPDATA%\BlockAtlas\mvp`（可用 `ATLAS_MVP_ROOT` 覆盖），首次约 500 MB。仅允许本机回环地址启动；同一时间只允许一个游戏进程与一个安装任务。仅支持离线启动，不接入正版账号登录。
 - **关于 `.mrpack` 导出**：导出的 `.mrpack` 包含 `modrinth.index.json` 元数据、文件校验哈希与官方 CDN 下载链接，不包含 Mod 或光影本体；在支持 Modrinth 格式的启动器（Modrinth App、Prism Launcher、HMCL、PCL2 等）首次导入安装时需联网，建议使用独立的 Minecraft Java 1.20.1 + Java 17 实例。
 - **关于兼容性校验**：导入与工作台依赖检查基于 Modrinth 固定版本声明的必需前置与冲突字段，生成整合包不等于已完成进游戏实机启动测试；暂不支持 CurseForge 抓取。
-- **关于演示素材**：示例帖《实机漫游实录》采用 Wikimedia Commons 真实 Minecraft 实机演示视频；《林场日志》短片为原创像素动画示意；画面找玩法返回的是资源库候选 Mod 与推理依据。
+- **关于演示素材**：示例帖《真实 1.20.1 模组实机演示》采用未经剪辑的 Minecraft 1.20.1 + JEI 实机录屏，支持点击播放器「自动识别」现场抽帧分析并 5 秒定格框选；《林场日志》短片为原创像素动画示意；画面找玩法返回的是资源库候选 Mod 与推理依据。
 - **关于单机与联机定位**：默认运行于本机回环地址（`127.0.0.1`），适合个人与本地演示；如需公网多人部署，建议配合反向代理（Nginx + HTTPS）并在公网屏蔽 `/admin` 与 `/api/admin/*` 路由，仅通过 SSH 隧道或内网访问管理后台。
 
 ### 素材归属与致谢
 - 内置资源图标与示例场景图来源于 Modrinth 公开项目图库：[Sodium](https://modrinth.com/mod/sodium)、[Just Enough Items (JEI)](https://modrinth.com/mod/jei)、[FallingTree](https://modrinth.com/mod/fallingtree)、[AppleSkin](https://modrinth.com/mod/appleskin)、[Fabric API](https://modrinth.com/mod/fabric-api) 及 [Iris](https://modrinth.com/mod/iris)。公开再分发前请核对各上游项目授权条款。
-- 内置真实 Minecraft 实机录像素材 `mc-demo/assets/minecraft-showcase.webm` 来源于 Wikimedia Commons [`File:Minecraft_Beta_Gameplay.webm`](https://commons.wikimedia.org/wiki/File:Minecraft_Beta_Gameplay.webm)（CC BY 4.0 授权）。
+- 内置真实 1.20.1 模组实机录像素材 `mc-demo/assets/minecraft-showcase.webm` 来源于 [mezz/JustEnoughItems Issue #4543](https://github.com/mezz/JustEnoughItems/issues/4543) 公开上传的未经剪辑 Minecraft Forge 1.20.1 JEI 实机录屏（保留原始编码，仅作技术研究与社区演示展示）。
 - Windows 桌面壳使用的 Microsoft Edge WebView2 SDK 许可详见 [`atlas/desktop/LICENSE.txt`](atlas/desktop/LICENSE.txt)。

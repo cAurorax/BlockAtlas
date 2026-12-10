@@ -21,30 +21,27 @@ def seed():
                 c.execute('INSERT INTO media(user_id,post_id,filename,kind,mime,size,created_at) VALUES(?,?,?,?,?,?,?)',(uid,pid,path.name,'video' if video else 'image','video/mp4' if video else 'image/jpeg',len(raw),stamp))
             other=2 if uid!=2 else 3;c.execute('INSERT INTO ratings VALUES(?,?,?)',(pid,other,5));c.execute('INSERT INTO comments(post_id,user_id,content,created_at) VALUES(?,?,?,?)',(pid,other,['已经加进我的生存包了。','这个配方界面找材料挺方便。','准备对比一下我的整合包。','周末可以一起！'][i],stamp))
 
-        # 实机漫游实录：真实 Minecraft CC BY 4.0 实机录像 + 4 个按实机帧标注的交互式时间点玩法锚点
+        # 真实 1.20.1 模组实机演示：未经剪辑的 Minecraft Forge 1.20.1 JEI 实机录屏，仅标注画面里真实存在的 JEI
         showcase = BASE/'mc-demo/assets/minecraft-showcase.webm'
         if showcase.exists():
             stamp_now=datetime.now(timezone.utc).isoformat()
             pid5=c.execute(
                 'INSERT INTO posts(user_id,content,visibility,created_at,updated_at) VALUES(?,?,?,?,?)',
-                (2,'实机漫游实录｜一段视频标记 4 款核心玩法\n真实 Minecraft 实机录像演示（作者按实际画面帧人工标注锚点）：播放或全屏观看至对应秒数时会自动短暂定格、圈出识别到的画面区域并弹出玩法卡片，点击即可收进整合包草稿。','public',stamp_now,stamp_now)
+                (2,'真实 1.20.1 模组实机演示｜JEI 实时检索与自动视觉识别\n本视频为未经剪辑的 Minecraft 1.20.1 + Just Enough Items (JEI) 实机录屏（无其它无关 Mod）。\n点击下方时间轴「🤖 自动识别」可现场对视频多帧抽帧分析、定位真实 Mod 区域并定格 5 秒高亮框选，也支持你上传自己的 Mod 录像自动识别。','public',stamp_now,stamp_now)
             ).lastrowid
             c.execute('INSERT INTO tags VALUES(?,?)',(pid5,'实机演示'))
-            c.execute('INSERT INTO links VALUES(?,?,?)',(pid5,'jei',4))
+            c.execute('INSERT INTO links VALUES(?,?,?)',(pid5,'jei',2))
             c.executemany(
                 'INSERT INTO post_markers(pid,sec,slug,label,box) VALUES(?,?,?,?,?)',
                 [
-                    (pid5,4,'jei','合成台配方界面','[0.35,0.16,0.65,0.83]'),
-                    (pid5,6,'fallingtree','河岸橡木林地','[0.02,0.20,0.48,0.56]'),
-                    (pid5,9,'sodium','水下视野与渲染','[0.08,0.12,0.92,0.78]'),
-                    (pid5,11,'appleskin','底部生命与饱食度 HUD','[0.31,0.78,0.69,0.95]'),
+                    (pid5,2,'jei','右侧 JEI 物品列表与搜索面板','[0.64,0.03,0.99,0.96]'),
                 ],
             )
             raw=showcase.read_bytes()
             (app.state.uploads/showcase.name).write_bytes(raw)
             c.execute('INSERT INTO media(user_id,post_id,filename,kind,mime,size,created_at) VALUES(?,?,?,?,?,?,?)',(2,pid5,showcase.name,'video','video/webm',len(raw),stamp_now))
             c.execute('INSERT INTO ratings VALUES(?,?,?)',(pid5,3,5))
-            c.execute('INSERT INTO comments(post_id,user_id,content,created_at) VALUES(?,?,?,?)',(pid5,3,'边看视频边点右上角弹窗就把整套玩法加进草稿了，时间轴跳转很丝滑！',stamp_now))
+            c.execute('INSERT INTO comments(post_id,user_id,content,created_at) VALUES(?,?,?,?)',(pid5,3,'点击「自动识别」真的把右侧 JEI 物品栏框出来了，没有任何多余误报，还可以全屏定格 5 秒直接加进草稿！',stamp_now))
 
         from .postpacks import seed_examples
         import json

@@ -474,6 +474,34 @@
   font-weight: 600;
 }
 
+.vt-auto-detect {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #38bdf8;
+  font-weight: 600;
+}
+
+[data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-auto-detect {
+  color: #0369a1;
+  border-color: rgba(3, 105, 161, 0.4);
+}
+
+.vt-conf {
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+.vt-empty-cap {
+  margin: 0;
+  font-size: 12px;
+}
+
+.lens-vid-match-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
 [data-theme="light"] .vt-player:not(:fullscreen):not(.is-fullscreen) .vt-fs-btn {
   color: #166441;
   border-color: rgba(30, 158, 104, 0.45);

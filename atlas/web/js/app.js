@@ -376,7 +376,7 @@ function card(post,detail=false) {
   const tag=post.tags.map(t=>`<span>#${esc(t)}</span>`).join(" ");
   const hasVideo=post.media.some(x=>x.kind==="video");
   const markers=postMarkers(post);
-  const hasTimeline=hasVideo&&markers.length>0;
+  const hasTimeline=hasVideo;
   const videoPoster=post.mod_slug==="fallingtree"&&post.media.some(x=>x.kind==="video"&&post.content.includes("林场日志"))?'/static/images/tree.png':'';
   const visPill=post.visibility==='public'?'':`<span class="post-vis-pill">${visibility[post.visibility]}</span>`;
   const hiddenPill=post.hidden?'<span class="badge">已下架</span>':'';
@@ -747,6 +747,7 @@ async function editor(post = null) {
     mods,
     initialMarkers: post ? postMarkers(post) : [],
     getVideoEl: () => $("#previews video"),
+    api,
     esc,
     toast,
   });

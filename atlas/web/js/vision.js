@@ -1,3 +1,4 @@
+import {analyzeVideoSource, fmtSec, normalizeBox} from './video-timeline.js';
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 function fmtVideoClock(sec){
@@ -19,6 +20,7 @@ export async function visionView({api,navigate,toast}){
        <input type="range" class="mc-slider" id="lens-vid-seek" min="0" max="10" step="0.05" value="0" aria-label="视频抽帧进度">
        <button type="button" class="small ghost" id="lens-vid-next" title="前进 0.5 秒">+0.5s</button>
        <span class="lens-vid-clock" id="lens-vid-time">00:00.0 / 00:00.0</span>
+       <button type="button" class="small" id="lens-vid-auto" title="自动抽取全片多帧并识别画面中的 Mod">🤖 自动扫描全片</button>
      </div>
      <div class="lens-controls"><span id="lens-size"></span><div class="lens-toolbar"><button type="button" class="small active" id="lens-mode-crop">框选</button><button type="button" class="small ghost" id="lens-mode-pan">拖动</button><button type="button" class="small ghost" id="lens-zoom-out" aria-label="缩小">−</button><span id="lens-zoom-label">100%</span><button type="button" class="small ghost" id="lens-zoom-in" aria-label="放大">＋</button><button type="button" class="small ghost" id="lens-zoom-fit">适应</button><button type="button" class="small ghost" id="full">使用全图</button></div></div>
      <p class="hint lens-tip">支持拖拽图片/视频到画布或 Ctrl+V 直接粘贴截图 · 滚轮缩放（50%–400%）· 按住空格或右键拖动可平移</p>
@@ -31,7 +33,7 @@ export async function visionView({api,navigate,toast}){
      <button id="lens-go">查找候选 Mod</button><div id="matches" aria-live="polite"></div>
    </section></div>`;
  const $=s=>root.querySelector(s),cv=$('#lens-canvas'),ctx=cv.getContext('2d'),editBox=$('.lens-edit');
- const videoBar=$('#lens-video-bar'),vidPlay=$('#lens-vid-play'),vidPrev=$('#lens-vid-prev'),vidNext=$('#lens-vid-next'),vidSeek=$('#lens-vid-seek'),vidTime=$('#lens-vid-time');
+ const videoBar=$('#lens-video-bar'),vidPlay=$('#lens-vid-play'),vidPrev=$('#lens-vid-prev'),vidNext=$('#lens-vid-next'),vidSeek=$('#lens-vid-seek'),vidTime=$('#lens-vid-time'),vidAuto=$('#lens-vid-auto');
  let file=null,source=null,srcW=0,srcH=0,box=[0,0,1,1],start=null,epoch=0,display=0;
  let zoom=1,panX=0,panY=0,tool='crop',spaceHeld=false,panDrag=null;
  let activeVideo=null,activeVideoUrl=null,rafId=0,frameCanvas=null,isVideoMode=false;
@@ -251,6 +253,36 @@ export async function visionView({api,navigate,toast}){
  vidSeek?.addEventListener('input',()=>seekVideoTo(Number(vidSeek.value)||0));
  vidPrev?.addEventListener('click',()=>seekVideoTo((activeVideo?.currentTime||0)-0.5));
  vidNext?.addEventListener('click',()=>seekVideoTo((activeVideo?.currentTime||0)+0.5));
+ vidAuto?.addEventListener('click',async()=>{
+  if(!activeVideoUrl||!isVideoMode){toast('请先导入一段 MP4 / WebM 视频');return;}
+  const dst=$('#matches'),id=++display;
+  vidAuto.disabled=true;const orig=vidAuto.textContent;vidAuto.textContent='扫描中…';
+  dst.textContent='正在抽取视频多帧画面并分析其中出现的 Mod…';
+  try{
+   const useOnline=Boolean($('#lens-online')?.checked);
+   const out=await analyzeVideoSource(activeVideoUrl,{
+    api,online:useOnline,maxFrames:8,
+    onProgress:(c,t)=>{vidAuto.textContent=`扫描 ${c}/${t}`;}
+   });
+   if(id!==display||!dst.isConnected)return;
+   const items=out?.markers||[];
+   dst.innerHTML=`<div class="result-head"><b>${safe(out?.mode||'自动视频识别')}</b><small>抽样 ${out?.analyzed_frames||0} 帧</small></div>`+
+    (items.length?items.map((m,idx)=>`<article><b>${safe(fmtSec(m.second))} · ${safe(m.title)} ${m.confidence?`<span class="badge-online">${Math.round(m.confidence*100)}%</span>`:''}</b><p>${safe(m.label||m.description)}</p><div class="lens-vid-match-actions"><button type="button" class="small ghost" data-vid-jump="${idx}">🎯 跳到此帧并框选</button><button type="button" class="small" data-lens-add="${safe(m.mod_slug)}">加入草稿</button></div></article>`).join(''):'<p>未在当前视频中检测到明显的 Mod 界面或特效特征（可在上方开启在线视觉模型，或手动定位一帧框选检索）。</p>');
+   dst.querySelectorAll('[data-vid-jump]').forEach(b=>b.onclick=()=>{
+    const m=items[Number(b.dataset.vidJump)];if(!m||!activeVideo)return;
+    seekVideoTo(m.second);
+    const nb=normalizeBox(m.box);
+    if(nb){box=nb;paint();}
+   });
+   dst.querySelectorAll('[data-lens-add]').forEach(b=>b.onclick=async()=>{try{await api('/pack/action',{method:'POST',body:{op:'add',value:b.dataset.lensAdd}});navigate('bench')}catch(err){toast(err.message)}});
+   if(items.length){
+    seekVideoTo(items[0].second);
+    const nb=normalizeBox(items[0].box);
+    if(nb){box=nb;paint();}
+   }
+  }catch(err){if(id===display)dst.textContent=err.message;}
+  finally{vidAuto.disabled=false;vidAuto.textContent=orig;}
+ });
 
  $('#lens-mode-crop').onclick=()=>{tool='crop';syncZoomUI();};
  $('#lens-mode-pan').onclick=()=>{tool='pan';syncZoomUI();};
