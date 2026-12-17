@@ -4,10 +4,12 @@ import json
 
 from atlas.ai import settings as ai_settings
 from atlas.ai import usage as ai_usage
-from atlas.ai.limits import TOOL_TIMEOUT
-from atlas.ai.recommendations.queries import MOD_TOOL, SEARCH_TOOLS, next_request, search_request
-from atlas.ai.validation import ModelResultError, checked_json
+from atlas.ai.limits import MAX_BATCH_CALLS, TOOL_TIMEOUT
+from atlas.ai.recommendations.queries import MOD_TOOL, search_request
+from atlas.ai.tools.recommendation_batch import SearchPlan
+from atlas.ai.validation import ToolInputError, checked_json
 
+from . import memory
 from .edits import EDIT_TOOL, parse_edits
 
 TOOLS = [MOD_TOOL, EDIT_TOOL]
@@ -34,9 +36,11 @@ def interpret_online(text, catalog, draft, cfg, recommend_only=False, *, assista
             key: (draft.get("shader_pins") or {}).get(key, {}).get("title", key)
             for key in draft.get("shaders") or []
         },
-        "history": [m[:3] for m in draft["messages"]],
+        "history": memory.history(draft),
         "shown": shown,
     }
+    if summary := memory.summary(draft):
+        context["memory"] = summary
     native = (
         assistant is not None
         or cfg.url == ai_settings.GEMINI_TEXT_URL
@@ -69,7 +73,7 @@ def interpret_online(text, catalog, draft, cfg, recommend_only=False, *, assista
                         "日志诊断" if getattr(assistant.ref, "kind", None) == "log" else "对话"
                     ):
                         return assistant.run(cfg, payload)
-                except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+                except ToolInputError:
                     # Invalid tool call. Reuse the bounded retry in checked_json.
                     return {}
             return ai_settings.request_message(cfg, payload, timeout=TOOL_TIMEOUT)
@@ -77,27 +81,24 @@ def interpret_online(text, catalog, draft, cfg, recommend_only=False, *, assista
         return ai_settings.request_chat(cfg, payload, timeout=TOOL_TIMEOUT)
 
     def parse(raw):
+        if isinstance(raw, SearchPlan):
+            return raw.operations()
         if native:
             calls = raw.get("tool_calls", [])
             if not calls:
                 data = {"reply": raw["content"]}
             else:
-                if not isinstance(calls, list) or len(calls) > 5:
+                if not isinstance(calls, list) or len(calls) > MAX_BATCH_CALLS:
                     raise ValueError()
                 names = {c["function"]["name"] for c in calls}
-                if "next_batch" in names:
-                    if not assistant or recommend_only or len(calls) != 1:
-                        raise ValueError()
-                    return next_request(draft.get("_pools", {}), json.loads(calls[0]["function"]["arguments"]))
-                if names == {"recommend"} or (
-                    assistant and not recommend_only and len(names) == 1 and names <= SEARCH_TOOLS
-                ):
-                    groups = [json.loads(c["function"]["arguments"]) for c in calls]
-                    return search_request(text, groups, operation=next(iter(names)))
+                # Context-aware calls are already reduced to a SearchPlan or a single edit.
+                # A legacy client can still receive recommendation + edit in one response.
+                if "recommend" in names and names <= {"recommend", "edit_pack"}:
+                    groups = [json.loads(c["function"]["arguments"]) for c in calls
+                              if c["function"]["name"] == "recommend"]
+                    return search_request(text, groups)
                 if len(calls) != 1:
-                    raise ModelResultError(
-                        "模型同时请求了多类操作，无法合并为一次预览。草稿未修改，请将查询和修改分开发送。"
-                    )
+                    raise ValueError()
                 function = calls[0]["function"]
                 args = json.loads(function["arguments"])
                 if not isinstance(args, dict):
@@ -117,6 +118,16 @@ def interpret_online(text, catalog, draft, cfg, recommend_only=False, *, assista
             if not 0 < len(answer) <= 12000:
                 raise ValueError()
             return [("reply", answer)], 0
-        return parse_edits(data, text, catalog, shown, projects=assistant.projects if assistant else None)
+        sources = list(assistant.meta.get("sources", ())) if assistant else []
+        selection = assistant.recent_mod if assistant else None
+        if assistant and getattr(assistant.ref, "kind", None) in ("mod", "shader"):
+            ref = assistant.ref
+            selection = {"kind": ref.kind, "slug": ref.slug, "title": ref.title}
+        for key, title in context["shaders"].items():
+            sources.append({"kind": "shader", "slug": key, "title": title})
+        return parse_edits(
+            data, text, catalog, shown, projects=assistant.projects if assistant else None,
+            sources=sources, selection=selection,
+        )
 
     return checked_json(call, parse)

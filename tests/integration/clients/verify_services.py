@@ -41,6 +41,8 @@ def check_migrations():
 def check(root):
     from atlas.ai import settings as ai_settings
     from atlas.application import create_application
+    from backend.media.compression import compress
+    from backend.media.routes import identify_media
     from tests.support.installed import fake_runtime
 
     def invoke(cfg, body, **kwargs):
@@ -84,8 +86,14 @@ def check(root):
             assert ok(c.get("/api/pack")) == draft
             ok(c.post("/api/worlds/demo"))
             row = ok(c.get("/api/worlds/screenshots"))[0]
+            path = game / "screenshots" / row["filename"]
+            original = path.read_bytes()
             media = ok(c.post("/api/worlds/screenshots/" + row["filename"] + "/to-media"))
-            assert c.get(media["url"]).content == (game / "screenshots" / row["filename"]).read_bytes()
+            # The cloud media route optimizes the upload. The local file must remain untouched.
+            published = c.get(media["url"])
+            expected = compress(original, identify_media(original)[1])
+            assert published.is_success and published.content == expected
+            assert path.read_bytes() == original
             content = b"[main/ERROR]: OutOfMemoryError token=secret-value"
             ref = ok(c.post("/api/launch/logs/attachment", files={"file": ("private-name.log", content)}))
             turn = {"request_id": "test-split", "thread_id": "main", "value": "启动失败原因",

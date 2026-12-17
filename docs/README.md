@@ -7,6 +7,7 @@
 | 我想做什么 | 从这里开始 |
 | --- | --- |
 | 浏览广场、理解热度和排序 | [推荐算法与浏览统计](FEED_RECOMMENDATIONS.md)说明推荐信号、冷启动和分批加载 |
+| 发布图片和视频 | [媒体压缩](MEDIA_COMPRESSION.md)说明画质、压缩条件和 FFmpeg 配置 |
 | 从选文、视频、资源或日志向助手提问 | [工坊助手](assistant.md)介绍[模型设置](assistant.md#模型配置)、[右键引用](assistant.md#引用网页里的文字)、联网工具和修改确认 |
 | 查找 Mod、搭配 Iris 与光影 | [资源与光影](SHADER_RESOURCES.md)说明兼容版本、元数据和导出 |
 | 控制资源库的磁盘用量 | [分级缓存](SHADER_RESOURCES.md#资源库缓存)说明容量、清理和 Edge 实测结果 |
@@ -27,7 +28,7 @@
 | 资源、草稿与发布版本 | [资源和整合包维护](PACK_RESOURCES.md)说明目录、写入事务和版本选择 |
 | 邀请好友加入单人世界 | [联机大厅](COOP.md)说明 Radmin 管理、对局域网开放和直接连接 |
 | 世界存档与截图 | [存档和画廊](WORLDS.md)说明路径、快照和跨服务发布 |
-| AI 工具与原版知识 | [助手](assistant.md) · [工坊指南与资源推荐维护手册](ASSISTANT_TOOLS.md) · [本地 Wiki](WIKI.md) · [游戏内聊天组件](../game-assistant/README.md) |
+| AI 工具与原版知识 | [助手](assistant.md) · [工具调度](ASSISTANT_TOOLS.md) · [分页与筛选](AI_RECOMMENDATIONS.md) · [会话记忆](AI_MEMORY.md) · [推荐与重试](AI_INTERACTIONS.md) · [本地 Wiki](WIKI.md) · [游戏内聊天组件](../game-assistant/README.md) |
 | 其他客户端 | [微信小程序](MINIPROGRAM.md) · [Windows 桌面端](DESKTOP.md) |
 
 ## 开发与课程交付

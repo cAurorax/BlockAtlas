@@ -133,26 +133,26 @@ def resolve_shader(project_id: str, version_id: str | None = None) -> tuple[str,
     return key, entry
 
 
-def _search_projects(search, version, category="", sort="relevance", page=1, page_size=20, *, iris=False):
+def _search_projects(search, version, category="", sort="relevance", page=1, page_size=20, *, iris=False, offset=None):
     facets = [["project_type:shader"], [f"versions:{version}"]]
     if iris:
         facets.append(["categories:iris"])
     if category:
         facets.append([f"categories:{category}"])
     params = urllib.parse.urlencode({
-        "query": search.strip(), "limit": page_size, "offset": (page - 1) * page_size,
+        "query": search.strip(), "limit": page_size, "offset": (page - 1) * page_size if offset is None else offset,
         "index": sort, "facets": json.dumps(facets),
     })
     return _api("search?" + params)
 
 
-def search_candidates(term, *, limit=12):
+def search_candidates(term, *, limit=12, offset=0):
     """Use typed facets for tags, full-text search for names and other keywords."""
     tags = {"low", "potato", "medium", "high", "vanilla-like", "realistic", "semi-realistic",
             "fantasy", "cartoon", "reflections", "shadows", "pbr", "bloom", "colored-lighting"}
     category = term if term in tags else ""
     query = "" if category or term == "iris" else term
-    hits = _search_projects(query, "1.20.1", category, page_size=limit, iris=True)["hits"]
+    hits = _search_projects(query, "1.20.1", category, page_size=limit, iris=True, offset=offset)["hits"]
     return [hit for hit in hits if hit.get("project_type") == "shader" and hit.get("title")
             and PROJECT_ID_RE.fullmatch(hit.get("project_id") or "")
             and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", hit.get("slug") or "")]

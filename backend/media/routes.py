@@ -12,6 +12,8 @@ from backend.auth.security import now
 from backend.core.policy import get_post
 from backend.database.connection import Database
 
+from .compression import compress
+
 MAX_UPLOAD = 50 * 1024 * 1024
 
 
@@ -68,6 +70,15 @@ def register_media_routes(app: FastAPI, db: Database, current_user, uploads: Pat
         if len(raw) > MAX_UPLOAD:
             raise HTTPException(413, "文件不能超过 50 MB")
         kind, mime, suffix = identify_media(raw)
+        optimized = compress(raw, mime)
+        if optimized is not raw:
+            try:
+                candidate = identify_media(optimized)
+            except HTTPException:
+                candidate = None
+            if candidate and candidate[0] == kind:
+                kind, mime, suffix = candidate
+                raw = optimized
         filename = secrets.token_hex(20) + suffix
         target = uploads / filename
         try:

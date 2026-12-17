@@ -1,4 +1,5 @@
 import {bindQuoteMenu} from './assistant-quote-menu.js';
+import {bindTurnRetry} from './turn-retry.js';
 import {openPersonalSettings} from './personal-models.js';
 import {usagePanel,bindUsage} from './assistant-usage.js';
 import {conversationMarkup,streamTurn,replyText,quoteLabel} from './bench-chat.js';
@@ -59,7 +60,7 @@ const ideas={
 };
 export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onPackChange}){
   let busy=false,loaded=false,network=true,threads=[],pack,config,reference;
-  let active='',loadId=0,cancelPick,route,requestFailed,openId=0;
+  let active='',loadId=0,cancelPick,route,openId=0;
   let running,logPicker;
   let selectedThreads=null,confirmTargets=null;
   const drafts=new Map(),edits=new Map();
@@ -74,6 +75,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   const heading=$('.orb-head strong>span');
   const feed=$('.ai-chat-feed'),form=$('#adjust'),input=form.elements.q,send=form.querySelector('[type=submit]');
   const error=$('#bc-error'),tools=$('#orb-context-tools'),titleForm=$('#bc-title');
+  const retry=bindTurnRetry(error,submit);
   const threadList=$('#ai-thread-list'),threadSearch=$('#ai-find-thread'),selectAll=$('#bc-select-all');
   const chat=$('#orb-chat'),sidebar=$('#orb-threads'),historyButton=$('#orb-history');
   let autoHistory=false;
@@ -85,7 +87,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   const logState=$('#orb-log-state'),logFile=$('#orb-log-file');
   const hasLog=()=>reference?.data.kind==='log';
   const wiki=$('#orb-wiki');
-  $('#orb-wiki-remove').onclick=()=>{wiki.hidden=true;storeDraft();composer();focus()};
+  $('#orb-wiki-remove').onclick=()=>{retry.clear();wiki.hidden=true;storeDraft();composer();focus()};
   const page=()=>pageInfo(state);
   const current=()=>!signal.aborted;
   const connected=()=>!!config?.text?.enabled;
@@ -93,6 +95,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   const imageWarning='当前模型不支持图片模态。请切换到支持图片的模型，或移除图片后发送。';
   const inEditor=()=>page().name==='editor';
   function showError(value){
+    retry.clear();
     error.textContent=value||'';
     error.hidden=!value;
     if(value&&chat.inert)toast(value);
@@ -146,7 +149,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     $('#bc-setup').hidden=!config||connected();
     composer();
     chat.setAttribute('aria-busy',String(busy));
-    root.querySelectorAll('#ai-new,#orb-pick,#orb-tools,#orb-network,[data-log-pick],[data-diagnosis],[data-plan-add],[data-apply],[data-discard],[data-plan-undo]').forEach(b=>{
+    root.querySelectorAll('#ai-new,#orb-pick,#orb-tools,#orb-network,[data-log-pick],[data-diagnosis],[data-next-batch],[data-plan-add],[data-apply],[data-discard],[data-plan-undo]').forEach(b=>{
       b.disabled=busy||!!logPicker||!loaded||b.hasAttribute('data-added');
     });
     historyControls();
@@ -172,6 +175,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   function pageChanged(){
     const name=page().name;
     if(route!==name){
+      retry.clear();
       cancelPick?.();
       if(reference?.editing&&!inEditor())setReference();
       hideTools();
@@ -204,7 +208,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     cancelLogPick();
     reference=ref;
     if(hasLog())wiki.hidden=true;
-    requestFailed=undefined;
+    retry.clear();
     const slot=$('#orb-reference');
     slot.hidden=!ref;
     slot.replaceChildren();
@@ -214,6 +218,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       const label=quoteLabel(ref.label);
       slot.innerHTML=`<div class="orb-chip${hasLog()?' orb-log':''}">${thumb}<div><b title="${esc(ref.label)}">${esc(label)}</b>
         ${ref.summaryOnly?'<small>已附摘要与链接，正文加载后会一并发送</small>':ref.data.body?'<small>随问题发送引用、Modrinth 链接和页面介绍</small>':''}
+        ${ref.sizeLabel?`<small class="orb-image-size">${esc(ref.sizeLabel)}</small>`:''}
         ${ref.pageShot?'<small>发送前请检查画面中的隐私信息</small>':''}
         ${hasLog()?`<small>${ref.excerpt?'仅附所选行，发送前脱敏':ref.lines+' 行 · 发送时仅附脱敏摘要'}</small>`:''}
         ${ref.original?`<button type="button" id="orb-crop" class="ghost">裁剪</button>
@@ -493,13 +498,15 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     }catch{ /* The conversation already has an immediate topic-based title. */ }
   }
   $('#orb-stop').onclick=()=>stop();
-  async function submit(e, nextBatch){
+  async function submit(e, nextBatch, retrying=false){
     e.preventDefault();
+    if(retrying&&(running||busy||logPicker))return;
     if(running)return stop(!!input.value.trim());
     if(busy||logPicker)return;
     if(!loaded)return open(true);
     if(!connected())return settings(send);
-    const question=nextBatch?'换一批，保留之前的要求':input.value.trim()||(reference?.excerpt?'请解释选中的日志行，并说明是否需要处理。':
+    const typed=input.value;
+    const question=nextBatch?'换一批，保留之前的要求':typed.trim()||(reference?.excerpt?'请解释选中的日志行，并说明是否需要处理。':
       hasLog()?'请诊断这份启动日志，说明原因并给出排查建议。':
       reference?.original?'请分析这张图片，看看里面可能用到了哪些 Mod。':
       reference?.data.kind==='text'?'请解释选中的文字。':'');
@@ -508,7 +515,9 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     try{ctx=context()}catch(err){return report(err)}
     if(nextBatch)ctx.next_batch=nextBatch;
     const ref=reference;
-    const id=requestFailed?.value===question&&requestFailed?.reference===ref&&requestFailed.wiki===ctx.wiki?requestFailed.id:uid();
+    const prior=retry.matchingId(active,question,ctx);
+    if(retrying&&(!prior||nextBatch&&typed))return showError('问题或页面已变化，请确认后重新发送。');
+    const id=prior||uid();
     const request={request_id:id,thread_id:active,value:question,context:ctx};
     if(ref?.editing)edits.set(id,{...ref.editing,thread:active});
     const turn=running={id,controller:new AbortController()};
@@ -530,19 +539,18 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       if(current()&&panel.hidden)shell.notify();
     }catch(err){
       if(!current()||turn.stopping)return;
-      if(!input.value)input.value=question;
-      wiki.hidden=!ctx.wiki;
-      setReference(ref);
-      requestFailed={value:question,reference:ref,id,wiki:ctx.wiki};
+      // A player can start composing a new question during the stream.
+      // Never attach a previous image, quoted text or log to that new draft.
+      const restore=!input.value&&!reference&&wiki.hidden&&active===request.thread_id&&
+        (!ref?.editing||ref.editing.form.isConnected);
+      if(restore){
+        input.value=typed;
+        wiki.hidden=!ctx.wiki;
+        setReference(ref);
+      }
       if(err.message.includes('启用模型'))config.text.enabled=false;
       showError(err.name==='TimeoutError'?'响应超时，请重试。':err.message);
-      const retry=document.createElement('button');
-      retry.className='small ghost';retry.textContent='重试';
-      retry.onclick=e=>{
-        if(nextBatch&&!reference&&wiki.hidden&&!running&&!busy)return submit(e,nextBatch);
-        input.value=question;form.requestSubmit();
-      };
-      error.append(retry);
+      if(restore)retry.offer(request);
     }finally{
       if(turn.stopping){
         pending.classList.add('orb-interrupted');
@@ -555,8 +563,10 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
           try{await reload()}catch(err){report(err)}
         }else{
           edits.delete(id);
-          if(!turn.replace&&ctx.wiki){wiki.hidden=false;storeDraft()}
-          if(!turn.replace&&ref&&(!ref.editing||ref.editing.form.isConnected))setReference(ref);
+          if(!turn.replace&&!input.value&&!reference&&wiki.hidden){
+            if(ctx.wiki){wiki.hidden=false;storeDraft()}
+            if(ref&&(!ref.editing||ref.editing.form.isConnected))setReference(ref);
+          }
         }
       }else{
         if(welcome)welcome.hidden=false;
@@ -571,7 +581,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     }
   }
   form.onsubmit=submit;
-  input.oninput=()=>{storeDraft();if(running)composer()};
+  input.oninput=()=>{retry.clear();storeDraft();if(running)composer()};
   input.onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();form.requestSubmit()}
   };
@@ -596,6 +606,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   };
   $('#orb-pick').onclick=pick;
   $('#orb-network').onclick=e=>{
+    retry.clear();
     network=!network;
     e.currentTarget.setAttribute('aria-pressed',String(network));
     e.currentTarget.title=network?'已允许搜索 Modrinth':'已关闭 Modrinth 搜索，本地 Wiki 仍可用，仍会连接模型';
@@ -770,6 +781,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   async function compose(text,ref){
     if(!ref||panel.hidden||!loaded)await shell.show(false);
     if(!current()||panel.hidden||!loaded)return;
+    retry.clear();
     returnToChat();
     if(ref)select(ref);
     const message=[input.value,text].filter(Boolean).join('\n');

@@ -2,6 +2,8 @@
 
 import json
 
+from atlas.ai.recommendations.queries import search_term
+
 
 def function(name, description, **params):
     return {
@@ -30,8 +32,16 @@ def validated_calls(calls, functions):
         args = json.loads(fn["arguments"])
         if name not in functions or not isinstance(args, dict):
             raise ValueError()
-        if name in ("edit_pack", "suggest_post", "suggest_jvm") and len(calls) != 1:
+        if name == "search_web":
+            search_term(args["query"])
+        if name in ("search_vanilla_wiki", "search_workshop_guide") and not 1 <= len(args["query"].strip()) <= 400:
             raise ValueError()
+        if name == "edit_pack":
+            if set(args) != {"operations"} or not isinstance(args["operations"], list) or not 1 <= len(args["operations"]) <= 24:
+                raise ValueError()
+            for op in args["operations"]:
+                if not isinstance(op, dict) or set(op) != {"op", "value"} or not all(isinstance(v, str) for v in op.values()):
+                    raise ValueError()
         if name == "suggest_post":
             args.setdefault("title", "")
         if name != "edit_pack":
@@ -45,6 +55,11 @@ def validated_calls(calls, functions):
 
 def append_result(messages, assistant, call, result, *, fallback_id):
     call_id = call.get("id") or fallback_id
+    used = {c["id"] for c in assistant["tool_calls"]}
+    if call_id in used:
+        call_id = fallback_id
+        while call_id in used:
+            call_id += "_1"
     assistant["tool_calls"].append({"id": call_id, "type": "function", "function": call["function"]})
     messages.append(
         {"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False)}

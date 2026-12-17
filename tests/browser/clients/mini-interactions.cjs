@@ -260,7 +260,7 @@ module.exports=async function testMini(url) {
   await ai.decide(event({id:plan.id,action:'apply'}));
   assert.ok(ai.data.messages.find(x=>x.choices.length).choices[0].added);
   const shader={kind:'shader',slug:'project-ver1',project_slug:'forest',title:'Forest'};
-  const {cardView,sourceUrl}=require(path.join(root,"components/assistant/recommendations.js"));
+  const {cardView,sourceUrl,recommendationView}=require(path.join(root,"components/assistant/recommendations.js"));
   assert.ok(cardView(shader,{mods:[],shaders:[shader.slug]}).added);
   assert.equal(sourceUrl({slug:'jei'}),'https://modrinth.com/mod/jei');
   const shaderTurn=ai.data.messages.push({answer:'推荐光影',meta:{sources:[shader]}})-1;
@@ -277,6 +277,36 @@ module.exports=async function testMini(url) {
   api.request=realRequest;
   assert.equal(preview.context.reference.kind,'shader');
   assert.equal(preview.value,shader.slug);
+  const mixed=recommendationView({mods:["jei"],shaders:[],search_notice:"部分项目未核验"},[shader,{slug:"jei"}]);
+  assert.equal(mixed.searchNotice,"部分项目未核验");
+  assert.equal(mixed.loaders,"Fabric + Iris");
+  assert.deepEqual(mixed.choices.map(item=>[item.kind,item.added]),[["shader",false],["mod",true]]);
+  assert.deepEqual(mixed.batches.map(x=>x.kind),["shader","mod"]);
+  const requestBefore=wx.request;
+  const attempts=[];
+  wx.request=o=>{
+    if(!o.enableChunked)return requestBefore(o);
+    attempts.push(o.data);
+    setImmediate(()=>o.fail());
+    return {};
+  };
+  try{
+    for(const button of mixed.batches){
+      await ai.nextBatch(event(button));
+      assert.equal(attempts.at(-1).context.next_batch,button.kind);
+      await ai.nextBatch(event(button));
+      assert.equal(attempts.at(-1).request_id,attempts.at(-2).request_id);
+    }
+    assert.notEqual(attempts[0].request_id,attempts[2].request_id);
+    ai.attach({label:"测试引用",ref:{kind:"mod",slug:"jei",title:"JEI"}});
+    ai.enter(event({},"介绍这个 Mod"));
+    const failed=ai.send();
+    ai.enter(event({},"下一题"));
+    await failed;
+    assert.equal(ai.data.question,"下一题");
+    assert.equal(ai.context().reference,null);
+    ai.enter(event({},""));
+  }finally{wx.request=requestBefore}
   await ai.thread(event({op:"switch"},1));
   assert.equal(ai.data.question,"未发送");
   const oldId=ai.data.active;

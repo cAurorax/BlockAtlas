@@ -20,13 +20,17 @@
 flowchart TD
   Chat["会话请求"] --> Engine["conversations.engine"]
   Engine --> Tools["tools.assistant 按场景开放工具"]
-  Tools --> Guide["guide.tool → guide.indexer"]
+  Tools --> Policy["tools.capabilities 校验页面与引用范围"]
+  Policy --> Dispatch["tools.runtime 分派一批调用"]
+  Dispatch --> Reads["tools.lookups 缓存与查询"]
+  Reads --> Guide["guide.tool → guide.indexer"]
   Guide --> Model["命中步骤只供模型作答"]
   Engine --> Edits["conversations.edits 校验修改意图"]
-  Engine --> Search["recommendations.queries 校验查找请求"]
+  Dispatch --> Search["tools.recommendation_batch 生成检索计划"]
   Search --> Work["workbench.actions"]
   Edits --> Work
-  Work --> Cards["workbench.recommendations"]
+  Work --> Groups["workbench.assistant_search 按类型协调"]
+  Groups --> Cards["workbench.recommendations"]
   Cards --> Verify["mods 或 shaders 选择策略"]
   Verify --> Common["discovery 搜索 → ranking 排序"]
   Verify --> Catalog["resources 核验实际版本"]
@@ -34,7 +38,7 @@ flowchart TD
 ```
 
 - [会话引擎](../atlas/ai/conversations/engine.py)负责模型响应分流。[编辑校验](../atlas/ai/conversations/edits.py)将明确的序号绑定到本会话列表，检查添加、移除和否定用语。[响应校验](../atlas/ai/validation.py)允许一次格式重试。
-- [工具分派](../atlas/ai/tools/assistant.py)决定可用工具、调用次数和缓存。[工具协议](../atlas/ai/tools/protocol.py)负责声明简单工具、校验整批调用并配对返回值。
+- [场景权限](../atlas/ai/tools/capabilities.py)根据页面、引用和联网状态生成工具白名单。[工具协议](../atlas/ai/tools/protocol.py)解析参数并配对模型调用与返回值。[调度器](../atlas/ai/tools/runtime.py)处理分批、终止和重复调用。
 - [推荐包](../atlas/ai/recommendations/)只返回候选、理由和进度，不导入工作台、会话引擎或启动器。[工作台](../atlas/workbench/actions.py)管理当前账号、会话版本、草稿事务和一次性预览。
 
 ## 维护内部指南
@@ -61,6 +65,31 @@ flowchart TD
 
 [工具适配器](../atlas/ai/tools/guide/tool.py)负责查询长度、检索次数和错误提示。每轮最多三次不同查询，重复调用复用结果。进度只发操作标签。命中片段会传给配置的模型，前端不接收原始检索结果或指南来源字段。模型生成的答复仍会保存在会话里。指南中不要写入凭据或个人数据。
 
+## 组合调用与失败处理
+
+一次模型响应可以包含多项读取和一个明确的操作目标。下表说明同一批调用的执行顺序。
+
+| 同批调用 | 执行方式 |
+| --- | --- |
+| 搜索和查阅多个项目 | [读取模块](../atlas/ai/tools/lookups.py)按名称和参数去重，至多并发三次 Modrinth 搜索。先登记命中，再允许查阅对应项目。按调用顺序返回证据，单条网络错误仅返回简短提示 |
+| 读取启动参数和建议 JVM 参数 | 首次读取完成后把已过滤的配置交回模型，要求核对后再生成建议。玩家仍需勾选确认。发帖建议也先核对新读取的内容 |
+| 检查草稿和批量添加 | [意图校验](../atlas/ai/conversations/intent.py)只依据本轮玩家原话。明确要求批量加入才生成联合预览。纯查询误调批量工具时降为推荐 |
+| 同时推荐 Mod 和光影 | 分别检索和核验，合计最多十项。某类服务暂时异常时，保留另一类成功结果和失败提示，失败队列不前移。见[分页与偏好继承](AI_RECOMMENDATIONS.md) |
+| 换批和同类新搜索 | 优先继续原队列，将新词补入本次检索。网页和小程序的按钮与请求重试见[交互约定](AI_INTERACTIONS.md) |
+| 无权调用、操作意图冲突、一次多种写入 | 返回具体原因。推荐夹带的额外修改会被忽略。只有可纠正的格式错误才重试一次 |
+
+所有由聊天生成的草稿变更均先返回 `messages[-1][4].plan`。即使调用 `POST /api/pack/action` 时使用 `op=chat` 且省略 `context`，也必须另行通过 `POST /api/assistant/decision` 提交 `id` 和 `action=apply`。旧客户端需适配这一步。普通工作台按钮的显式操作保持原有行为。预览对账号、会话和草稿版本做校验，30 分钟内有效，放弃或重复确认不能生效。
+
+[每轮预算](../atlas/ai/conversations/budget.py)在模型传输层统一扣减，图片、规划、筛选及重试共用。每轮最多 12 次模型请求，单次最大输出 4096 Token，较低的自定义上限和识图上限继续生效。累计预算为 96000 个估算 Token，按 UTF-8 字节数除以三、每张图预留 1500 和每次完整输出上限计算。此值用于限制请求规模，实际用量看服务商返回值。历史消息和视觉提示的保留范围见[会话记忆](AI_MEMORY.md)。
+
+## 图片与组合查询
+
+[网页图片处理](../frontend/js/assistant/assistant-image.js)将发送画面限制在 896 像素长边，先调低 JPEG 质量，仍超过 384 KiB 时再降分辨率。上传、粘贴、网页截图、视频帧和裁剪共用这一步。上传文件上限 32 MiB，裁剪画面单独留在浏览器。服务端仍检查编码、格式和解码后的像素数。
+
+[工具分派](../atlas/ai/tools/assistant.py)在本轮缓存 `read_selection` 的结果。识图请求包含图片，后续模型调用只用识图文字。[组合查询](../atlas/ai/tools/recommendation_batch.py)先校验工具和参数，将 `search_web` 的有效关键词并入 `recommend`，避免重复搜索和累加推荐数量。图片推荐中夹带的修改调用不会执行。只将本轮画面描述交给筛选模型，原图和内部描述都不写入候选队列或历史消息。
+
+[无头浏览器测试](../tests/browser/ai/assistant.cjs)覆盖大图压缩、裁剪和图片推荐。[工具回归](../tests/integration/ai/verify_assistant.py)检查组合调用只识图一次、未改草稿、下一轮不携带原图与内部描述。
+
 ## 增改资源推荐
 
 | 修改目标 | 文件 | 需要保留的行为 |
@@ -77,9 +106,9 @@ flowchart TD
 
 同一账号、同一会话的 Mod 和光影各有一份候选队列。用户开启联网且该会话已有搜索记录时，模型可以调用 `next_batch`。参数 `kind` 可选 `mod` 或 `shader`，缺省使用最近一类。`count` 缺省沿用之前的数量，可用 `alternatives` 提供至多四个补充搜索词。网页和小程序的换批按钮通过 `context.next_batch` 指定类型，跳过意图识别。两条路径共用版本核验和卡片生成逻辑。
 
-未交给模型的候选先入队。达到展示数量后，已排好序但还没核验的备选排在队尾。队列用完再发起搜索，在截取 24 项以前排除该类型最近处理的至多 240 个标识。新主题替换同类队列。队列只写入[会话上下文](../atlas/ai/conversations/storage.py)，随成功回合提交。停止、失败或会话版本冲突不会消耗下一批，客户端拿不到完整队列。
+未交给模型的候选先入队。达到展示数量后，已排好序但还没核验的备选排在队尾。新增的筛选关键词优先检索，剩余数量不足时按词继续翻页。在截取 24 项以前排除该类型最近处理的至多 240 个标识。新主题替换同类队列。队列只写入[会话上下文](../atlas/ai/conversations/storage.py)，随成功回合提交。停止、失败或会话版本冲突不会消耗下一批，客户端拿不到完整队列。
 
-[等待与调用上限](../atlas/ai/limits.py)按模型网络读写等待计时。工具对话和图片分析为 90 秒，推荐筛选为 120 秒。筛选首次超时后会复用当前候选，精简资料再请求一次模型，可能产生额外用量。格式校验和超时共用一次重试机会。每次对话最多六轮工具调用、十二项不同查询，单项工具的独立限制仍然生效。流式接口空闲时每 15 秒发送一次 `waiting_seconds`，不写入历史。网页整轮等待上限为 8 分钟，可以随时停止。
+[等待与调用上限](../atlas/ai/limits.py)按模型网络读写等待计时。工具对话和图片分析为 90 秒，推荐筛选为 120 秒。筛选首次超时后会复用当前候选，精简资料再请求一次模型，可能产生额外用量。格式校验和超时共用一次重试机会。每轮问答最多六轮工具调用，单批最多十二项，去重后的读取总数上限为十二。连续重复已完成的读取时，最后一轮只接受文字答复。流式接口空闲时每 15 秒发送一次 `waiting_seconds`，不写入历史。服务端整轮时限为 5 分钟，超时后阻止迟到的结果写入。网页保留 8 分钟的连接保护，可以随时停止。
 
 ### 光影的两个标识
 
@@ -95,5 +124,7 @@ flowchart TD
 .\.venv\Scripts\python.exe -B -m tests.verify_all --only guide guide_ui assistant assistant_protocol game_chat online_search shader_chat shader_search_ui assistant_ui miniprogram vanilla_ui --jobs 3 --require-browser
 .\.venv\Scripts\python.exe -B -m tests.verify_all --only architecture web_modules api_contract docs unit --jobs 3
 ```
+
+[调度单测](../tests/unit/test_ai_dispatch.py)覆盖总预算、迟到提交、重复读取和部分失败。[集成测试](../tests/integration/ai/verify_assistant.py)覆盖图片误调修改、混合推荐和失败队列回滚。
 
 需要验证真实模型时，单独运行 `python -B -m tests.integration.ai.verify_guide_ui --opencode-go` 或 `python -B -m tests.integration.ai.verify_shader_search_ui --opencode-go`。两者都使用临时账号，通过本机 OpenCode Go 调用模型，会产生用量。光影测试还需要访问 Modrinth。

@@ -7,6 +7,7 @@ from fastapi import FastAPI, HTTPException
 from atlas.ai import settings as ai_settings
 from atlas.ai.conversations import storage as ai_conversations
 from atlas.ai.conversations import turns as chat_turns
+from atlas.ai.conversations.budget import turn_budget
 from atlas.ai.conversations.edits import SHADER_OPS
 from atlas.ai.conversations.engine import interpret_online
 from atlas.ai.recommendations.mods import select_mods
@@ -22,8 +23,9 @@ from atlas.resources import shaders
 from atlas.resources.providers import resolve_selection
 from backend.database.connection import Database
 
+from .assistant_search import run_search
 from .models import Action, Resource
-from .recommendations import card_sources, recommend, restore_pool, verify_shader_choice
+from .recommendations import card_sources, restore_pool, verify_shader_choice
 
 
 def _undo(s: dict) -> tuple[list, list]:
@@ -96,7 +98,7 @@ def _append_message(
     listed: bool,
     search_trace: list,
     agent: Assistant | None,
-    plan,
+    preview,
     b: Action,
 ) -> None:
     message = [question, reply or s["last"]]
@@ -109,12 +111,14 @@ def _append_message(
     meta = agent.meta if agent else {}
     if listed:
         meta["sources"] = card_sources(s["recommendations"])
-    if agent or listed:
+    if preview:
+        meta["plan"] = preview
+    if agent or listed or preview:
         if len(message) < 3:
             message.append("assistant")
         if len(message) < 4:
             message.append([])
-        if agent and isinstance(agent.ref, Resource) and agent.ref.kind == "mod" and not plan:
+        if agent and isinstance(agent.ref, Resource) and agent.ref.kind == "mod" and not preview:
             meta["reference"]["slug"] = agent.ref.slug
         if b.request_id:
             meta["turn"] = b.request_id
@@ -122,6 +126,7 @@ def _append_message(
     s["messages"] = (s["messages"] + [message])[-ai_conversations.CONTEXT_TURNS:]
 
 
+@turn_budget()
 def apply_action(app: FastAPI, db: Database, b: Action, u) -> dict:
     retry_value = (
         ai_conversations.chat_digest(b.value)
@@ -159,7 +164,7 @@ def apply_action(app: FastAPI, db: Database, b: Action, u) -> dict:
         ops = [(b.op, b.value)]
     if b.thread_id is not None and b.thread_id != s.get("thread_id", "main"):
         raise HTTPException(409, "当前会话已切换，请刷新")
-    cfg = agent = plan = None
+    cfg = agent = plan = preview = None
     # Resolve once per turn so images and chat always use the same account,
     # even when another tab changes the model while a message is in flight.
     if b.op in ("chat", "recommend"):
@@ -223,7 +228,7 @@ def apply_action(app: FastAPI, db: Database, b: Action, u) -> dict:
             agent
             and not b.context.online
             and any(
-                op in SEARCH_TOOLS or op in ("search_add", "add_shader")
+                op in SEARCH_TOOLS or op in ("recommend_both", "search_add", "add_shader")
                 or op in ("choose", "add")
                 and value not in cat
                 for op, value in ops
@@ -256,16 +261,10 @@ def apply_action(app: FastAPI, db: Database, b: Action, u) -> dict:
         if op == "reply":
             reply = value
             continue
-        if op in ("recommend", "recommend_shaders", "next_batch"):
+        if op in ("recommend", "recommend_shaders", "next_batch", "recommend_both"):
             if len(ops) != 1:
                 fail("请将推荐和改包分为两次发送")
-            if op == "next_batch" and agent:
-                agent.progress("换一批光影包" if value[0] == "shader" else "换一批 Mod", tool=op)
-            reply, listed = recommend(op, service.provider, cfg, b.value, value, cat, s, limit, search_trace)
-            if agent and not listed:
-                kind = s["_pools"]["last"]
-                if s["_pools"][kind]["remaining"]:
-                    agent.meta["more_candidates"] = kind
+            reply, listed = run_search(op, value, limit, service.provider, cfg, b.value, cat, s, search_trace, agent)
             continue
         if op == "choose" and (value in shown_shaders or b.op == "preview_add"):
             key, entry = verify_shader_choice(shown_shaders.get(value) if agent else None, b.context)
@@ -309,6 +308,7 @@ def apply_action(app: FastAPI, db: Database, b: Action, u) -> dict:
             check_current_pack=len(ops) == 1,
             trace=search_trace,
             batch=batch,
+            observation=agent.visual_observation() if agent else None,
         )
         no_match = "本轮没有找到有资料支持且兼容的 Mod。" + scope
         if not matches:
@@ -381,16 +381,15 @@ def apply_action(app: FastAPI, db: Database, b: Action, u) -> dict:
             s["history"] = pack_service.history_with(s, previous)
         if s.get("pins"):
             s["pins"] = {key: item for key, item in s["pins"].items() if key in mods}
-    # Explicit edits and legacy non-preview commands may change the live pack.
-    # Model answers and pending suggestions only append to their conversation.
-    write_pack = not is_turn or (agent is None and bool(ops) and not reply)
+    # No model-driven edit can bypass confirmation, even for context-free clients.
+    write_pack = not is_turn
     if not reply:
         s.update(mods=mods, locks=locks, last="；".join(changes) or "已符合要求")
     question = "预览加入 " + agent.ref.title if b.op == "preview_add" else b.value
-    if agent and not reply:
+    if is_turn and not reply:
         original = before_pack | conversation
         if changes:
-            agent.meta["plan"], plan = assistant_plans.preview(
+            preview, plan = assistant_plans.preview(
                 original, s, pending_cache, changes
             )
             reply = batch_notice + "请确认以下草稿修改。"
@@ -399,7 +398,7 @@ def apply_action(app: FastAPI, db: Database, b: Action, u) -> dict:
         s = original
         pending_cache = []
     if is_turn:
-        _append_message(s, question, reply, listed, search_trace, agent, plan, b)
+        _append_message(s, question, reply, listed, search_trace, agent, preview, b)
     with chat_turns.commit(), db.connect() as c:
         c.execute("BEGIN IMMEDIATE")
         if replay(c):

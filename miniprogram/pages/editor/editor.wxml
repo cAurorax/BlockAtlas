@@ -52,7 +52,7 @@
     <button class="ghost space" bindtap="choose" disabled="{{busy}}">
       <image class="slot" src="/assets/vanilla/painting.png"/>添加图片或视频
     </button>
-    <view class="hint">最多 9 个文件，单个不超过 50 MB，视频支持 MP4。</view>
+    <view class="hint">最多 9 个文件，单个不超过 50 MB，视频支持 MP4。大图和视频可能会压缩，请保留原件。</view>
   </view>
   <view class="card" wx:if="{{commit}}">
     <view class="name">{{commit.project}} · {{commit.branch}} · {{commit.version_name || 'v' + commit.rev}}</view>

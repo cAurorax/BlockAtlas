@@ -495,6 +495,25 @@
           "model_reply": { "ops": [["add", "jei"], ["lock", "sodium"]] },
           "actor": "alice",
           "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "chat", "value": "加上配方查询，锁定性能优化" } },
+          "then": {
+            "status": 200,
+            "expect": { "messages.-1.4.plan.state": "pending", "mods": ["sodium"], "locks": [] },
+            "contains": { "messages.-1.4.plan.mods.added": "jei", "messages.-1.4.plan.locks.added": "sodium" }
+          },
+          "capture": { "assistant_plan": "messages.-1.4.plan.id" }
+        },
+        {
+          "id": "US-010.A9",
+          "scenario": "确认 A2 的修改预览后才应用到草稿",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/assistant/decision", "json": { "action": "apply", "id": "{assistant_plan}" } },
+          "then": { "status": 200, "expect": { "state": "applied" } }
+        },
+        {
+          "id": "US-010.A10",
+          "scenario": "重新读取草稿可见已加入和已锁定的组件",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/pack" },
           "then": { "status": 200, "contains": { "mods": "jei", "locks": "sodium" } }
         },
         {

@@ -122,8 +122,10 @@ body.rail-open #assistant-root {display:none!important}
 #assistant-window .bc-trace small {font-size:12px;color:var(--muted)}
 #assistant-window .bc-trace.bc-live>div:last-child {border-color:var(--line-strong)}
 #assistant-window .bc-answer ol {display:grid;gap:8px;list-style:none;margin:0;padding:0;width:100%}
-#assistant-window .bc-answer li {padding:10px;background:var(--well);border:1px solid var(--line);border-radius:4px}
+#assistant-window .bc-answer li {min-width:0;padding:10px;background:var(--well);border:1px solid var(--line);border-radius:4px}
 #assistant-window .bc-answer li strong {display:flex;align-items:center;gap:6px}
+#assistant-window .bc-search-notice {white-space:pre-line}
+#assistant-window .bc-answer :is(.bc-line,.bc-terms) {max-width:100%;overflow-wrap:anywhere}
 #assistant-window .bc-answer p {margin:5px 0;font-size:14px;white-space:pre-wrap}
 #assistant-window .orb-mod-link {min-width:0;overflow-wrap:anywhere;color:var(--green-bright);text-decoration:underline;text-underline-offset:3px}
 #assistant-window .orb-mod-link:is(:hover,:focus-visible) {color:var(--ink)}
@@ -185,6 +187,7 @@ body.rail-open #assistant-root {display:none!important}
 #assistant-window :is(.orb-chip,.orb-wiki-chip) b {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 #assistant-window .orb-chip img.orb-thumb {width:auto;max-width:85px;height:32px;object-fit:contain;border-radius:2px}
 #assistant-window .orb-chip:has(#orb-crop) img.orb-thumb {height:46px}
+#assistant-window .orb-image-size {display:block;font-size:11px;color:var(--ink-soft);overflow-wrap:anywhere}
 #assistant-window :is(.orb-chip,.orb-wiki-chip) button {padding:1px;min-height:0;background:none;border:0}
 #assistant-window .orb-chip #orb-crop {color:var(--green-bright);font-size:12px}
 /* Fixed tracks keep the target under the pointer throughout a click. */

@@ -41,11 +41,14 @@ const {launchBrowser} = require('../runtime.cjs');
       img.src = url;
       await img.decode();
       const ctx = document.createElement('canvas').getContext('2d');
-      ctx.drawImage(img, left, top, 1, 1, 0, 0, 1, 1);
+      // The transmitted preview is compressed. Map viewport coordinates to image pixels.
+      ctx.drawImage(img, Math.floor(left*img.width/innerWidth), Math.floor(top*img.height/innerHeight),
+        1, 1, 0, 0, 1, 1);
       return [img.width, img.height, ...ctx.getImageData(0,0,1,1).data.slice(0,3)];
     }, [src,x,y]);
     const first = await shot(brand + ' .vx-brand-cube');
-    assert.deepEqual((await sample(first, 60, 40)).slice(0,2), [1366,840]);
+    assert.deepEqual((await sample(first, 60, 40)).slice(0,2), [896,Math.round(840*896/1366)]);
+    assert.ok(Buffer.from(first.split(',')[1],'base64').length <= 384*1024);
     if (process.env.ATLAS_UI_EVIDENCE) {
       require('node:fs').writeFileSync(require('node:path').join(process.env.ATLAS_UI_EVIDENCE,'web-shot.jpg'),
         Buffer.from(first.split(',')[1],'base64'));

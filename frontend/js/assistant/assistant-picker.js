@@ -1,5 +1,6 @@
 // Page capture is opt-in via the player brand. Other targets remain scoped to their own content.
 import {pageSnapshot} from './page-snapshot.js';
+import {canvasImage, encodeUpload} from './assistant-image.js';
 
 import {startTextDrag} from './assistant-text.js';
 import {pickLogLines} from '../launch/launch-log.js';
@@ -99,25 +100,13 @@ export function resourceSelection(el,state,quote=''){
     icon:shader?'shaders':'mod',thumb:(el.querySelector('.mp-hero img')||el.querySelector('img:not(.mc-item)'))?.getAttribute('src')};
 }
 
-function canvasImage(source,w,h,box){
-  const [x,y,r,b]=box||[0,0,1,1];
-  const width=Math.round((r-x)*w), height=Math.round((b-y)*h);
-  if(Math.min(width,height)<6)throw Error('画面还未就绪，或选区太小。');
-  const canvas=document.createElement('canvas');
-  const scale=Math.min(1,1600/Math.max(width,height));
-  canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
-  const ctx=canvas.getContext('2d');
-  // drawImage(video) samples the decoded frame, independent of controls, poster,
-  // DOM overlays, pause badges, CSS filters and screen scale.
-  ctx.drawImage(source,Math.round(x*w),Math.round(y*h),width,height,0,0,canvas.width,canvas.height);
-  return canvas;
-}
 function attachment(original,second,video){
   const frame=second!==undefined;
   const label=frame?clock(second)+' · 原始帧':'图片';
-  const data={kind:frame?'frame':'image',image:original.toDataURL('image/jpeg',.92)};
+  const {image,sizeLabel}=encodeUpload(original);
+  const data={kind:frame?'frame':'image',image};
   if(frame)data.second=Math.round(second*1000)/1000;
-  return {label,data,original,video,thumb:data.image,icon:frame?'video':'shot'};
+  return {label,data,original,video,thumb:image,sizeLabel,icon:frame?'video':'shot'};
 }
 export async function capture(source){
   if(source instanceof HTMLVideoElement){
@@ -142,8 +131,8 @@ export async function capture(source){
     await source.decode();
     return attachment(canvasImage(source,source.naturalWidth,source.naturalHeight));
   }
-  if(!source||!/^image\/(png|jpeg|webp)$/.test(source.type)||source.size>8*1024*1024)
-    throw Error('请选择 8 MB 内的 JPG、PNG 或 WebP 图片。');
+  if(!source||!/^image\/(png|jpeg|webp)$/.test(source.type)||source.size>32*1024*1024)
+    throw Error('请选择 32 MB 内的 JPG、PNG 或 WebP 图片。');
   const bitmap=await createImageBitmap(source);
   try{return attachment(canvasImage(bitmap,bitmap.width,bitmap.height))}
   finally{bitmap.close()}

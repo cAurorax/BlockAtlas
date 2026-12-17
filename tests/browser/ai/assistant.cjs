@@ -307,7 +307,7 @@ async function test(p){
   console.log('PASS delayed quick add after leaving the library, retained workbench filter.');
   await click('#orb-pick');
   await click('[data-op=remove][data-k=sodium]');
-  const row=await send('帮我改包');
+  const row=await send('帮我改包，加入 AppleSkin');
   assert.equal(row.context.reference.slug,'sodium');
   assert.equal(row.context.page.name,'bench');
   assert.ok((await pack()).mods.includes('sodium'));
@@ -434,12 +434,12 @@ async function test(p){
   await open();await click('#orb-pick');await click('.vt-big-play');
   await wait('#orb-crop');
   assert.ok(await video.evaluate(v=>v.paused));
-  const check=await video.evaluate(v=>{
+  const check=await video.evaluate(async v=>{
     const c=document.createElement('canvas'),w=v.videoWidth,h=v.videoHeight,k=Math.min(1,1600/Math.max(w,h));
     c.width=Math.round(w*k);c.height=Math.round(h*k);
     c.getContext('2d').drawImage(v,0,0,w,h,0,0,c.width,c.height);
-    const clean=c.toDataURL('image/jpeg',.92);
-    const equal=clean===document.querySelector('.orb-thumb').src;
+    const {encodeUpload}=await import(document.querySelector('script[src$="/js/app.js"]').src.replace('/app.js','/assistant/assistant-image.js'));
+    const equal=encodeUpload(c).image===document.querySelector('.orb-thumb').src;
     document.querySelector('#overlay-probe').remove();
     return {equal,width:c.width,height:c.height,time:v.currentTime};
   });
@@ -478,6 +478,45 @@ async function test(p){
   const photo=await send('');
   assert.equal(photo.context.reference.kind,'image');
   assert.match(photo.value,/分析这张图片/);
+  // Synthetic noisy PNG above the old 8 MiB limit. No user files are read.
+  const sourceBytes=await p.evaluate(async()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=2100;canvas.height=1700;
+    const ctx=canvas.getContext('2d'), pixels=ctx.createImageData(canvas.width,canvas.height);
+    for(let offset=0;offset<pixels.data.length;offset+=65536)
+      crypto.getRandomValues(pixels.data.subarray(offset,offset+65536));
+    for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=255;
+    ctx.putImageData(pixels,0,0);
+    const file=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    const transfer=new DataTransfer();
+    transfer.items.add(new File([file],'large.png',{type:'image/png'}));
+    const control=document.querySelector('#orb-file');
+    control.files=transfer.files;
+    control.dispatchEvent(new Event('change'));
+    return file.size;
+  });
+  assert(sourceBytes>8*1024*1024);
+  await wait('.orb-image-size');
+  const uploadSize=await p.innerText('.orb-image-size');
+  const wasOnline=(await p.getAttribute('#orb-network','aria-pressed'))==='true';
+  if(!wasOnline)await click('#orb-network');
+  const similar=await send('看看有没有类似的mod');
+  const encoded=similar.context.reference.image;
+  const bytes=Buffer.from(encoded.split(',')[1],'base64').length;
+  assert(bytes<=384*1024);
+  const dimensionsSent=await p.evaluate(async data=>{
+    const img=new Image();img.src=data;await img.decode();return [img.width,img.height];
+  },encoded);
+  assert(Math.max(...dimensionsSent)<=896);
+  assert.equal(uploadSize,dimensionsSent.join(' × ')+' · '+Math.ceil(bytes/1024)+' KB');
+  const afterPhoto=await pack();
+  assert.equal(afterPhoto.recommendations[0].slug,'jei');
+  assert.deepEqual(new Set(afterPhoto.search_terms),new Set(['recipe','crafting']));
+  assert(!JSON.stringify(afterPhoto).includes('data:image'));
+  assert.equal(afterPhoto.messages.at(-1)[3].filter(x=>x.tool==='read_frame').length,1);
+  console.log('PASS image recommendation and compression',sourceBytes,bytes,uploadSize);
+  await require('./assistant-turns.cjs')(p,{pack,send});
+  if(!wasOnline)await click('#orb-network');
   await click('#orb-pick');
   await p.keyboard.press('Tab');await p.keyboard.press('Enter');
   await wait('#orb-reference');

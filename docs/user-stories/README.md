@@ -42,7 +42,7 @@ $python = '.\.venv\Scripts\python.exe'
 | `capture` | 从响应提取字段，后续条件可复用。字段路径中的数字代表列表下标 |
 | `model_reply` | 固定模型返回，`null` 模拟未启用。保留业务校验和数据库操作，不调用真实模型 |
 
-`US-010.A2` 通过 `/api/pack/action` 验证给定模型操作后加入和锁定组件的结果。玩家端的流式对话、修改预览与确认由 [verify_assistant_ui](../../tests/integration/ai/verify_assistant_ui.py) 另行覆盖。两类测试使用的入口不同。
+`US-010.A2` 通过 `/api/pack/action` 验证模型生成的加入与锁定预览，并检查确认前草稿保持原样。随后按顺序执行 A9 确认、A10 重新读取草稿，最后由 A3 验证锁定保护。玩家端的流式对话、修改预览与确认由 [verify_assistant_ui](../../tests/integration/ai/verify_assistant_ui.py) 另行覆盖。两类测试使用的入口不同。
 
 ## 修改故事
 

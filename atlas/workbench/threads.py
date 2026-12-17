@@ -14,8 +14,10 @@ from pydantic import BaseModel, Field
 
 from atlas.ai import settings as ai_settings
 from atlas.ai import usage as ai_usage
+from atlas.ai.conversations import budget
 from atlas.ai.conversations import storage as threads
 from atlas.ai.conversations import turns as chat_turns
+from atlas.ai.limits import TURN_SECONDS
 from backend.auth.security import now
 
 from .models import Context, Frame, GameState
@@ -165,6 +167,7 @@ def install(app, db, current, action, action_type):
         loop = asyncio.get_running_loop()
         events = asyncio.Queue()
         control = chat_turns.TurnControl()
+        deadline = monotonic() + TURN_SECONDS
         key = (u["id"], b.thread_id, b.request_id)
         with registry_lock:
             if key in registry:
@@ -218,6 +221,8 @@ def install(app, db, current, action, action_type):
                     except asyncio.TimeoutError:
                         if control.stopped.is_set():
                             event = {"stopped": True}
+                        elif monotonic() >= deadline and control.stop():
+                            event = {"error": budget.TIMEOUT_MESSAGE}
                         elif monotonic() - last_ping >= STREAM_HEARTBEAT_SECONDS:
                             # Keep the local gateway connected during non-streaming ranking.
                             # A heartbeat is transient and never enters conversation history.

@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 
 from atlas.ai import usage as ai_usage
+from atlas.ai.conversations import budget
 from atlas.ai.conversations import turns as chat_turns
 
 from . import registry as providers
@@ -103,9 +104,8 @@ def request_message(cfg, payload, timeout=30):
             payload.setdefault("stream_options", {"include_usage": True})
     opts = cfg.options
     headers = {"Content-Type": "application/json", **providers.auth_headers(cfg.url, cfg.key, opts.auth_type)}
-    req = urllib.request.Request(
-        cfg.url, data=json.dumps({**payload, **opts.extra_body, "model": cfg.model}).encode(), headers=headers
-    )
+    body, timeout = budget.reserve({**payload, **opts.extra_body, "model": cfg.model}, timeout)
+    req = urllib.request.Request(cfg.url, data=json.dumps(body).encode(), headers=headers)
     with ai_usage.measure(cfg) as usage:
         return _send_message(req, timeout, emit, opts, usage)
 

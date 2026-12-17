@@ -14,8 +14,11 @@ from fastapi import HTTPException
 
 from backend.database.migrations import schema
 
-CONTEXT_TURNS = 10
-CONTEXT_FIELDS = ("recommendations", "recommendation", "search_terms", "search_notice", "_pools")
+from . import memory
+
+CONTEXT_TURNS = memory.HISTORY_TURNS
+_INTERNAL_FIELDS = ("_pools", "_memory")
+CONTEXT_FIELDS = ("recommendations", "recommendation", "search_terms", "search_notice", *_INTERNAL_FIELDS)
 CHAT_FIELDS = frozenset((*CONTEXT_FIELDS, "thread_id", "thread_title", "messages"))
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ai_conversations(
@@ -184,7 +187,8 @@ def load(c, uid, tid=None, *, internal=False):
         raise HTTPException(404, "会话已删除")
     state = json.loads(row[0])
     if not internal:
-        state.pop("_pools", None)
+        for key in _INTERNAL_FIELDS:
+            state.pop(key, None)
     window = _page(c, uid, tid, None, CONTEXT_TURNS)
     state.update(thread_id=tid, messages=[row["message"] for row in window["items"]])
     if row[1]:
@@ -202,6 +206,7 @@ def check_version(c, uid, tid, revision):
 def append(c, uid, state, revision):
     tid = state["thread_id"]
     check_version(c, uid, tid, revision)
+    memory.remember(state)
     context = {key: state[key] for key in CONTEXT_FIELDS if key in state}
     c.execute("""UPDATE ai_conversations SET context=?,title=?,revision=revision+1,touched=?
                  WHERE uid=? AND tid=?""", (json.dumps(context), title(state), time.time_ns(), uid, tid))

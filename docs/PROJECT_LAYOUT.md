@@ -65,8 +65,9 @@ BlockAtlas/
 | `atlas/pack_*.py`、`atlas/workbench_*.py` | [packs](../atlas/packs/) 管理草稿、项目、合并和导出。[workbench](../atlas/workbench/) 处理页面请求和会话。例如 `atlas.pack_service` 改为 `atlas.packs.service` |
 | `atlas/resources.py`、`atlas/providers.py` | [resources/releases.py](../atlas/resources/releases.py) 选择可用版本，同目录管理上游目录、缓存、光影及 `sources.json` |
 | `atlas/ai_*.py`、`atlas/assistant*.py`、`atlas/vanilla_wiki/` | [ai](../atlas/ai/) 下的 providers、conversations、tools 分别处理模型接入、对话、工具调用。[wiki](../atlas/wiki/) 管理可选知识库 |
+| 工坊助手的工具与会话 | [工具调度](ASSISTANT_TOOLS.md)分离场景权限、调用协议、只读查询和推荐计划。[会话层](../atlas/ai/conversations/)管理预算、记忆、意图和持久化 |
 | `atlas/ai/tools/guide.py` 与相邻 Markdown | [guide 包](../atlas/ai/tools/guide/) 保留 `lookup` 入口。检索和模型调用分开维护，见[内部指南](ASSISTANT_TOOLS.md#维护内部指南) |
-| `atlas/resources/recommendations.py` | 选择逻辑迁入 [ai/recommendations](../atlas/ai/recommendations/)，从 `mods`、`shaders` 分别导入 `select_mods`、`select_shaders`。会话展示由 [workbench/recommendations.py](../atlas/workbench/recommendations.py) 管理 |
+| `atlas/resources/recommendations.py` | 选择逻辑迁入 [ai/recommendations](../atlas/ai/recommendations/)，从 `mods`、`shaders` 分别导入 `select_mods`、`select_shaders`。[多类查询协调](../atlas/workbench/assistant_search.py)分别暂存候选队列，[卡片生成](../atlas/workbench/recommendations.py)管理展示字段 |
 | `atlas/launch/downloads.py` | [downloads 包](../atlas/launch/downloads/) 保留 `download_runtime` 入口。见[安装与索引更新](GAME_LAUNCH.md#重装与索引更新) |
 | `atlas/post_links.py`、`atlas/chat.py`、`atlas/reports.py` | [social](../atlas/social/) 关联帖子和版本，[chat](../atlas/chat/) 管理玩家聊天与分享，[admin](../atlas/admin/) 处理举报和监控 |
 | `atlas/launcher.py`、`atlas/log_analysis.py` | 直接导入 [atlas.launch](../atlas/launch/) 和 [atlas.launch.log_analysis](../atlas/launch/log_analysis.py)，旧转发模块已移除 |

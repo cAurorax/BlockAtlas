@@ -3,6 +3,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from threading import Event, Lock
 
+from . import budget
+
 
 class TurnStopped(Exception):
     pass
@@ -28,6 +30,7 @@ def check():
     control = active.get()
     if control and control.stopped.is_set():
         raise TurnStopped()
+    budget.check()
 
 
 @contextmanager
@@ -35,6 +38,7 @@ def commit():
     """Acknowledge stop before the write, or report that it already finished."""
     control = active.get()
     if not control:
+        check()
         yield
         return
     with control.lock:

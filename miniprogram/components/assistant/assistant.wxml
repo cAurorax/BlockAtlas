@@ -63,18 +63,21 @@
             <view wx:for="{{turn.steps}}" wx:key="id" class="step">{{item.label}}<view class="muted">{{item.details}}</view></view>
           </block>
           <block wx:if="{{turn.choices.length}}">
-            <view class="muted">已筛选 {{turn.choices.length}} 项 · {{turn.choices[0].kind === 'shader' ? 'Iris' : 'Fabric'}} 1.20.1</view>
-            <view class="comment" wx:for="{{turn.choices}}" wx:key="slug">
+            <view class="muted">已筛选 {{turn.choices.length}} 项 · {{turn.loaders}} 1.20.1</view>
+            <view class="muted" wx:if="{{turn.searchNotice}}">{{turn.searchNotice}}</view>
+            <view class="comment" wx:for="{{turn.choices}}" wx:key="key">
               <view class="row between">
-                <view class="grow name">{{item.title}}</view>
+                <view class="grow name">{{index+1}}. {{item.title}}</view>
                 <button class="small" bindtap="add" data-kind="{{item.kind}}" data-slug="{{item.slug}}" data-title="{{item.title}}" disabled="{{busy||loading||item.added}}">{{item.added?'已加入':'预览加入'}}</button>
               </view>
-              <view class="muted">{{item.reason}}</view>
+              <view class="muted">{{item.kind==='shader'?'光影包':'Mod'}} · {{item.reason}}</view>
             </view>
           </block>
           <text wx:else selectable>{{turn.answer}}</text>
-          <button wx:if="{{turn.choices.length || (turn.meta.more_candidates && turnIndex===messages.length-1)}}"
-            class="small ghost" bindtap="nextBatch" data-kind="{{turn.choices.length ? turn.choices[0].kind : turn.meta.more_candidates}}" disabled="{{busy||loading}}">换一批</button>
+          <view wx:if="{{turn.batches.length}}" class="lab-actions">
+            <button wx:for="{{turn.batches}}" wx:key="kind" class="small ghost" bindtap="nextBatch"
+              data-kind="{{item.kind}}" disabled="{{busy||loading}}">{{item.label}}</button>
+          </view>
           <view wx:if="{{turn.meta.jvm.length}}" class="reply-jvm">
             <text wx:for="{{turn.meta.jvm}}" wx:key="*this" selectable>{{item}}</text>
             <view class="muted">在电脑端确认添加启动参数</view>

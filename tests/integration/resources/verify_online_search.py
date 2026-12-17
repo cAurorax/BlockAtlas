@@ -204,16 +204,31 @@ with tempfile.TemporaryDirectory() as tmp:
     assert local_chat.status_code == 409, local_chat.text
     assert len(fake.search_calls) == search_count_before
 
-    # Test model-driven search_add via another user
+    # Asking for a shader cannot authorize a Mod search. A loader Mod is a distinct request.
     bob = TestClient(app)
     assert bob.post("/api/auth/login", json={"username": "bob", "password": "Bob12345!"}).is_success
     with patch.dict(os.environ,DEEPSEEK_MODEL="fixture",DEEPSEEK_API_KEY="fixture",GEMINI_MODEL=""), patch.object(
         ai_settings, "request_chat", side_effect=['{"ops":[["search_add","iris"]]}',
             '{"matches":[{"slug":"demo-iris","reason":"Shader loader"}]}']):
-        chat_online = bob.post("/api/pack/action", json={"op": "chat", "value": "加上光影"})
+        chat_online = bob.post("/api/pack/action", json={"op": "chat", "value": "加上光影加载器 Mod"})
     assert chat_online.status_code == 200, chat_online.text
-    assert "demo-iris" in chat_online.json()["mods"]
-    assert "联网匹配并加入 Demo Iris Shaders" in chat_online.json()["last"]
+    with patch.dict(os.environ, DEEPSEEK_MODEL="fixture", DEEPSEEK_API_KEY="fixture", GEMINI_MODEL=""), patch.object(
+        ai_settings, "request_chat", return_value='{"ops":[["search_add","iris"]]}'
+    ):
+        searches = len(fake.search_calls)
+        denied = bob.post("/api/pack/action", json={"op": "chat", "value": "加上光影"})
+        assert denied.status_code == 422 and len(fake.search_calls) == searches
+    def confirm(response):
+        preview = response.json()
+        plan = preview["messages"][-1][4]["plan"]
+        assert plan["state"] == "pending"
+        assert not set(plan["mods"]["added"]) & set(preview["mods"])
+        assert bob.post("/api/assistant/decision", json={"id": plan["id"], "action": "apply"}).is_success
+        return bob.get("/api/pack").json()
+
+    applied = confirm(chat_online)
+    assert "demo-iris" in applied["mods"]
+    assert "联网匹配并加入 Demo Iris Shaders" in applied["last"]
 
     # The model may omit its optional count or return its default. Never
     # confuse a version, a player's hardware, or an ordinal with a list size.
@@ -284,9 +299,10 @@ with tempfile.TemporaryDirectory() as tmp:
         added = action("chat", request_text + "并加入")
         assert added.is_success, added.text
         assert selected_slugs == ["demo-minimap"] * 3
-        assert "demo-minimap" in added.json()["mods"] and "demo-core-lib" in added.json()["mods"]
-        assert "world-atlas" not in added.json()["mods"]
-        assert "仅提供小地图" in added.json()["last"]
+        applied = confirm(added)
+        assert "demo-minimap" in applied["mods"] and "demo-core-lib" in applied["mods"]
+        assert "world-atlas" not in applied["mods"]
+        assert "仅提供小地图" in applied["last"]
 
     # If the model ranks a conflicting or beta-only project first, try its next match.
     from fastapi import HTTPException
@@ -364,9 +380,11 @@ with tempfile.TemporaryDirectory() as tmp:
         followup = action("chat", "第二个有什么优势？").json()
         assert followup["recommendations"] == suggested["recommendations"] and followup["mods"] == before["mods"]
         payload = {"op":"chat","value":"把第二个加进去","request_id":"same-turn"}
-        applied = bob.post("/api/pack/action",json=payload).json()
+        pending = bob.post("/api/pack/action", json=payload)
+        assert bob.post("/api/pack/action", json=payload).json() == pending.json()
+        applied = confirm(pending)
         assert applied["mods"] == before["mods"] + ["jei"]
-        assert bob.post("/api/pack/action",json=payload).json() == applied
+        assert bob.post("/api/pack/action",json=payload).json()["mods"] == applied["mods"]
         assert action("undo", "").json()["mods"] == before["mods"]
         assert bob.post("/api/pack/action",json=payload).json()["mods"] == before["mods"]
         assert model.call_count == 4

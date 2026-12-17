@@ -105,7 +105,9 @@ with tempfile.TemporaryDirectory() as directory:
             return_value=json.dumps({"ops": [["add", "jei"], ["lock", "sodium"]]}),
         ),
     ):
-        ok(a.post("/api/pack/action", json=dict(op="chat", value="加上配方查询，锁定性能优化")))
+        pending = ok(a.post("/api/pack/action", json=dict(op="chat", value="加上配方查询，锁定性能优化")))
+        assert "jei" not in pending["mods"]
+        ok(a.post("/api/assistant/decision", json={"action": "apply", "id": pending["messages"][-1][4]["plan"]["id"]}))
     assert a.post("/api/pack/action", json=dict(op="remove", value="fabric-api")).status_code == 422
     assert "jei" not in ok(b.get("/api/pack"))["mods"]
     code = ok(a.post("/api/pack/export"))["url"]

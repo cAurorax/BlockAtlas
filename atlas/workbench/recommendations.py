@@ -1,5 +1,6 @@
 """Map ranked releases to conversation cards and recheck a pinned shader on preview."""
 
+from atlas.ai.conversations import memory
 from atlas.ai.recommendations.mods import select_mods
 from atlas.ai.recommendations.queries import search_term
 from atlas.ai.recommendations.shaders import select_shaders
@@ -32,13 +33,17 @@ def restore_pool(state):
     }
 
 
-def recommend(op, provider, cfg, request, terms, catalog, state, limit, trace):
+def recommend(op, provider, cfg, request, terms, catalog, state, limit, trace, *, observation=None):
     pools = state.setdefault("_pools", {})
     if op == "next_batch":
         kind, extra = terms
         pool = pools[kind]
         terms = list(dict.fromkeys([*extra, *pool["terms"]]))
-        request = f"原始需求：{pool['request']}\n本次追问：{request}"
+        preferences = pool.setdefault("preferences", {})
+        memory.update_preferences(preferences, request)
+        labels = "、".join(preferences.values())
+        refinement = f"\n后续偏好：{labels}" if labels else ""
+        request = f"原始需求：{pool['request']}{refinement}\n本次追问：{request}"
     else:
         kind = "shader" if op == "recommend_shaders" else "mod"
         pool = pools[kind] = {"request": request, "remaining": [], "seen": [], "terms": []}
@@ -46,15 +51,20 @@ def recommend(op, provider, cfg, request, terms, catalog, state, limit, trace):
     pool["limit"] = limit
     searched = []
     if kind == "shader":
-        matches, scope = select_shaders(cfg, request, terms, state, limit, searched=searched, trace=trace, pool=pool)
+        matches, scope = select_shaders(
+            cfg, request, terms, state, limit, searched=searched, trace=trace, pool=pool, observation=observation
+        )
         empty = "没找到符合要求且适配 Iris 和 1.20.1 的正式版光影包。请换个关键词或放宽条件。"
     else:
         matches, scope = select_mods(
-            provider, cfg, request, terms, catalog, state, limit, searched=searched, trace=trace, pool=pool
+            provider, cfg, request, terms, catalog, state, limit, searched=searched, trace=trace, pool=pool,
+            observation=observation,
         )
         empty = "本轮没有找到有资料支持且兼容的 Mod。"
     if pool["remaining"]:
         scope += f"还有 {len(pool['remaining'])} 个候选待核验。"
+    elif pool.get("has_more") and not matches:
+        scope += "可以换一批继续检索。"
     elif op == "next_batch" and not matches:
         empty = "这组条件下暂时没有更多可用项目，可以换个玩法或风格继续找。"
     return _show_recommendations(state, scope, searched, matches, empty + scope)

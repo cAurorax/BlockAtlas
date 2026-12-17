@@ -61,7 +61,7 @@ NEXT_TOOL = {
                 "kind": {"type": "string", "enum": ["mod", "shader"], "description": "省略则沿用最近一次推荐类型"},
                 "count": {"type": "integer", "minimum": 1, "maximum": 10},
                 "alternatives": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_ALTERNATIVES,
-                                 "description": "剩余候选用完后用于扩大搜索的英文关键词"},
+                                 "description": "追问新增偏好时立即检索的英文关键词。仅换一批时省略，沿用上次搜索。"},
             },
             "additionalProperties": False,
         },

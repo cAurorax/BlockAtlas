@@ -55,7 +55,7 @@ export function createPostEditor({ visibility, refreshPostList, refreshMyPostCou
         </div>
         <label for="post-files" id="post-dropzone" class="drop-zone">
           <span>${item('shot', 22)}添加图片或视频</span>
-          <span class="hint">可拖放或粘贴，最多 9 个文件，每个不超过 50 MB</span>
+          <span class="hint">可拖放或粘贴，最多 9 个文件，每个不超过 50 MB。大图和视频可能会压缩，请保留原件。</span>
           <input id="post-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" multiple>
         </label>
         <div id="previews" class="preview-list"></div><p class="hint" role="status" id="upload-status"></p>

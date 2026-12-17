@@ -44,7 +44,7 @@ class ModProvider(ABC):
         return self.known_availability(slug)
 
     @abstractmethod
-    def search(self, query: str, limit: int = 8) -> list[dict]:
+    def search(self, query: str, limit: int = 8, *, offset: int = 0) -> list[dict]:
         """Search compatible client mods from the external repository."""
 
     def discover(self, category: str = "", limit: int = 12) -> tuple[list[dict], int]:
@@ -240,11 +240,11 @@ class ModrinthProvider(ModProvider):
         total_hits = int(data.get("total_hits") or len(items))
         return items, total_hits
 
-    def search(self, query: str, limit: int = 8, category: str = "") -> list[dict]:
+    def search(self, query: str, limit: int = 8, category: str = "", *, offset: int = 0) -> list[dict]:
         translated = self.normalize_query(query)
         if not translated:
             return []
-        items, _ = self._query_modrinth(translated, limit, category=category, index="relevance")
+        items, _ = self._query_modrinth(translated, limit, category=category, index="relevance", offset=offset)
         return items
 
     def discover(self, category: str = "", limit: int = 12) -> tuple[list[dict], int]:

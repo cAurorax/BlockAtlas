@@ -45,9 +45,18 @@ with tempfile.TemporaryDirectory() as tmp:
         return client.get("/api/pack").json()
 
     def chat(text, status=200, request_id=None):
+        before = state()
         response = client.post("/api/pack/action", json={"op": "chat", "value": text, "request_id": request_id})
         assert response.status_code == status, response.text
-        return response.json()
+        data = response.json()
+        if status != 200:
+            return data
+        message = data["messages"][-1]
+        plan = message[4].get("plan") if len(message) > 4 else None
+        if plan and plan["state"] == "pending":
+            assert all(data[k] == before[k] for k in ("mods", "shaders", "locks", "history"))
+            assert client.post("/api/assistant/decision", json={"id": plan["id"], "action": "apply"}).is_success
+        return state()
 
     with patch.object(ai_settings, "player_config", return_value=cfg), \
             patch.object(shaders, "_api", side_effect=modrinth), \
@@ -76,7 +85,7 @@ with tempfile.TemporaryDirectory() as tmp:
         added = chat(command, request_id="first")
         assert added["shaders"] == [key] and added["shader_pins"][key]["project_slug"] == "forest-pack"
         assert {"iris", "jei", "sodium"} <= set(added["mods"]) and added["locks"] == ["sodium"]
-        assert added["messages"][-1][1] == added["last"] and "Forest Shaders" in added["last"]
+        assert added["messages"][-1][4]["plan"]["state"] == "applied" and "Forest Shaders" in added["last"]
         assert chat(command, request_id="first") == added
         assert len(chat("加入光影包 proj123")["history"]) == 1
         before = state()

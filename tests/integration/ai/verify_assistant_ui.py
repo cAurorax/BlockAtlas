@@ -10,6 +10,7 @@ def fixture(app):
     base(app)
     from atlas.ai import settings as ai_settings
     from atlas.ai import vision
+    from atlas.resources import shaders
     # Exercise the same model for image input without sending samples off-device.
     original = ai_settings.player_config
     def multimodal(db, kind, uid, **options):
@@ -20,6 +21,26 @@ def fixture(app):
     vision.model = lambda frame, question, catalog, cfg: ("画面线索", [], [])
     provider = app.state.catalog_service.provider
     provider.project_info = lambda slug: {"slug": slug, "title": "JEI", "body": "Recipe browser\n\nCrafting table instructions\n\nExtra information"}
+    with app.state.db.connect() as c:
+        catalog = app.state.catalog_service.list_cached(c)
+    catalog.setdefault("iris", {
+        "slug": "iris", "id": "s5eFLITc", "title": "Iris", "version": "1.7.6", "required": ["sodium"], "conflicts": []
+    })
+    provider.resolve_release = lambda slug, *args, **kwargs: [catalog[slug]]
+
+    def shader_api(path):
+        shader = {"id": "dawn", "slug": "dawn-pack", "title": "Dawn", "project_type": "shader"}
+        if path.startswith("search?"):
+            return {"hits": [{**shader, "project_id": shader["id"]}]}
+        if path == "project/dawn":
+            return shader
+        assert path.startswith("project/dawn/version?")
+        return [{"id": "ver1", "version_number": "1", "version_type": "release",
+                 "loaders": ["iris"], "game_versions": ["1.20.1"],
+                 "files": [{"filename": "dawn.zip", "size": 1000, "url": "https://cdn.modrinth.com/dawn.zip",
+                            "hashes": {"sha1": "1" * 40, "sha512": "a" * 128}}]}]
+
+    shaders._api = shader_api
 
     def invoke(cfg, body, **kwargs):
         user = json.loads(body["messages"][1]["content"])
@@ -36,6 +57,12 @@ def fixture(app):
         def tools(*functions):
             time.sleep(.12)
             return {"tool_calls": list(functions)}
+        if user["request"] == "看看有没有类似的mod":
+            assert user["selection_data"]["observation"] == "画面线索"
+            return tools(call("read_selection"), call("search_web", query="crafting"), call("recommend", query="recipe"))
+        if user["request"] == "同时推荐 Mod 和光影包":
+            return tools(call("recommend", query="recipe", count=1),
+                         call("recommend_shaders", query="vanilla", count=1))
         if user["request"] == "等待时停止":
             time.sleep(1.8)
             return {"content": "过期回复"}
@@ -102,7 +129,16 @@ def fixture(app):
             time.sleep(.05)
         return {"content": answer}
     ai_settings.request_message = invoke
-    ai_settings.request_chat = lambda cfg, body, **kwargs: "JEI 配方查询" if "JEI" in str(body) else "工坊问答"
+    def chat(cfg, body, **kwargs):
+        if "response_format" in body:
+            data = json.loads(body["messages"][1]["content"])
+            if "同时推荐 Mod 和光影包" in data["request"]:
+                return json.dumps({"matches": [{"slug": hit["slug"], "reason": "原版风格"}
+                                               for hit in data["candidates"]]})
+            assert data["observation"] == "画面线索" and "data:image" not in str(body)
+            return json.dumps({"matches": [{"slug": "jei", "reason": "可查看相似的配方界面"}]})
+        return "JEI 配方查询" if "JEI" in str(body) else "工坊问答"
+    ai_settings.request_chat = chat
 
 
 if __name__ == "__main__":

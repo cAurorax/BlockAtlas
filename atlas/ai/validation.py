@@ -3,8 +3,12 @@
 from fastapi import HTTPException
 
 
+class ToolInputError(ValueError):
+    """A malformed model call can use the single correction attempt."""
+
+
 class ModelResultError(ValueError):
-    """A validation failure with a player-safe explanation after retry."""
+    """A deterministic rejection with a player-safe explanation."""
 
 
 def checked_json(
@@ -26,6 +30,8 @@ def checked_json(
             continue
         try:
             return parse(raw)
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+        except ModelResultError as exc:
+            raise HTTPException(422, str(exc)) from None
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
             if attempt:
-                raise HTTPException(502, str(exc) if isinstance(exc, ModelResultError) else error) from None
+                raise HTTPException(502, error) from None

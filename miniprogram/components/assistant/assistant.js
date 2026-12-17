@@ -1,7 +1,7 @@
 const api = require("../../utils/api");
 
 const {pages,scope,owner,references,frame}=require('./context');
-const {cardView,sourceUrl}=require('./recommendations');
+const {recommendationView,sourceUrl}=require('./recommendations');
 const {streamTurn} = require("../../utils/chat-stream");
 
 const MODEL_PATH = "/me/ai/text";
@@ -21,7 +21,7 @@ function history(pack,edits) {
   const latest = pack.messages.map(m=>m[2]).lastIndexOf("recommendations");
   return pack.messages.map(([question,answer,kind,trace,meta={}],i)=>({
     id:i,question,answer,meta,canEdit:!!meta.post&&edits.has(meta.turn),undo:!!edits.get(meta.turn)?.applied,steps:(trace || []).map(describeStep),expanded:false,
-    choices:i === latest ? choices.map(x=>cardView(x,pack)) : [],
+    ...recommendationView(pack,i === latest ? choices : [],i === pack.messages.length-1 && meta.more_candidates),
   }));
 }
 const URLS = {
@@ -393,8 +393,10 @@ Component({
     if (selection?.ref?.image && !this.data.supportsImages) return this.say(IMAGE_UNSUPPORTED,true);
     if(selection?.editing&&!sameDraft(this.host.data,selection.editing))
       return this.say("动态草稿已改变，请重新引用。",true);
-    if (this.pending?.value !== value || this.pending.thread_id !== active || this.pending.context.next_batch !== nextBatch)
-      this.pending = {value,thread_id:active,request_id:api.requestId(),context:{...this.context(),...(nextBatch?{next_batch:nextBatch}:{})}};
+    const context={...this.context(),...(nextBatch?{next_batch:nextBatch}:{})};
+    if (this.pending?.value !== value || this.pending.thread_id !== active ||
+        JSON.stringify(this.pending.context) !== JSON.stringify(context))
+      this.pending = {value,thread_id:active,request_id:api.requestId(),context};
     if(selection?.editing)this.edits.set(this.pending.request_id,{...selection.editing,thread:active});
     const turn=this.turn={thread_id:active,request_id:this.pending.request_id};
     this.enter({detail:{value:""}});
@@ -430,6 +432,7 @@ Component({
     } catch(e) {
       if (this.disposed||turn.stopping) return;
       if (!this.data.question) this.enter({detail:{value:question}});
+      else this.clear();
       if (/启用(?:对话|文本)?模型/.test(e.message)) this.setData({online:false,supportsImages:false});
       this.say(e.message,true);
     } finally {
@@ -445,7 +448,7 @@ Component({
           }else{
             this.edits.delete(turn.request_id);
             if(stopped)this.say("已停止回答");
-            if(turn.replace)this.clear();
+            if(turn.replace||this.data.question)this.clear();
           }
         }
         this.setData({sending:false,stopping:false,busy:false,reply:"",steps:[],liveQuestion:"",status:""});

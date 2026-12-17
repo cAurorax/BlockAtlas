@@ -7,7 +7,7 @@ from atlas.packs.foundation import FABRIC_API
 from atlas.packs.rules import prepare_selection
 from atlas.resources.providers import resolve_selection
 
-from .discovery import reporter
+from .discovery import TRANSIENT, reporter
 from .pool import candidate_page, defer_matches
 from .ranking import rank
 
@@ -34,6 +34,7 @@ def select_mods(
     trace=None,
     batch=False,
     pool=None,
+    observation=None,
 ):
     terms = query if isinstance(query, list) else [query]
     progress = reporter(trace, "recommend")
@@ -41,9 +42,9 @@ def select_mods(
         provider.search, map(provider.normalize_query, terms), searched, progress, request, limit, pool,
         exclude=[FABRIC_API, *draft["mods"]] if batch else (),
     )
-    ranked = rank(cfg, request, draft, limit, candidates, errors, progress)
-    scope = "（部分搜索未成功。）" if errors else ""
+    ranked = rank(cfg, request, draft, limit, candidates, errors, progress, observation=observation)
     choices = []
+    failed_checks = 0
     if ranked:
         # Recommendations are independent. A single preview must also fit as a set.
         staged = {}
@@ -64,6 +65,14 @@ def select_mods(
                 if check_current_pack:
                     prepare_selection([*draft["mods"], *resolved],catalog | resolved)
             except HTTPException as exc:
+                if exc.status_code in TRANSIENT:
+                    errors.append(exc)
+                    failed_checks += 1
+                    progress("暂时无法核对版本，已跳过", [name])
+                    if failed_checks >= 2:
+                        defer_matches(pool, candidates, ranked[index + 1:])
+                        break
+                    continue
                 if exc.status_code == 422:
                     progress("版本或依赖不可用，已跳过", [name])
                     continue
@@ -85,6 +94,9 @@ def select_mods(
                     break
             else:
                 progress("与当前草稿不兼容，已跳过", [name])
+    if not choices and errors:
+        raise errors[0]
+    scope = "部分搜索或版本核验未成功。" if errors else ""
     if batch and len(choices) < limit:
         scope += f"目标 {limit} 个，找到 {len(choices)} 个符合要求且兼容的新 Mod。已在草稿中的项目和自动补齐的依赖不计入数量。"
     elif 0 < len(choices) < limit:

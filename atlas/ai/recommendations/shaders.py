@@ -5,17 +5,17 @@ from fastapi import HTTPException
 from atlas.ai.conversations import turns as chat_turns
 from atlas.resources import shaders
 
-from .discovery import reporter
+from .discovery import TRANSIENT, reporter
 from .pool import candidate_page, defer_matches
 from .ranking import rank
 
 
-def select_shaders(cfg, request, terms, draft, limit, *, searched, trace, pool=None):
+def select_shaders(cfg, request, terms, draft, limit, *, searched, trace, pool=None, observation=None):
     progress = reporter(trace, "recommend_shaders")
     candidates, errors = candidate_page(
         shaders.search_candidates, terms, searched, progress, request, limit, pool, shader=True
     )
-    ranked = rank(cfg, request, draft, limit, candidates, errors, progress, shader=True)
+    ranked = rank(cfg, request, draft, limit, candidates, errors, progress, shader=True, observation=observation)
     choices = []
     failed_checks = 0
     for index, (slug, reason) in enumerate(ranked[: limit + 5]):
@@ -25,13 +25,14 @@ def select_shaders(cfg, request, terms, draft, limit, *, searched, trace, pool=N
         try:
             _, entry = shaders.resolve_shader(item["project_id"])
         except HTTPException as exc:
-            if exc.status_code not in (404, 413, 422, 502):
+            if exc.status_code not in (404, 413, 422) and exc.status_code not in TRANSIENT:
                 raise
-            if exc.status_code == 502:
+            if exc.status_code in TRANSIENT:
                 errors.append(exc)
                 failed_checks += 1
             progress("核验失败，已跳过", [item["title"], exc.detail])
             if failed_checks >= 2:
+                defer_matches(pool, candidates, ranked[index + 1:])
                 break
             continue
         if entry["project_id"] != item["project_id"] or "1.20.1" not in entry["game_versions"]:

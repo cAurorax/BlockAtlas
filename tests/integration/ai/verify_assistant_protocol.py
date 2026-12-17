@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 from atlas.ai import settings as ai_settings
 from atlas.ai.providers import transport as ai_transport
 from atlas.ai.tools.assistant import Assistant
+from atlas.ai.tools.recommendation_batch import plan_searches
 
 
 def packet(**delta):
@@ -19,6 +20,18 @@ def tool(name, args):
 
 
 class ProtocolTests(TestCase):
+    def test_combined_lookups_validate_before_dispatch(self):
+        functions = {"recommend": {}, "search_web": {"required": ["query"]}, "read_selection": {"required": []}}
+        calls = [tool("read_selection", "{}"), tool("recommend", '{"query":"recipe"}')]
+        for extra in [tool("search_web", '{"query":"Bearer hidden"}'), tool("unavailable", "{}"),
+                      tool("search_web", '{"query":"recipe","unexpected":1}')]:
+            with self.assertRaises(ValueError):
+                plan_searches([*calls, extra], functions, "看看有没有类似的mod", {})
+        group, reads = plan_searches([*calls, tool("search_web", '{"query":"crafting"}')],
+                                   functions, "类似的 Mod", {})
+        self.assertEqual([c for c, _ in reads], calls[:1])
+        self.assertEqual(group.operations(), ([("recommend", ["recipe", "crafting"])], 3))
+
     def test_fragments_remain_private(self):
         events = []
         stream = [

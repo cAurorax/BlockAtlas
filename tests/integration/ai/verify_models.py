@@ -92,7 +92,8 @@ with (
     with patch.object(urllib.request.OpenerDirector, "open", side_effect=fixture):
         read(admin.post(base + "/text/test"))
         state = read(player.post("/api/pack/action", json={"op": "chat", "value": "添加配方查询"}))
-        assert "jei" in state["mods"] and calls[-1]["model"] == "fixture-renamed"
+        assert "jei" not in state["mods"] and calls[-1]["model"] == "fixture-renamed"
+        assert state["messages"][-1][4]["plan"]["mods"]["added"] == ["jei"]
         if os.name == "nt":
             assert admin.post(base + "/vision", json=settings).status_code == 410
             read(admin.post(base + "/text", json={**settings, "key": "", "supports_images": True}))

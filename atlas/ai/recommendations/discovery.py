@@ -8,6 +8,10 @@ from fastapi import HTTPException
 from atlas.ai import settings as ai_settings
 from atlas.ai.conversations import turns as chat_turns
 
+PAGE_SIZE = 12
+MAX_CANDIDATES = 24
+TRANSIENT = {502, 503, 504}
+
 
 def reporter(trace, tool):
     def progress(label, items=()):
@@ -21,14 +25,40 @@ def reporter(trace, tool):
     return progress
 
 
-def discover(search_projects, terms, searched, progress, *, label="正在 Modrinth 查找", exclude=()):
-    queries = list(dict.fromkeys(q.strip().casefold() for q in terms))[:5]
+def _merge(queries, results, offsets, exclude, capacity):
+    """Advance only past consumed hits, including duplicates but not truncated tails."""
+    candidates = {}
+    consumed = dict.fromkeys(queries, 0)
+    for row in zip_longest(*(hits for hits, _ in results)):
+        for term, item in zip(queries, row):
+            if item is None or len(candidates) >= capacity:
+                continue
+            consumed[term] += 1
+            if item["slug"] not in exclude:
+                candidates.setdefault(item["slug"], item)
+    for term, (hits, error) in zip(queries, results):
+        if error:
+            continue
+        if consumed[term] == len(hits) < PAGE_SIZE:
+            offsets[term] = None
+        else:
+            offsets[term] = offsets.get(term, 0) + consumed[term]
+    return candidates
+
+
+def discover(search_projects, terms, searched, progress, *, label="正在 Modrinth 查找", exclude=(),
+             offsets=None, capacity=MAX_CANDIDATES):
+    offsets = {} if offsets is None else offsets
+    queries = [term for term in dict.fromkeys(terms) if offsets.get(term, 0) is not None][:5]
 
     def search(term):
         try:
-            return search_projects(term, limit=12), None
+            offset = offsets.get(term, 0)
+            if offset:
+                return search_projects(term, limit=PAGE_SIZE, offset=offset), None
+            return search_projects(term, limit=PAGE_SIZE), None
         except HTTPException as exc:
-            if exc.status_code != 502:
+            if exc.status_code not in TRANSIENT:
                 raise
             return [], exc
 
@@ -63,21 +93,12 @@ def discover(search_projects, terms, searched, progress, *, label="正在 Modrin
                     for q in queries
                     for term in q.split()
                     if len(term) >= 4 and term not in queries and term not in ("mods", "shader", "shaders")
+                    and offsets.get(term, 0) is not None
                 )
             )[:2]
             results.extend(batch_search(broader, "候选不足，扩大搜索范围至"))
             queries.extend(broader)
     if searched is not None:
         searched.extend(queries)
-    # Only Modrinth hits can become candidates. The catalog is used later for
-    # version and dependency checks, never to fill gaps in an online search.
-    candidates = {}
-    for row in zip_longest(*(hits for hits, _ in results)):
-        for item in row:
-            if item and item["slug"] not in exclude:
-                candidates.setdefault(item["slug"], item)
-            if len(candidates) >= 24:
-                break
-        if len(candidates) >= 24:
-            break
+    candidates = _merge(queries, results, offsets, exclude, capacity)
     return candidates, [err for _, err in results if err]
