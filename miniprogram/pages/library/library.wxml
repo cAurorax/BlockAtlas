@@ -1,0 +1,56 @@
+<view class="page">
+  <view class="row between header">
+    <view class="title"><image class="slot" src="/assets/vanilla/bookshelf.png"/>资源库</view>
+    <button class="ghost small" bindtap="importer">{{importing?'收起':'导入 Mod'}}</button>
+  </view>
+  <view class="card" wx:if="{{importing}}">
+    <view class="name">从 Modrinth 导入</view>
+    <view class="filter">
+      <input placeholder="项目链接或 slug" data-key="link" value="{{link}}" disabled="{{busy}}" bindinput="input"/>
+      <button class="ghost" bindtap="lookup" disabled="{{busy||!link}}">预览</button>
+    </view>
+    <view wx:if="{{found}}" class="space">
+      <view>{{found.title}} · {{found.version}}</view>
+      <view class="body">{{found.description}}</view>
+      <button data-op="import" bindtap="lookup" disabled="{{busy}}">确认入库</button>
+    </view>
+  </view>
+  <view class="tabs">
+    <button class="ghost {{section==='all'?'selected':''}}" data-section="all" bindtap="select"><image class="slot" src="/assets/vanilla/diamond_pickaxe.png"/>全部</button>
+    <button class="ghost {{section==='draft'?'selected':''}}" data-section="draft" bindtap="select"><image class="slot" src="/assets/vanilla/writable_book.png"/>我的草稿</button>
+    <button class="ghost {{section==='saved'?'selected':''}}" data-section="saved" bindtap="select"><image class="slot" src="/assets/vanilla/{{saved.length?'bundle_filled':'bundle'}}.png"/>收藏</button>
+  </view>
+  <input placeholder="搜索名称、简介或 slug" value="{{q}}" data-key="q" bindinput="input" confirm-type="search"/>
+  <view class="row between space">
+    <view class="muted">{{loading?'读取中…':shown.length+' 个 Mod'}}</view>
+    <button class="small flat" bindtap="bench">查看草稿 · {{mods.length}}</button>
+  </view>
+  <view class="error card" wx:if="{{failure}}">{{failure}}<button class="small ghost" bindtap="load">重试</button></view>
+  <view class="card" wx:for="{{shown}}" wx:key="slug">
+    <view class="row between">
+      <view class="grow"><view class="name">{{item.title}}</view><view class="muted">{{item.project_only?(item.availability==='preview'?'仅预览版':item.availability==='incompatible'?'暂无兼容版':'Modrinth 项目'):'Fabric · '+item.version}}</view></view>
+      <button class="small ghost" data-op="bookmark" data-slug="{{item.slug}}" bindtap="update" disabled="{{busy||loading}}">
+        <image class="slot" src="/assets/vanilla/{{item.saved?'bundle_filled':'bundle'}}.png"/>{{item.saved?'已收藏':'收藏'}}
+      </button>
+    </view>
+    <view class="body">{{item.description}}</view>
+    <view class="bottom">
+      <button wx:if="{{!item.project_only}}" class="small ghost" data-slug="{{item.slug}}" bindtap="notes" disabled="{{busy}}">{{active===item.slug?'收起实测':'查看实测'}}</button>
+      <button wx:if="{{item.slug!=='fabric-api'}}" class="small" bindtap="update" data-op="add" data-slug="{{item.slug}}" disabled="{{item.added||busy||loading||item.availability==='preview'||item.availability==='incompatible'}}">{{item.added?'已在草稿':'加入草稿'}}</button>
+    </view>
+    <view wx:if="{{active===item.slug}}" class="footer">
+      <view class="muted" wx:if="{{!notes.length}}">{{reading?'读取中…':'还没有实测'}}</view>
+      <view class="comment" wx:for="{{notes}}" wx:for-item="test" wx:key="stamp">
+        <view class="muted">{{test.nickname}} · {{test.version}} · {{test.result}}</view>{{test.note}}
+      </view>
+      <view class="label">我的实测</view>
+      <picker range="{{outcomes}}" value="{{outcome}}" data-key="outcome" bindchange="input">{{outcomes[outcome]}}</picker>
+      <view class="filter">
+        <input placeholder="运行环境和表现" maxlength="400" value="{{note}}" data-key="note" bindinput="input"/>
+        <button data-op="note" data-slug="{{item.slug}}" bindtap="update" disabled="{{busy||!note}}">保存</button>
+      </view>
+    </view>
+  </view>
+  <view class="empty" wx:if="{{!loading&&!failure&&!shown.length}}">{{q?'没有匹配的资源':section==='saved'?'还没有收藏 Mod':section==='draft'?'草稿是空的':'暂无资源'}}</view>
+</view>
+<assistant-orb scene="library"/>

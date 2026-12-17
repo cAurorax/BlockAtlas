@@ -1,0 +1,13 @@
+.header {position:relative}
+.header .title {gap:10rpx}
+.compass.flat {min-height:58rpx;padding:0}
+.compass .slot {margin:0;width:54rpx;height:54rpx}
+button.mini-avatar {width:70rpx;min-height:66rpx;padding:0}
+.mini-avatar image {height:62rpx;width:62rpx}
+.pouch-shade {position:fixed;inset:0;z-index:4;background:#0002}
+.mini-pouch {position:absolute;right:0;top:78rpx;width:270rpx;z-index:5;padding:12rpx}
+.query-sheet {padding:18rpx;background:var(--tone);margin-bottom:20rpx}
+.query-sheet input,.query-dates {margin-bottom:14rpx}
+.query-dates,.query-actions {display:flex;align-items:center;gap:12rpx}
+.query-dates picker {min-width:0;flex:1}
+.query-actions {justify-content:flex-end}

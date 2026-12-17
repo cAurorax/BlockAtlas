@@ -1,0 +1,63 @@
+/* Shared by the post album and local screenshot gallery. */
+#modal[open]:has(.lightbox-stage) {
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, 94vw);
+  overflow: hidden;
+}
+#modal:has(.lightbox-stage) .modal-head {margin-bottom: 12px}
+#modal:has(.lightbox-stage) .modal-head h2 {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lightbox-bar, .lightbox-nav, .lightbox-zoom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lightbox-bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.lightbox-zoom {margin-left: auto}
+#lb-scale, #lb-idx {
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  min-width: 40px;
+  text-align: center;
+}
+.lightbox-stage {
+  position: relative;
+  height: 68dvh;
+  min-height: 0;
+  overflow: clip;
+  background: var(--well);
+  border-radius: 4px;
+  touch-action: none;
+  user-select: none;
+  cursor: zoom-in;
+}
+.lightbox-stage.can-pan {cursor: grab}
+.lightbox-stage.can-pan.dragging {cursor: grabbing}
+.lightbox-stage .photo-full {
+  position: absolute;
+  inset: 0;
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  transform-origin: center;
+  cursor: inherit;
+}
+@media (max-width: 600px) {
+  .lightbox-stage.landscape {height: min(68dvh, 86vw)}
+}
+@media (max-height: 500px) {
+  #modal[open]:has(.lightbox-stage) {padding: 10px}
+  #modal:has(.lightbox-stage) .modal-head {margin-bottom: 6px}
+}

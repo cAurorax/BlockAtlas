@@ -1,0 +1,50 @@
+<view class="page" wx:if="{{post}}">
+  <view class="card">
+    <view class="row">
+      <view catchtap="authorHome" data-uid="{{post.user_id}}" class="avatar">{{post.initial}}</view>
+      <view class="grow">
+        <view catchtap="authorHome" data-uid="{{post.user_id}}" class="name">{{post.nickname}}</view>
+        <view class="muted">{{post.date}} · {{post.visibilityLabel}}</view>
+      </view>
+      <view class="badge" wx:if="{{post.hidden}}">已下架</view>
+    </view>
+    <view class="name space" wx:if="{{post.title}}">{{post.title}}</view>
+    <view class="body" wx:if="{{post.content}}">{{post.content}}</view>
+    <view class="media one">
+      <block wx:for="{{post.media}}" wx:key="id">
+        <image
+          wx:if="{{item.kind==='image'}}"
+          src="{{item.src}}"
+          mode="aspectFill"
+          data-src="{{item.src}}"
+          bindtap="preview"
+        />
+        <video id="clip-{{item.id}}" data-media="{{item.id}}" bindtimeupdate="clipTime" wx:else src="{{item.src}}" controls />
+      </block>
+    </view>
+    <button wx:if="{{post.user_id!==user.id}}" class="flat small space" bindtap="report" disabled="{{post.my_report_pending}}">{{post.my_report_pending ? '已举报' : '举报'}}</button><button class="space" wx:if="{{post.pack}}" bindtap="release">作者整合包 {{post.pack.version_name || 'v' + post.pack.revision}} · 查看清单与实测</button><view class="tags">
+      <view class="tag" wx:for="{{post.tags}}" wx:key="*this">
+        # {{item}}
+      </view>
+    </view>
+    <view class="row between footer">
+      <view class="row"><image class="slot" src="/assets/vanilla/nether_star.png"/>{{post.rating_avg}} · {{post.rating_count}} 人评分</view>
+      <picker
+        wx:if="{{user.id!==post.user_id&&!post.hidden}}"
+        range="{{scores}}"
+        bindchange="rate"
+        style="width: 220rpx"
+      >
+        {{post.my_rating?'我的评分 '+post.my_rating+' 星':'评价这条动态'}}
+      </picker>
+    </view>
+    <view class="bottom" wx:if="{{user.id===post.user_id}}">
+      <button class="ghost small" bindtap="edit">编辑动态</button>
+      <button class="danger small" bindtap="remove">删除动态</button>
+    </view>
+  </view>
+  <view class="card">
+    <forum-comments pid="{{post.id}}" owner="{{post.user_id}}" locked="{{!!post.hidden}}"/>
+  </view>
+</view>
+<assistant-orb scene="detail"/>

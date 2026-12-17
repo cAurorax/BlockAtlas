@@ -1,0 +1,267 @@
+/* 启动游戏 page: launch profile form + live process card. */
+.launch-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr);gap:16px;align-items:start}
+.launch-card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:20px 22px}
+.launch-card h2{font-size:16px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.launch-card .launch-sub{color:var(--muted);font-size:12px;margin:0 0 14px}
+.launch-section{padding:16px 0;border-top:1px solid var(--line)}
+.launch-section:first-of-type{border-top:0;padding-top:0}
+.launch-section h3{font-size:13px;margin:0 0 10px;color:var(--ink)}
+.launch-section .hint{margin:6px 0 0}
+
+.launch-pin{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.launch-pin span{font:600 11px/1 ui-monospace,Consolas,monospace;background:var(--soft);border:1px solid #cfdcc4;color:#33513a;padding:5px 8px;border-radius:5px}
+
+.launch-toggle{display:inline-flex;background:#eef2e7;border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+.launch-toggle button{background:none;color:var(--muted);padding:6px 14px;border-radius:5px;font-size:12px;font-weight:600}
+.launch-toggle button.active{background:var(--paper);color:var(--green);box-shadow:0 1px 2px #1c38221a}
+
+.launch-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.launch-field{min-width:0}
+.launch-field label{margin-top:0}
+
+.launch-auto{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#eaf0e0;border:1px solid #cfdcc4;border-radius:8px;padding:12px 14px;margin-top:10px}
+.launch-auto b{font-size:20px;color:#284a30}
+.launch-auto small{display:block;color:#5b6f5e;font-size:11px;margin-top:3px}
+.launch-auto ul{margin:6px 0 0;padding-left:16px;color:#5b6f5e;font-size:11px}
+
+.launch-memory{display:flex;align-items:center;gap:12px;margin-top:10px}
+.launch-memory input[type=range]{flex:1;padding:0;background:none;border:0}
+.launch-memory input[type=number]{width:110px;text-align:right;font-variant-numeric:tabular-nums}
+.launch-memory-unit{font-size:12px;color:var(--muted)}
+
+.launch-presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.launch-presets button{background:#eff2ed;color:#41544a;padding:5px 9px;font-size:11px;font-weight:500}
+
+.launch-java{display:flex;flex-direction:column;gap:8px}
+.launch-java-list{display:grid;gap:6px;max-height:230px;overflow:auto;padding-right:2px}
+.launch-java-item{display:flex;align-items:flex-start;gap:9px;border:1px solid var(--line);border-radius:7px;padding:9px 11px;background:#fdfefb;cursor:pointer;text-align:left;color:var(--ink);font-weight:500}
+.launch-java-item.active{border-color:#8fae7b;background:#f0f6e7;box-shadow:inset 0 0 0 1px #8fae7b}
+.launch-java-item input{width:auto;margin:2px 0 0;flex:none}
+.launch-java-item .meta{flex:1;min-width:0}
+.launch-java-item .meta b{display:block;font-size:12px;word-break:break-all;font-weight:600}
+.launch-java-item .meta small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.launch-java-item .ok{color:#3d6b43;font-size:11px;font-weight:700;white-space:nowrap}
+.launch-java-item .old{color:#a8612c;font-size:11px;font-weight:700;white-space:nowrap}
+.launch-java-empty{border:1px dashed #cfd8c9;border-radius:7px;padding:16px;text-align:center;color:var(--muted);font-size:12px}
+.launch-jvm-chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0;min-height:30px;align-items:center}
+.launch-jvm-chip{display:inline-flex;align-items:center;gap:5px;background:#f1f5ec;border:1px solid #d7e2ce;border-radius:6px;padding:4px 6px 4px 8px;max-width:100%}
+.launch-jvm-chip code{font:11px/1.5 ui-monospace,Consolas,monospace;color:#33513a;overflow-wrap:anywhere}
+.launch-jvm-chip button{background:none;color:#7a8a7e;padding:0 2px;font-size:14px;line-height:1;border-radius:3px}
+.launch-jvm-chip button:hover{color:#a34f41;filter:none}
+.launch-jvm-empty{color:var(--muted);font-size:11px}
+.launch-jvm-add{display:flex;gap:8px}
+/* Leave room to scroll the last controls clear of the floating assistant. */
+#content:has(> .launch-hero) .launch-advanced{margin-bottom:64px}
+.launch-jvm-add input{flex:1;min-width:0;font:12px ui-monospace,Consolas,monospace;padding:9px 10px}
+.launch-jvm-add button{flex:none}
+.launch-jvm-error{margin:6px 0 0;font-size:11px;color:#9c3f2f}
+.launch-jvm code{font:11px ui-monospace,Consolas,monospace;background:#eef2e9;border-radius:4px;padding:1px 4px}
+
+.launch-status{display:grid;gap:10px}
+.launch-status .kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:7px 0;border-bottom:1px solid #edf1e8}
+.launch-status .kv:last-child{border-bottom:0}
+.launch-status .kv span{color:var(--muted);flex:none}
+.launch-status .kv b{font-weight:600;text-align:right;word-break:break-all}
+.launch-badge{display:inline-block;padding:3px 8px;border-radius:5px;font:700 10px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.5px}
+.launch-badge.ok{background:#dff0d8;color:#2c572f}
+.launch-badge.warn{background:#fbf0d4;color:#8a6316}
+.launch-badge.bad{background:#fbe4df;color:#9c3f2f}
+.launch-badge.run{background:#dcecff;color:#22557f}
+
+
+.launch-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.launch-actions .spacer{flex:1}
+
+/* Failure dialog and saved log path. */
+.launch-failure{
+  border:1px solid var(--line);border-radius:12px;padding:22px 24px;max-width:520px;width:92vw;
+  background:var(--paper);color:var(--ink);box-shadow:0 18px 48px #1c382233
+}
+.launch-failure::backdrop{background:#12201666;backdrop-filter:blur(2px)}
+.launch-failure h2{font-size:17px;margin:0 0 10px;color:#8c3527}
+.launch-failure p{margin:0 0 8px;font-size:13px;line-height:1.6}
+.launch-failure-path code{
+  display:block;background:#f4f6f0;border:1px solid var(--line);border-radius:6px;
+  padding:8px 10px;font:11px/1.6 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:#41544a
+}
+.launch-failure-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.launch-failure-actions button{flex:none}
+
+/* Sticky action dock: the primary button stays reachable while scrolling. */
+.launch-dock{position:sticky;bottom:16px;z-index:4;display:flex;align-items:center;gap:10px;margin-top:18px;padding:11px 14px;background:#fffefaf5;border:1px solid var(--line);border-radius:10px;box-shadow:0 5px 16px #1c382215;backdrop-filter:blur(10px)}
+.launch-dock-note{flex:1;min-width:0;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.launch-dock button{flex:none}
+.launch-dock #lv-toggle{min-width:104px;padding:10px 20px}
+
+.launch-callout{border:1px solid #ecd9b8;background:#fdf6e7;border-radius:8px;padding:10px 12px;font-size:12px;color:#7a5a1e;margin-top:12px}
+.launch-callout b{font-weight:700}
+
+/* Download location and byte progress share the launcher’s Minecraft HUD. */
+.launch-hero-main,.launch-install-strip,.launch-callout-text{min-width:0}
+.launch-hero-actions:has(>#lv-toggle[hidden]){display:none}
+#lv-chat-option:not([hidden]){display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px}
+#lv-chat-option input{width:16px;height:16px;margin:0;accent-color:var(--green-bright)}
+#lv-chat-option kbd{border:1px solid var(--line-strong);border-radius:3px;padding:1px 5px}
+#lv-install-slot .launch-install-strip{display:block}
+#lv-install-slot .launch-install-tools{flex-wrap:wrap}
+#lv-install-slot .is-ready .launch-callout-text{color:var(--green-bright)}
+#lv-directory{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+#lv-directory label{font-size:var(--fs-sm);margin:0}
+#lv-directory input{font-family:Consolas,monospace;font-size:13px;flex:1 1 180px;min-width:0;padding:8px}
+#lv-directory small{width:100%;font-size:var(--fs-xs);color:var(--muted)}
+.launch-install-bar,.launch-install-bar>i{height:10px;background-size:100% 100%;image-rendering:pixelated}
+.launch-install-bar{background-image:url(/static/vanilla/hud/experience_bar_background.png);margin:12px 0 8px}
+.launch-install-bar>i{display:block;width:100%;background-image:url(/static/vanilla/hud/experience_bar_progress.png);clip-path:inset(0 calc(100% - var(--installed,0%)) 0 0);transition:clip-path .3s linear}
+@media(prefers-reduced-motion:reduce){.launch-install-bar>i{transition:none}}
+.launch-install-line{display:flex;justify-content:space-between;gap:10px;margin:0;font-size:13px;color:var(--ink);font-weight:600}
+#lv-install-percent{font-variant-numeric:tabular-nums;color:var(--green-bright)}
+.launch-install-detail{margin:5px 0 0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.launch-install-detail:empty{display:none}
+#app .launch-warning{display:block;color:var(--danger,#df7366);font-size:12px;overflow-wrap:anywhere}
+#app .launch-card [aria-invalid=true]{border-color:var(--danger,#df7366)}
+@media(max-width:640px){
+  #lv-directory input{flex-basis:100%}
+  #lv-directory label{flex-basis:100%}
+  #lv-install-slot .launch-install-tools{gap:6px}
+}
+
+@media(max-width:1000px){.launch-layout{grid-template-columns:minmax(0,1fr)}.launch-row{grid-template-columns:1fr}}
+@media(max-width:600px){.launch-card{padding:16px}.launch-dock{flex-wrap:wrap;gap:8px}.launch-dock-note{flex-basis:100%;white-space:normal}.launch-dock button{flex:1}}
+
+/* Equal-height folder rows mirror the adjacent process grid. File names
+   receive the full width of the card only when a folder is expanded. */
+#app .launch-tile-status{align-content:start;min-width:0;gap:0}
+#app .launch-tile-mods{min-width:0}
+.launch-tile-mods .launch-tile-head,.launch-tile-status .launch-tile-head{min-height:46px}
+.launch-tile-status .launch-status-grid .kv{min-height:66px;justify-content:center}
+.installed-folder{position:relative;display:grid;grid-template-columns:minmax(0,1fr);border-radius:4px;border:1px solid var(--line);background:var(--surface-2)}
+.installed-folder+.installed-folder{margin-top:8px}
+.installed-folder summary,.installed-folder-empty{display:flex;align-items:center;min-height:64px;padding:8px 133px 8px 14px;gap:8px}
+.installed-folder summary{cursor:pointer;list-style:none}
+.installed-folder summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);flex:none}
+.installed-folder [open] summary::after{transform:rotate(225deg)}
+.installed-folder summary:hover b{color:var(--green-bright)}
+.installed-folder-label{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:12px;line-height:1.5;font-size:var(--fs-base)}
+.installed-folder-label .mc-item{grid-row:span 2}
+.installed-folder-label small{font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
+#app .installed-folder button{position:absolute;right:10px;top:14px;height:36px;display:inline-flex;gap:5px;align-items:center;font-size:var(--fs-sm);padding:6px 10px}
+#app .installed-folder .sync-mod-list{grid-template-columns:minmax(0,1fr);padding:0 10px;margin:0 0 8px;gap:0;list-style:none;max-height:180px}
+#app .installed-folder .sync-mod-row{border:0;border-radius:0;border-top:1px solid var(--line);padding:9px 4px;min-width:0}
+#app .installed-folder .sync-mod-row strong{font-size:var(--fs-sm);min-width:0}
+#app .installed-folder .sync-mod-row small{font-size:var(--fs-xs);max-width:45%;min-width:0}
+#app .launch-jvm-chip{border-radius:999px;gap:8px;padding:4px 5px 4px 12px}
+#app .launch-jvm-chip code{border:0!important;background:none!important;color:var(--ink)!important;font-size:13px;padding:0;min-width:0}
+#app .launch-jvm-chip button{width:24px;height:24px;min-height:0;flex:none;border:0;border-radius:50%;background:var(--well);box-shadow:none;color:var(--muted);padding:0;font-size:16px}
+#app .launch-jvm-chip button:hover{color:var(--danger,#df7366)}
+@media(max-width:480px){
+  .installed-folder summary,.installed-folder-empty{padding-left:8px;padding-right:94px;gap:6px}
+  .installed-folder-label{column-gap:7px;font-size:14px}
+  #app .installed-folder button{font-size:12px;padding:6px 8px;right:7px}
+  #app .installed-folder button .mc-item{display:none}
+}
+
+/* Keep each launch value together when the status card is narrow. */
+#lv-status .launch-tile-head {flex-wrap:wrap;gap:8px}
+#lv-status .launch-status-grid .kv {min-width:0;padding:10px 14px}
+#lv-status .launch-status-grid .kv b {text-align:left;word-break:normal;overflow-wrap:anywhere;white-space:normal}
+#lv-status .launch-status-grid #lv-sv-java {white-space:nowrap}
+#lv-sv-args-row[hidden], #lv-current-jvm:empty {display:none}
+#lv-sv-args-row {
+  padding:11px 14px;
+  min-width:0;
+  gap:8px 24px;
+  align-items:center;
+  justify-content:flex-start;
+  flex-wrap:wrap;
+  font-size:13px;
+  border:1px solid var(--line)!important;
+}
+#lv-sv-args {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  flex-wrap:wrap;
+  gap:4px 16px;
+  min-width:0;
+}
+#lv-sv-args span {color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+#lv-sv-args span+span {position:relative}
+#lv-sv-args span+span::before {
+  position:absolute;left:-9px;top:calc(50% - 1px);content:"";width:3px;height:3px;background:var(--muted)
+}
+
+dialog#modal[open]:has(#lv-log-wrap) {
+  display:flex;
+  flex-direction:column;
+  width:min(1050px,calc(100vw - 32px));
+  height:min(760px,86dvh);
+  min-height:0;
+  overflow:hidden;
+  padding:18px 20px;
+}
+#modal:has(#lv-log-wrap) .modal-head {margin-bottom:10px}
+#lv-log-wrap {display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+#lv-log-wrap [hidden] {display:none!important}
+#lv-log-wrap .lv-log-bar {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);
+  font-size:13px;min-width:0;
+}
+#lv-log-wrap .lv-log-bar :is(strong,small) {flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
+#lv-log-info #lv-log-tail {order:-1}
+#lv-log-source {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#lv-log-text {
+  flex:1;
+  min-height:0;
+  min-width:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:6px 0;
+  background:var(--well);
+  border-radius:4px;
+  border:1px solid var(--line);
+  box-shadow:var(--groove);
+  font:13px/1.7 Consolas,"Cascadia Mono",ui-monospace,monospace;
+  tab-size:4;
+}
+.lv-log-row {
+  display:grid;
+  grid-template-columns:minmax(4.8em,auto) minmax(0,1fr);
+  column-gap:12px;
+  padding:3px 14px 3px 0;
+  border-left:3px solid transparent;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  color:var(--ink);
+}
+.lv-log-row::before {
+  content:attr(data-line);color:var(--muted);text-align:right;user-select:none;
+  border-right:1px solid var(--line);padding:0 10px 0 4px;
+}
+.lv-log-row[data-level=error] {color:var(--ore-redstone)}
+.lv-log-row[data-level=warn] {color:var(--ore-gold)}
+.lv-log-row:hover {background:var(--surface-2)}
+#lv-log-wrap[data-picking] .lv-log-row {cursor:pointer;user-select:none}
+#lv-log-wrap .lv-log-row[aria-selected=true] {
+  background:var(--green-soft);border-left-color:var(--green-bright);
+}
+#lv-log-wrap .lv-log-row[aria-selected=true]::before {color:var(--green-bright)}
+.lv-log-row:focus-visible {outline:1px solid var(--green-bright);outline-offset:-1px}
+@media(min-width:1024px) {
+  dialog#modal[open]:has(#lv-log-wrap):has(#assistant-root:not(.is-picking) #assistant-window:not([hidden])) {
+    width:min(1050px,calc(100vw - 474px));
+    margin-inline: max(16px,calc((100vw - 1490px)/2)) auto;
+  }
+  dialog#modal[open]:has(#lv-log-wrap):has(#assistant-root[data-side=left]:not(.is-picking) #assistant-window:not([hidden])) {
+    margin-inline:auto max(16px,calc((100vw - 1490px)/2));
+  }
+}
+@media(max-width:640px), (max-height:520px) {
+  dialog#modal[open]:has(#lv-log-wrap) {width:calc(100vw - 12px);padding:10px;height:calc(100dvh - 12px);max-height:none}
+  #lv-log-wrap {gap:6px}
+  #lv-log-info {padding-right:68px}
+  #lv-log-wrap .lv-log-bar {gap:6px}
+  #lv-log-wrap .lv-log-bar :is(strong,small) {font-size:12px}
+  #lv-log-wrap .lv-log-bar button {padding:6px 8px;font-size:12px}
+  #lv-log-text {font-size:12px}
+  .lv-log-row {grid-template-columns:3.6em minmax(0,1fr);column-gap:8px;padding:4px 8px 4px 0}
+}

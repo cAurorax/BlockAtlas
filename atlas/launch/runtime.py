@@ -2,211 +2,200 @@
 from __future__ import annotations
 
 import threading
-from pathlib import Path
 
 from fastapi import HTTPException
 
-from backend.security import now
+from backend.auth.security import now
 
-from . import memory as ram, settings as settings_store, spec
-
+from . import memory as ram
+from . import settings as settings_store
+from . import spec
+from .tasks import ACTIVE as ACTIVE_STATES
 
 # --------------------------------------------------------------------------- #
 # Runtime installation
 # --------------------------------------------------------------------------- #
 
 
-class InstallTask:
-    """One background install of Minecraft + the Fabric loader.
+class Cancelled(Exception):
+    """A requested stop, distinct from a transport failure."""
 
-    Progress is kept in memory and read by polling.  ``version`` bumps on every
-    change so the UI can tell whether it needs to repaint anything at all —
-    that is what keeps the progress bar from flickering.
-    """
+
+class InstallTask:
+    """One shared server-side task, independent of browser lifetimes."""
+
+    ACTIVE = ACTIVE_STATES
 
     def __init__(self):
-        self._lock = threading.Lock()
-        self._thread: threading.Thread | None = None
+        self._lock = threading.Condition()
+        self.version = 0
         self.reset()
 
-    def reset(self) -> None:
+    def reset(self):
         with self._lock:
-            self.status = "idle"  # idle|running|success|failed
-            self.stage = ""
-            self.detail = ""
-            self.current = 0
-            self.total = 0
-            self.error = ""
-            self.started_at = ""
-            self.finished_at = ""
-            self.version = getattr(self, "version", 0) + 1
+            self.journal = None
+            self.status = "idle"
+            self.current = self.total = 0
+            self.stage = self.detail = self.error = ""
+            self.started_at = self.finished_at = ""
+            self.version += 1
 
-    def snapshot(self) -> dict:
+    def snapshot(self, user=None) -> dict:
         with self._lock:
+            done = min(99, self.current * 100 // self.total) if self.total else 0
+            if self.journal and user is not None and self.journal.uid != user["id"]:
+                if self.status not in self.ACTIVE:
+                    return {"status": "idle"}
+                return {"status": self.status, "percent": done, "detail": "其他账号正在安装游戏"}
             return {
+                **({"task_id": self.journal.id} if self.journal else {}),
                 "status": self.status,
                 "stage": self.stage,
                 "detail": self.detail,
                 "current": self.current,
                 "total": self.total,
-                "percent": int(self.current * 100 / self.total) if self.total else 0,
+                "percent": 100 if self.status == "success" else done,
                 "error": self.error,
                 "started_at": self.started_at,
                 "finished_at": self.finished_at,
                 "version": self.version,
             }
 
-    def update(self, **fields) -> None:
-        with self._lock:
-            for key, value in fields.items():
-                setattr(self, key, value)
-            self.version += 1
+    def _record(self):
+        if self.journal:
+            self.journal.record(self.snapshot())
 
-    def start(self, job) -> bool:
-        """Mark running *before* spawning the thread.
+    def _begin(self):
+        self.reset()
+        self.status = "running"
+        self.stage = "读取清单"
+        self.detail = "Minecraft · Java · Fabric"
+        self.started_at = now()
 
-        The POST response carries this snapshot, so the worker must not be the
-        one to flip the state — otherwise the reply still says ``idle`` and the
-        UI never starts polling.
-        """
+    def start(self, job, *, journal=None) -> bool:
         with self._lock:
-            if self.status == "running":
+            if self.status in self.ACTIVE:
                 return False
-            self.status = "running"
-            self.stage = ""
-            self.detail = "准备开始"
-            self.current = 0
-            self.total = 2
-            self.error = ""
-            self.started_at = now()
-            self.finished_at = ""
+            self._begin()
+            self.journal = journal
+            try:
+                self._record()
+                threading.Thread(target=job, daemon=True, name="atlas-install").start()
+            except Exception:
+                if journal and journal.status:
+                    self._finish("failed", "安装线程启动失败")
+                else:
+                    self.reset()
+                raise
+            return True
+
+    def control(self, action):
+        with self._lock:
+            if action == "pause" and self.status == "running":
+                self.status = "paused"
+            elif action == "resume" and self.status == "paused":
+                self.status = "running"
+            elif action == "cancel" and self.status in ("running", "paused"):
+                self.status = "cancelling"
+            else:
+                raise HTTPException(409, "下载状态已变化，请刷新后重试")
             self.version += 1
-        self._thread = threading.Thread(target=job, daemon=True)
-        self._thread.start()
-        return True
+            self._record()
+            self._lock.notify_all()
+
+    def checkpoint(self):
+        with self._lock:
+            self._lock.wait_for(lambda: self.status != "paused")
+            if self.status == "cancelling":
+                raise Cancelled()
+
+    def advance(self, amount=0, *, total=None, stage="", detail=""):
+        with self._lock:
+            self.checkpoint()
+            if total is not None:
+                self.total = total
+            if stage:
+                self.stage = stage
+            self.detail = detail
+            self.current += amount
+            self.version += 1
+            self._record()
+
+    def run(self):
+        from . import downloads
+
+        with self._lock:
+            if self.status not in self.ACTIVE:
+                self._begin()
+        try:
+            self.checkpoint()
+            publish = downloads.download_runtime(spec.minecraft_dir(), self)
+            # Publish the version profile and finish as one operation with
+            # respect to cancel. A fresh partial install is never launchable.
+            with self._lock:
+                self.checkpoint()
+                publish()
+                self._finish("success", "已完成")
+        except Exception as exc:
+            with self._lock:
+                if self.status == "cancelling":
+                    self._finish("cancelled", "已取消")
+                else:
+                    self._finish("failed", "下载失败", str(exc)[:400] or exc.__class__.__name__)
+        return self.snapshot()
+
+    def _finish(self, status, stage, error=""):
+        self.status, self.stage, self.error = status, stage, error
+        self.detail = ""
+        self.finished_at = now()
+        self.version += 1
+        self._record()
 
 
 INSTALL = InstallTask()
 
 
-def _make_callback(task: InstallTask):
-    """Adapt minecraft-launcher-lib's callback dict to the task record.
-
-    The library reports ``max``/``progress``/``setStatus`` per download step;
-    those numbers restart for every artifact, so the bar would jump backwards.
-    We only forward the human-readable status line and use our own coarse
-    stage counter for the percentage.
-    """
-
-    def set_status(text: str) -> None:
-        task.update(detail=str(text)[:180])
-
-    def set_progress(value: int) -> None:
-        # Keep the fine-grained number out of the bar; it is not monotonic.
-        return None
-
-    def set_max(value: int) -> None:
-        return None
-
-    return {"setStatus": set_status, "setProgress": set_progress, "setMax": set_max}
-
-
 def install_runtime(task: InstallTask | None = None) -> dict:
-    """Download Minecraft + Fabric into the shared ``.minecraft`` directory.
-
-    This is the piece that makes the launch feature verifiable on a fresh
-    machine: without it ``install_state()`` reports ``not_installed`` and the
-    launch button stays disabled.
-    """
-    task = task or INSTALL
-    mcl = spec._mcl()
-    target = str(spec.minecraft_dir())
-    spec.minecraft_dir().mkdir(parents=True, exist_ok=True)
-
-    try:
-        task.update(
-            status="running",
-            stage="Minecraft",
-            detail="准备下载游戏本体",
-            current=0,
-            total=2,
-            error="",
-            started_at=now(),
-            finished_at="",
-        )
-        mcl.install.install_minecraft_version(
-            spec.MINECRAFT_VERSION, target, callback=_make_callback(task)
-        )
-        task.update(
-            stage="Fabric",
-            detail=f"安装 Fabric {spec.LOADER_VERSION}",
-            current=1,
-        )
-        loader = mcl.mod_loader.get_mod_loader(spec.LOADER)
-        # The loader installer needs a JVM; prefer the Mojang runtime we just
-        # downloaded so a machine without a system Java still works.
-        java = _bundled_java()
-        loader.install(
-            spec.MINECRAFT_VERSION,
-            target,
-            loader_version=spec.LOADER_VERSION,
-            callback=_make_callback(task),
-            java=java or None,
-        )
-        task.update(
-            stage="完成",
-            detail="游戏本体与加载器已安装",
-            current=2,
-            status="success",
-            finished_at=now(),
-        )
-    except Exception as exc:  # noqa: BLE001 - surface the reason to the UI
-        task.update(
-            status="failed",
-            stage="失败",
-            detail="",
-            error=str(exc)[:400] or exc.__class__.__name__,
-            finished_at=now(),
-        )
-    return task.snapshot()
-
-
-def _bundled_java() -> str:
-    """Path to the Mojang runtime that ships with this version, if present."""
-    candidates = sorted(
-        (spec.minecraft_dir() / "runtime").glob("*/windows-x64/*/bin/java.exe")
-    )
-    return str(candidates[0]) if candidates else ""
+    return (task or INSTALL).run()
 
 
 def install_state() -> dict:
-    """Whether the pinned 1.20.1 + Fabric runtime is actually installed."""
+    """Empty version folders left by a cancelled installation do not count."""
     mc_dir = spec.minecraft_dir()
     versions = mc_dir / "versions"
-    planned = {
+
+    def exists(version, suffix):
+        path = versions / version / (version + suffix)
+        try:
+            return path.is_file() and path.stat().st_size > 0
+        except OSError:
+            return False
+
+    if INSTALL.snapshot()["status"] in INSTALL.ACTIVE:
+        state, detail = "installing", "请先完成游戏本体安装"
+    elif not (exists(spec.MINECRAFT_VERSION, ".json") and exists(spec.MINECRAFT_VERSION, ".jar")):
+        state, detail = "not_installed", "尚未安装游戏本体"
+    elif not exists(spec.LAUNCH_VERSION, ".json"):
+        state, detail = "loader_missing", f"缺少 Fabric {spec.LOADER_VERSION} 档案"
+    else:
+        state, detail = "ready", "游戏本体与加载器已就绪"
+    return {
         "minecraft": spec.MINECRAFT_VERSION,
         "loader": spec.LOADER,
         "loader_version": spec.LOADER_VERSION,
         "launch_version": spec.LAUNCH_VERSION,
-        "spec.minecraft_dir": str(mc_dir),
+        "instance_id": spec.instance_id(mc_dir.parent),
+        "minecraft_dir": str(mc_dir),
+        "install_dir": str(mc_dir.parent),
+        "state": state,
+        "launchable": state == "ready",
+        "detail": detail,
     }
-    if not (versions / spec.LAUNCH_VERSION).is_dir():
-        if not (versions / spec.MINECRAFT_VERSION).is_dir():
-            state, detail = "not_installed", "尚未安装游戏本体"
-        else:
-            state, detail = "loader_missing", f"缺少 Fabric {spec.LOADER_VERSION} 档案"
-        return {
-            **planned,
-            "state": state,
-            "launchable": False,
-            "detail": detail,
-        }
-    return {
-        **planned,
-        "state": "ready",
-        "launchable": True,
-        "detail": "游戏本体与加载器已就绪",
-    }
+
+
+def require_installed():
+    if not install_state()["launchable"]:
+        raise HTTPException(409, "请先安装游戏本体")
 
 
 def mod_stats(c=None, draft=None, user=None) -> dict:
@@ -220,7 +209,7 @@ def mod_stats(c=None, draft=None, user=None) -> dict:
     mods_dir = spec.minecraft_dir() / "mods"
     count = 0
     size = 0
-    if mods_dir.is_dir():
+    if install_state()["launchable"] and mods_dir.is_dir():
         for path in mods_dir.iterdir():
             if path.is_file() and path.name.endswith(".jar"):
                 count += 1

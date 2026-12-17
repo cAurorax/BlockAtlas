@@ -1,108 +1,77 @@
 ---
-version: "2.0"
-name: BlockAtlas-Spatial-Voxel-Craft
-description: >
-  A spatial floating-HUD design system blending modern developer-tool precision (frosted obsidian
-  surfaces, 1px specular hairline borders, glowing custom XP sliders, Bento cockpits) with living
-  Minecraft 3D geometry (grid-aligned 14-block Floating Sky-Island, reactive Beacon Pedestal,
-  Minecraft Hotbar top navigation with 1-6 hotkeys, and animated living ambient backdrop).
-  Supports both Obsidian Night (dark default) and Overworld Workshop (light) modes completely offline.
-
-colors:
-  dark:
-    canvas: "#080c0a"
-    surface-1: "#0e1512"
-    surface-2: "#141d19"
-    surface-3: "#1b2722"
-    surface-elevated: "rgba(18, 28, 23, 0.84)"
-    ink: "#eef5f0"
-    ink-soft: "#c0d1c5"
-    muted: "#7e9587"
-    hairline: "rgba(255, 255, 255, 0.08)"
-    hairline-strong: "rgba(62, 207, 142, 0.24)"
-  light:
-    canvas: "#f1f5ef"
-    surface-1: "#ffffff"
-    surface-2: "#f5f8f2"
-    surface-3: "#e8efe4"
-    surface-elevated: "rgba(255, 255, 255, 0.90)"
-    ink: "#162920"
-    ink-soft: "#334b3e"
-    muted: "#5b6e62"
-    hairline: "#d7e1d4"
-    hairline-strong: "#9bc4ad"
-  primary:
-    emerald: "#3ecf8e"
-    emerald-deep: "#1e9e68"
-    emerald-glow: "rgba(62, 207, 142, 0.28)"
-  ores:
-    diamond: "#38bdf8"
-    gold-xp: "#facc15"
-    amethyst: "#a78bfa"
-    redstone: "#f87171"
-    lapis: "#60a5fa"
-
-typography:
-  sans: '"PingFang SC", "Microsoft YaHei", "Inter", system-ui, sans-serif'
-  mono: '"JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace'
-  scale:
-    hero: "clamp(30px, 3.2vw, 46px) / 720 / -0.02em"
-    h1: "28px / 700 / -0.015em"
-    h2: "18px / 650 / -0.01em"
-    body: "14px / 400 / 1.65"
-    caption: "12px / 500"
-    micro: "10.5px / 700 / +0.08em (uppercase monospace tags)"
-
-radii:
-  card: "16px"
-  panel: "14px"
-  control: "10px"
-  pill: "999px"
-  pixel-block: "6px"
-
-motion:
-  card-tilt: "transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1)"
-  hover-lift: "0.18s ease"
-  voxel-orbit: "requestAnimationFrame damped inertia"
+version: "3.0"
+name: Block Atlas
+description: 方块工坊玩家端、管理台、取包页与原生小程序的界面规范
 ---
 
-# BlockAtlas Design System — Obsidian & Emerald Voxel Craft
+# 方块工坊界面规范
 
-## 1. Visual Thesis
-BlockAtlas is a local-first Minecraft Java 1.20.1 / Fabric player community, modpack workbench, AI toolset, and launcher. Its UI pairs **quiet developer-tool restraint** (inspired by Linear, Raycast, and Supabase in `voltagent/awesome-design-md`) with **tactile Minecraft 3D geometry**:
-- **Dark-first Obsidian Canvas (`data-theme="dark"`)** makes gameplay screenshots, glowing emerald accents, and 3D pixel blocks pop cleanly while staying readable for long sessions.
-- **Overworld Light Mode (`data-theme="light"`)** remains a first-class toggleable option with crisp alabaster/stone surfaces and deep pine ink.
-- **100% Offline Craft**: All 3D Minecraft block textures, cube geometry, specular tilt cards, and XP pixel particles are rendered locally with Canvas 2D + CSS 3D `preserve-3d` (zero external CDN requests).
+玩家通过原版物品辨认入口，通过文字确认动作。像素贴图用于图标、方块与选中反馈。帖子、搜索结果、表单、日志和代码使用易读的系统字体。
 
-## 2. Surface Ladder & Borders
-Never stack identical surface hexes on top of each other. Every container steps cleanly:
-1. **Canvas (`--bg`)**: Page backdrop with faint emerald/diamond ambient radial bloom.
-2. **Surface 1 (`--paper` / `--surface-1`)**: Primary panels, community cards, mod cards, launch cards.
-3. **Surface 2 (`--surface-2`)**: Nested sub-panels, chat feeds, preset bars, secondary toolbars.
-4. **Surface 3 (`--surface-3`)**: Chips, pill controls, table headers, hover states.
-- Borders use `1px solid var(--line)` with an optional top highlight (`inset 0 1px 0 rgba(255,255,255,0.06)`) to establish physical depth without noisy drop shadows.
+[文档目录](README.md) · [界面验收](vanilla-ui.md) · [查看原版贴图来源](../frontend/vanilla/README.md)
 
-## 3. Minecraft Ore Color Semantics
-Reserve saturated colors strictly for meaning:
-- **Emerald (`--green-bright: #3ecf8e`)**: Primary CTAs, active navigation, healthy status, confirmed sync.
-- **Diamond (`#38bdf8`)**: Cloud Modrinth discovery, telemetry links, resource discovery.
-- **Amethyst (`#a78bfa`)**: AI Workshop & multimodal vision search.
-- **Gold / XP (`#facc15`)**: Bookmarks/favorites, S-grade health core, highlight badges.
-- **Redstone (`#f87171`)**: Conflicts, missing dependencies, destructive actions.
+## 颜色与层次
 
-## 4. Spatial Architecture, Motion & 3D Elements (`atlas/web/js/voxel-3d.js`)
-- **Floating Top Glass HUD + Minecraft Hotbar Navigation**: Replaces traditional left sidebars with a centered `62px` translucent command bar (`#app > .sidebar`) containing the 3D Grass Block emblem, horizontal `1–6` Hotbar slots with keyboard shortcuts, Theme Switcher, inline Notification Bell, and Player Portrait dropdown.
-- **Living Ambient World Canvas (`mountLivingBackdrop`)**: Fixed full-viewport backdrop behind `#app` rendering volumetric drifting light orbs, a subtle receding perspective horizon grid, and parallax pixel fireflies.
-- **Grid-Aligned Multi-Block 3D Dioramas**:
-  - **14-Block Floating Sky-Island (`skyisland` in Login & `玩家广场` Hero)**: 3×3 Grass/Dirt/Stone/Diamond crust + 3D Oak Tree + Crafting Table + interactive clickable Redstone Lamp (click toggles lit/unlit texture & glow).
-  - **Reactive 3D Beacon Pedestal (`launcher` in `启动游戏`)**: Obsidian-Emerald base + glowing Beacon core + orbiting diamond/emerald/amethyst crystal shards whose beam height and spin speed react live to launcher status.
-  - **Workbench Core (`整合包健康度`)**: Floating interactive 3D core cube whose pedestal aura reflects the pack grade (`S`/`A`/`B`/`C`).
-- **Custom Sliders, Switches & Editorial Bento**:
-  - **Launch Cockpit (`atlas/web/js/launch.js`)**: Visual RAM `.mc-slider` with dynamic `--pct` emerald-diamond XP fill, live monitor aspect preview, `.mc-switch` tactile toggle, and 3-tab Studio Drawer.
-  - **Editorial Featured Bento (`玩家广场`)**: First post with media spans full width as a horizontal magazine showcase on desktop.
-- **3D Specular Tilt Cards**: Cards (`.resource`, `.ai-tool`, `.journal-card`) respond subtly to pointer movement (`--rx`, `--ry`, cursor specular glare) on fine pointers, strictly respecting `prefers-reduced-motion: reduce`.
+Web 三个入口共用 [craft.css](../frontend/css/shared/craft.css)。玩家端的布局和各模块样式见 [vanilla.css](../frontend/css/shared/vanilla.css)。微信原生页面通过 [app.wxss](../miniprogram/app.wxss) 和 [theme.json](../miniprogram/theme.json) 跟随系统主题。
 
-## 5. Accessibility & Compatibility Guarantees
-- All animated 3D rotations, particles, and card tilts automatically stop or flatten under `@media (prefers-reduced-motion: reduce)`.
-- Interactive 3D overlays never intercept clicks on form controls, links, or existing community selectors.
-- Every UI view works across desktop (`> 1100px`), tablet (`<= 900px`), and narrow mobile (`<= 720px`) without horizontal overflow.
+| 用途 | Web 深色 | Web 浅色 |
+| --- | --- | --- |
+| 页面 `--bg` | `#16191c` | `#eeeade` |
+| 卡片 `--surface-1` | `#22272c` | `#fffef7` |
+| 次级按钮 `--surface-2` | `#2b3137` | `#f2f0e6` |
+| 输入区 `--well` | `#171c20` | `#fffefa` |
+| 正文 `--ink` | `#faf9f1` | `#252923` |
+| 辅助文字 `--muted` | `#afb9c0` | `#596353` |
+| 选中、成功 `--green-bright` | `#a8de74` | `#356621` |
+| 警告 `--ore-gold` | `#f5cb75` | `#915717` |
+| 错误 `--ore-redstone` | `#ff948a` | `#a23120` |
+
+面板边角为 6 像素，普通按钮为 4 像素。按钮用上下明暗边表现按压，输入区用内阴影提示可编辑。选中、危险、锁定与未连接状态均配有文字。主要操作使用绿色按钮，同一组内的次要操作使用灰色按钮。
+
+## 物品栏
+
+| 快捷键 | 页面 | 图标 |
+| --- | --- | --- |
+| 1 | 玩家广场 | 指南针 |
+| 2 | 资源库 | 书架 |
+| 3 | 工作台 | 工作台正面贴图 |
+| 4 | 启动游戏 | 烟花火箭 |
+| 5 | 好友 | 不死图腾 |
+| 6 | 联机大厅 | 末影珍珠 |
+| 7 | 世界存档 | 已绘制的地图 |
+
+网页端用书本按钮打开[工坊助手](assistant.md)。书本和聊天窗分别记录位置，拖动标题栏可单独移动窗口。助手收起时收到回复，按钮显示附魔书，打开后恢复。小屏展开为底部面板。开启「选取」时隐藏面板，只保留提示条和目标轮廓。动态标题用细框标出整条引用入口，正文允许跨行拖选。未打开助手时，也可在玩家端[右键引用所选文字](assistant.md#引用网页里的文字)。
+
+`/` 打开快速检索。点「搜动态」或「搜资源」直接显示匹配结果，关键词保存在地址片段中。Mod 和光影包并行搜索，点击类型可切换。编辑文字、使用选择框或打开弹窗时，页面快捷键让位给当前控件。900 像素及以下改用折叠菜单。玩家的发布记录、设置和退出放在头像菜单。
+
+在 [items.js](../frontend/js/shared/items.js) 中按用途映射物品。物品图像保持像素边缘，不用 Emoji 充当图标。装饰图标跳过读屏，纯图标按钮应提供可访问名称。资源库的「我的草稿」用书与笔，紧邻「我的收藏」左侧。空袋与满袋分别表示未收藏和已收藏，按钮文字和 `aria-pressed` 一起更新。
+
+## 动效
+
+- 点击广场图标后，指南针按原版 32 帧转一圈，480 毫秒后回到初始朝向。连续点击只保留最后一次播放。已经在广场时点击同一入口会保留当前内容。
+- 登录页海报保留风景背景和品牌标题。广场的空岛用独立方块组成。树干顶面和侧面、工作台各面、草方块和红石灯使用相应贴图。悬停或聚焦时停止自动旋转，拖动或左右方向键改变角度。点击红石灯或对它按回车即可切换明暗。
+- 视频进度条上有随播放位置移动的像素指针。焦点在进度条上时，左右键快退或快进 5 秒，空格切换播放和暂停。助手选取直接读取视频帧。
+- 助手等待首字或执行工具时，三个像素点依次亮起。点击「停止」结束本轮，直接发送新消息也会打断本轮。
+- 启动页信标跟随游戏状态变化。内存分配用马匹跳跃条展示当前值。系统启用「减少动态效果」时保留方块透视和主动操作，关闭自动旋转与图标播放。设置中的背景动效开关独立保存。
+
+## 玩家端样式维护
+
+[玩家入口](../frontend/index.html) 在 features.css 之后按以下顺序加载布局样式。相同优先级的规则由后加载的样式覆盖，调整顺序时需复查窄屏和减少动态效果模式。
+
+1. [polish.css](../frontend/css/shared/polish.css) 定义基础控件、顶栏和工作区。
+2. [player-launch.css](../frontend/css/app/player-launch.css) 定义方块场景、启动面板和登录页。
+3. [player-community.css](../frontend/css/app/player-community.css) 定义广场、帖子卡片和模组展厅。
+4. [player-panels.css](../frontend/css/app/player-panels.css) 定义模型设置、通知、好友与工作台面板，末尾保留跨模块响应式规则。
+5. [player-account.css](../frontend/css/app/player-account.css) 定义头像、文字对比度和账户设置，末尾保留发帖拖放和图片预览规则以维持覆盖顺序。
+
+新增页面专属断点时，将规则放在对应组件旁。修改共享断点时，同时检查顶栏、启动面板和广场卡片。
+
+## 交互状态
+
+1. 主导航只换工作区，顶栏、通知和个人入口持续存在。重复点击当前主入口不重置页面。筛选、锁定、收藏、翻页、轮播和展开详情只更新对应区域。
+2. 资源库草稿与收藏分别保存筛选。玩家从资源预览返回时恢复来源列表和浏览位置。冲突图省略 Fabric API，实际草稿和导出仍保留它。
+3. 助手与当前工作区独立。切换页面时更新页面名称，保留对话、未发送内容和检索进度。输入按会话暂存于内存，刷新浏览器或退出后清除。可勾选多条会话，删除前核对数量。所有会话共用的整合包草稿独立保留。
+4. 选取时点击卡片内的收藏、链接或播放控件，只引用目标。发帖正文修改和整合包修改都先预览，原文或草稿版本变化后拒绝覆盖。未配置模型时保留输入并提供设置入口。
+5. 管理台在窄屏上将表格转换为带标签的卡片，保留表格语义和行内操作。筛选后更新数据行，保留搜索框。取包可输入代码或粘贴下载链接，下载仅从当前服务发起。
+6. 微信端按 [app.json](../miniprogram/app.json) 注册四项原生底部导航，广场、资源库、工作台和好友各自保留页面状态。登录后可在当前页展开助手并选取列表中的内容。
+7. 桌面端连接时显示工作台贴图，失败可重试，连接成功后使用 Web 玩家端。

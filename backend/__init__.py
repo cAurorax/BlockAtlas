@@ -1,1 +1,1 @@
-"""拾光圈服务端。"""
+"""Community accounts, posts, access policies and database migrations."""

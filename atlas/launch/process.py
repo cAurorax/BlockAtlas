@@ -1,18 +1,17 @@
 """Running-game registry and the single auto-saved failure log."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import threading
 import time
-import os
 import uuid
 from pathlib import Path
 
-from backend.security import now
+from backend.auth.security import now
 
 from . import spec
-
 
 # --------------------------------------------------------------------------- #
 # Process registry
@@ -30,6 +29,7 @@ class GameProcess:
         self.stopped_by_user = False
         self.failed = False
         self.failure_log = ""
+        self.chat_grant = None
 
     @property
     def pid(self) -> int:
@@ -74,8 +74,9 @@ class GameRegistry:
             if self._current and not self._current.alive():
                 self._current = None
 
-    def start(self, process: subprocess.Popen, log_path: Path, settings: dict) -> GameProcess:
+    def start(self, process: subprocess.Popen, log_path: Path, settings: dict, *, chat_grant=None) -> GameProcess:
         game = GameProcess(process, log_path, settings)
+        game.chat_grant = chat_grant
         with self._lock:
             self._current = game
         threading.Thread(target=_watch_exit, args=(game,), daemon=True).start()
@@ -167,6 +168,7 @@ def _watch_exit(game: "GameProcess") -> None:
     """
     while game.process.poll() is None:
         time.sleep(0.5)
+    game.chat_grant = None
     code = game.process.poll()
     if code in (None, 0) or game.stopped_by_user or game.failed:
         return

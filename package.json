@@ -1,0 +1,8 @@
+{
+  "name": "block-atlas-browser-tests",
+  "private": true,
+  "description": "Headless regression tests for the native Web UI",
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

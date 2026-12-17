@@ -1,0 +1,670 @@
+
+/* ==========================================================================
+   玩家广场 (Full-Bleed Scenic Panorama + 3-Column Portal + Horizontal Cards)
+   ========================================================================== */
+.landscape-title.portal-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 clamp(20px, 4vw, 60px) !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--line) !important;
+  display: block !important;
+  box-shadow: none;
+}
+
+.landscape-title.portal-hero::before {
+  background:
+    linear-gradient(105deg, rgba(6, 13, 10, 0.88) 0%, rgba(10, 24, 18, 0.60) 48%, rgba(8, 17, 13, 0.38) 100%),
+    url("/static/images/iris-scene.jpg") center 46% / cover !important;
+}
+
+.landscape-title.portal-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 25px;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, var(--bg) 100%);
+}
+
+.portal-hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 1420px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 590px;
+}
+
+.hero-copy h1 {
+  margin: 12px 0 8px !important;
+  font-size: clamp(32px, 3.6vw, 50px) !important;
+  letter-spacing: -0.025em;
+  color: #ffffff !important;
+  text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45);
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+.landscape-title #create-post {
+  background: linear-gradient(180deg, #4ade97 0%, #2eb87c 100%) !important;
+  color: #052014 !important;
+  border-radius: 999px !important;
+  padding: 10px 22px !important;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(62, 207, 142, 0.34) !important;
+}
+
+.hero-sec-btn {
+  border-radius: 999px !important;
+  padding: 9px 16px !important;
+  background: rgba(12, 22, 18, 0.56) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: #eef7f1 !important;
+}
+
+.hero-sec-btn:hover {
+  background: rgba(62, 207, 142, 0.22) !important;
+  border-color: rgba(62, 207, 142, 0.5) !important;
+}
+
+.hero-voxel-stage {
+  position: relative;
+  z-index: 2;
+  flex: none;
+}
+
+.landscape-title > a {
+  z-index: 2;
+  opacity: 0.72;
+}
+
+/* 3-Column Portal Grid */
+.portal-layout {
+  max-width: 1460px;
+  margin: 20px auto 0;
+  padding: 0 clamp(14px, 2.2vw, 30px);
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr) 272px;
+  gap: 18px;
+  align-items: start;
+  position: relative;
+  z-index: 3;
+}
+
+.portal-left,
+.portal-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.portal-center {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.portal-card-cap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.portal-card-cap span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  padding-left: 8px;
+  border-left: 3px solid var(--green-bright);
+}
+
+.portal-card-cap small {
+  font: 700 10px/1 Consolas, monospace;
+  color: var(--muted);
+}
+
+.portal-tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.portal-tag-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.portal-tag-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  filter: none;
+  box-shadow: none;
+}
+
+/* Center Category Bar */
+.portal-catbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px !important;
+}
+
+.portal-cat-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.portal-cat-pills button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.portal-cat-pills button.active {
+  background: linear-gradient(180deg, var(--green-bright) 0%, var(--green) 100%);
+  border-color: transparent;
+  color: #052014;
+}
+
+[data-theme="light"] .portal-cat-pills button.active {
+  color: #ffffff;
+}
+
+.journal-bar h2 {
+  color: var(--ink);
+}
+
+.filter-trigger {
+  border: 1px solid var(--line) !important;
+  background: var(--surface-2) !important;
+  color: var(--ink-soft) !important;
+  border-radius: 999px !important;
+  padding: 6px 13px !important;
+}
+
+#filter-panel .filter {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--line);
+  border-radius: 14px !important;
+  padding: 14px !important;
+}
+
+/* ==========================================================================
+   Horizontal Component-Driven Post Cards
+   ========================================================================== */
+.portal-center .journal-stream {
+  grid-template-columns: 1fr !important;
+  gap: 14px !important;
+}
+
+.journal .journal-card {
+  padding: 16px 18px !important;
+  animation: card-rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i, 0) * 35ms) both;
+}
+
+.journal-card.has-thumb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.journal-card.no-thumb .post-main {
+  width: 100%;
+}
+
+.post-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 9px;
+}
+
+.post-title-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.post-accent {
+  width: 3px;
+  height: 18px;
+  border-radius: 99px;
+  background: var(--green-bright);
+  flex: none;
+}
+
+.post-title-row h3.post-text {
+  margin: 0 !important;
+  font-size: var(--fs-title) !important;
+  font-weight: 700;
+  line-height: 1.38;
+  color: var(--ink) !important;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.post-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.post-meta-row .author-face {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 9px !important;
+  overflow: hidden;
+  flex: none;
+  border: 1px solid var(--line-strong);
+}
+
+.post-meta-row .author-face img {
+  width: 100%;
+  height: 100%;
+}
+
+.post-meta-row .author-link strong {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+
+.post-date,
+.post-vis-pill {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.post-vis-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.post-excerpt {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.post-comp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.post-pack-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: var(--ore-diamond);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.post-thumb {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  min-height: 146px;
+  max-height: 184px;
+}
+
+.post-thumb img,
+.post-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb-count {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(8, 13, 11, 0.78);
+  color: #ffffff;
+  font: 700 11px/1.3 Consolas, monospace;
+}
+
+.star-rater {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.star-btn {
+  padding: 2px 4px;
+  background: transparent !important;
+  color: var(--muted) !important;
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: none !important;
+  opacity: 0.55;
+  transition: transform 0.12s ease, opacity 0.12s ease, color 0.12s ease;
+}
+
+.star-btn.on,
+.star-btn:hover {
+  color: #facc15 !important;
+  opacity: 1;
+  transform: scale(1.16);
+}
+
+.comment-pill {
+  margin-left: auto !important;
+  padding: 5px 12px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+}
+
+.post-detail-comps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.journal .journal-card:has(.post-options[open]) {
+  transform: none !important;
+  z-index: 20;
+}
+
+.journal .post-head .author strong {
+  color: var(--ink);
+}
+
+.journal .post-head .author small {
+  color: var(--muted) !important;
+}
+
+.post-options > div {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--line-strong) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+.post-options button {
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+
+.post-options button:hover {
+  background: var(--surface-3) !important;
+}
+
+.journal .journal-copy h3.post-text {
+  color: var(--ink) !important;
+}
+
+.journal-copy p {
+  color: var(--ink-soft) !important;
+}
+
+.journal-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.journal-tags span {
+  display: inline-block;
+  margin-right: 0 !important;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--green-bright);
+  font-size: 11px;
+}
+
+[data-theme="light"] .journal-tags span {
+  color: var(--green);
+}
+
+.post-attachment {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.post-attachment button {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink-soft) !important;
+  box-shadow: none !important;
+}
+
+.pack-release {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 12px !important;
+}
+
+.journal .post-footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line) !important;
+  margin-top: auto;
+  padding-top: 9px;
+  color: var(--muted) !important;
+  font-size: 12px;
+}
+
+.post-score {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* ==========================================================================
+   Mod Discovery Gallery (3-Column Showcase Grid)
+   ========================================================================== */
+.friends-sections {
+  background: var(--surface-2) !important;
+  border: 1px solid var(--line);
+  border-radius: 12px !important;
+  padding: 4px !important;
+}
+
+.friends-sections button {
+  background: transparent !important;
+  color: var(--muted) !important;
+  box-shadow: none !important;
+}
+
+.friends-sections [aria-current] {
+  background: var(--surface-3) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px !important;
+}
+
+[data-theme="light"] .friends-sections [aria-current] {
+  background: #ffffff !important;
+  color: var(--green-deep) !important;
+}
+
+.cat-pills button {
+  background: var(--surface-1) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink-soft) !important;
+  box-shadow: none !important;
+}
+
+.cat-pills button:hover {
+  border-color: var(--line-strong) !important;
+  color: var(--ink) !important;
+}
+
+.cat-pills button.active {
+  background: linear-gradient(180deg, var(--green-bright) 0%, var(--green) 100%) !important;
+  border-color: transparent !important;
+  color: #052014 !important;
+}
+
+[data-theme="light"] .cat-pills button.active {
+  color: #ffffff !important;
+}
+
+.online-banner {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.11) 0%, rgba(62, 207, 142, 0.10) 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  border-radius: 12px !important;
+  color: var(--ink) !important;
+}
+
+.online-banner small {
+  color: var(--muted) !important;
+}
+
+.badge-online {
+  background: rgba(56, 189, 248, 0.16) !important;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: var(--ore-diamond) !important;
+}
+
+#resource-grid, #shader-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(305px, 100%), 1fr)) !important;
+  gap: 16px !important;
+}
+
+.lib-tabs-row .friends-sections {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.draft-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.draft-empty { grid-column: 1 / -1; }
+.draft-icon { margin-bottom: 8px; font-size: 36px; line-height: 52px; }
+.draft-resource .res-meta { color: var(--muted); }
+
+@media (max-width: 620px) {
+  .lib-tabs-row .friends-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .lib-tabs-row .friends-sections button {
+    padding-inline: 4px;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .lib-toolbar input { min-width: min(210px, 100%); }
+}
+
+#app .resource {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#app .resource > img {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+
+#app .resource h3 {
+  color: var(--ink);
+}
+
+#app .resource p {
+  color: var(--ink-soft);
+}
+
+#app .resource > div {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.resource button.btn-saved {
+  color: var(--ore-gold) !important;
+  border-color: rgba(250, 204, 21, 0.42) !important;
+  background: rgba(250, 204, 21, 0.12) !important;
+}

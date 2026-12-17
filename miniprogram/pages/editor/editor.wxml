@@ -1,0 +1,70 @@
+<view class="page">
+  <view class="title"><image class="slot" src="/assets/vanilla/feather.png"/>{{id?'编辑动态':'发动态'}}</view>
+  <view wx:if="{{failure}}" class="card error">{{failure}}</view>
+  <block wx:else>
+  <view class="card">
+    <view class="label">标题</view>
+    <input placeholder="给动态起个标题" maxlength="80" value="{{title}}" data-key="title" bindinput="input" />
+    <view class="label">正文</view>
+    <textarea
+      placeholder="写下想分享的内容"
+      maxlength="3000"
+      value="{{content}}"
+      data-key="content"
+      bindinput="input"
+    />
+    <view class="label">标签 · {{tags.length}}/5</view>
+    <view class="topic-picker">
+      <button class="tag" wx:for="{{tags}}" wx:key="*this" data-tag="{{item}}" bindtap="removeTag"># {{item}} ×</button>
+      <input placeholder="添加标签" maxlength="20" value="{{pendingTag}}" data-key="pendingTag" bindinput="input" bindconfirm="addTag" />
+      <button class="small ghost" bindtap="addTag">添加</button>
+    </view>
+    <view class="label">谁可以看</view>
+    <picker
+      range="{{visibilities}}"
+      value="{{visibilityIndex}}"
+      bindchange="visibility"
+    >
+      {{visibilities[visibilityIndex]}}
+    </picker>
+    <view class="label">图片和视频</view>
+    <view class="media">
+      <view class="preview" wx:for="{{media}}" wx:key="id">
+        <image
+          wx:if="{{item.kind==='image'}}"
+          src="{{item.src}}"
+          mode="aspectFill"
+        />
+        <video
+          wx:else
+          src="{{item.src}}"
+          style="width: 185rpx; height: 185rpx"
+        />
+        <button
+          class="small danger"
+          data-id="{{item.id}}"
+          bindtap="remove"
+        >
+          移除
+        </button>
+      </view>
+    </view>
+    <button class="ghost space" bindtap="choose" disabled="{{busy}}">
+      <image class="slot" src="/assets/vanilla/painting.png"/>添加图片或视频
+    </button>
+    <view class="hint">最多 9 个文件，单个不超过 50 MB，视频支持 MP4。大图和视频可能会压缩，请保留原件。</view>
+  </view>
+  <view class="card" wx:if="{{commit}}">
+    <view class="name">{{commit.project}} · {{commit.branch}} · {{commit.version_name || 'v' + commit.rev}}</view>
+    <view class="muted">{{commit.mod_count}} 个 Mod · {{commit.shader_count}} 个光影包 · {{commit.message}}</view>
+  </view>
+  <view class="card" wx:else>
+    <view class="row between space"><view class="grow">附上当前草稿</view>
+      <button class="small ghost {{attach?'selected':''}}" bindtap="togglePack">{{attach?'已附上':'未附上'}}</button>
+    </view>
+    <view wx:if="{{attach}}" class="hint">{{id?'保存后生成新版本':'可见范围内的玩家可以复制这份整合包。'}}</view>
+  </view>
+  <button bindtap="submit" loading="{{busy}}" disabled="{{busy}}">{{id?'保存修改':'发布动态'}}</button>
+  </block>
+</view>
+<assistant-orb scene="editor"/>

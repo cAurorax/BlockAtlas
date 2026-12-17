@@ -1,0 +1,60 @@
+<view class="page">
+  <view wx:if="{{error}}" class="card error">{{error}}<button class="ghost small" bindtap="load">重试</button></view>
+  <view wx:elif="{{!v}}" class="muted">正在读取版本…</view>
+  <block wx:else>
+    <view class="title" style="white-space:nowrap;overflow:hidden"><image class="slot" src="/assets/vanilla/crafting_table_front.png"/><view class="grow" style="overflow:hidden;text-overflow:ellipsis">{{v.title}}</view></view>
+    <view class="card">
+      <view class="row between" bindtap="collapseTree">
+        <view class="name">整合包树 · {{tree.length}} 个版本</view>
+        <view class="muted">{{collapsed?'展开':'收起'}}</view>
+      </view>
+      <scroll-view scroll-y hidden="{{collapsed}}" style="max-height:360rpx">
+        <view wx:for="{{tree}}" wx:key="id" class="comment" style="margin-left:{{item.indent}}rpx">
+          <button class="small {{item.current?'':'ghost'}}" bindtap="openNode" data-pid="{{item.pid}}" data-vid="{{item.id}}">
+            {{item.depth?'└ ':''}}{{item.title}} · {{item.version_name || 'v' + item.rev}}
+          </button>
+          <view class="muted">{{item.author}}{{item.current?' · 当前':''}}</view>
+        </view>
+      </scroll-view>
+    </view>
+    <view class="card space">
+      <view class="row between"><view class="name">Java 1.20.1 / Fabric</view><view class="badge">{{v.version_name || 'v' + v.revision}}</view></view>
+      <view class="tags"><view class="tag" wx:for="{{v.pack_tags}}" wx:key="*this"># {{item}}</view></view>
+      <view class="label">组件清单 · {{v.mods.length+v.shaders.length}}</view>
+      <scroll-view scroll-y style="max-height:430rpx">
+        <view class="comment row" wx:for="{{v.mods}}" wx:key="slug">
+          <view class="grow">{{item.title}}</view><view class="muted">{{item.version}}</view>
+        </view>
+        <view class="comment row" wx:for="{{v.shaders}}" wx:key="slug">
+          <view class="badge">光影</view><view class="grow">{{item.title}}</view><view class="muted">{{item.version}}</view>
+        </view>
+      </scroll-view>
+      <view class="bottom">
+        <button class="small" disabled="{{busy||v.saved}}" bindtap="copyPreset">{{v.saved?'已添加到方案':'添加到方案'}}</button>
+        <button class="small ghost" bindtap="toggleFork">{{forking?'收起':'创建项目'}}</button>
+        <button class="small ghost" wx:if="{{v.can_update}}" bindtap="update" disabled="{{busy}}">发布更新</button>
+      </view>
+      <view class="inset space" wx:if="{{forking}}">
+        <view class="label">从 {{v.version_name || 'v' + v.revision}} 建立项目，保留当前草稿</view>
+        <input maxlength="40" placeholder="项目名称" value="{{projectName}}" data-key="projectName" bindinput="input"/>
+        <button class="small space" bindtap="fork" disabled="{{busy}}">创建并打开</button>
+      </view>
+      <view wx:if="{{v.saved}}" class="muted">已存为「{{v.saved}}」，可在工作台载入。</view>
+    </view>
+    <view class="name header">{{v.version_name || 'v' + v.revision}} 实测墙</view>
+    <view class="card" wx:for="{{v.trials}}" wx:key="nickname">
+      <view>{{item.nickname}} · {{item.outcome}}</view><view>{{item.note}}</view>
+      <block wx:for="{{item.media}}" wx:for-item="m" wx:key="id">
+        <image wx:if="{{m.kind==='image'}}" src="{{m.src}}" mode="widthFix" style="width:100%"/>
+        <video wx:else src="{{m.src}}" controls/>
+      </block>
+    </view>
+    <view class="card">
+      <picker range="{{choices}}" value="{{idx}}" data-key="idx" bindchange="input">{{choices[idx]}}</picker>
+      <textarea maxlength="500" class="space" placeholder="记录环境与测试结果" data-key="note" value="{{note}}" bindinput="input"/>
+      <input class="space" placeholder="我的公开媒体帖编号（选填）" type="number" data-key="evidence" value="{{evidence}}" bindinput="input"/>
+      <button class="space" disabled="{{busy}}" bindtap="submit">保存本版实测</button>
+    </view>
+  </block>
+</view>
+<assistant-orb scene="release"/>

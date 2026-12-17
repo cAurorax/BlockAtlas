@@ -1,81 +1,105 @@
 """Native Windows file dialogs (DPI-aware) and export naming."""
 from __future__ import annotations
 
+import asyncio
+import ctypes
 import os
 import re
-import shutil
 import subprocess
+import sys
+import threading
+import time
+from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 
-def _ps_quote(value: str) -> str:
-    return "'" + value.replace("'", "''") + "'"
+async def choose_for_request(request: Request, choose, *args) -> str:
+    """Close the picker when its tab navigates away or cancels the request."""
+    abort = threading.Event()
+    task = asyncio.create_task(asyncio.to_thread(choose, *args, abort=abort))
+    try:
+        while not task.done():
+            await asyncio.wait({task}, timeout=0.25)
+            if not task.done() and await request.is_disconnected():
+                abort.set()
+        return task.result()
+    finally:
+        abort.set()
 
 
-# WinForms dialogs are bitmap-stretched on high-DPI displays unless the host
-# process declares awareness *before* creating any window.  PowerShell is
-# DPI-unaware by default, which is what made the picker look blurry.
-DPI_BOOTSTRAP = (
-    "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
-    "$sig='[DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware();"
-    "[DllImport(\"user32.dll\", SetLastError=true)] public static extern bool "
-    "SetProcessDpiAwarenessContext(System.IntPtr value);';"
-    "Add-Type -MemberDefinition $sig -Name Dpi -Namespace Win32;"
-    "try{[Win32.Dpi]::SetProcessDpiAwarenessContext([IntPtr](-4))|Out-Null}catch{};"
-    "try{[Win32.Dpi]::SetProcessDPIAware()|Out-Null}catch{};"
-    "Add-Type -AssemblyName System.Windows.Forms;"
-    "[System.Windows.Forms.Application]::EnableVisualStyles();"
-    "[System.Windows.Forms.Application]::SetCompatibleTextRenderingDefault($false);"
-)
+def _dialog_visible(pid: int) -> bool:
+    """Look for a *visible dialog* belonging to our picker, not its hidden owner."""
+    user32 = ctypes.windll.user32
+    found = False
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def visit(hwnd, _):
+        nonlocal found
+        owner = wintypes.DWORD()
+        handle = wintypes.HWND(hwnd)
+        user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(handle):
+            name = ctypes.create_unicode_buffer(32)
+            user32.GetClassNameW(handle, name, len(name))
+            if name.value == "#32770":
+                user32.SetForegroundWindow(handle)
+                found = True
+                return False
+        return True
+
+    user32.EnumWindows(visit, 0)
+    return found
 
 
-def _powershell(script: str, timeout: float = 600) -> str:
+def _pick(mode: str, initial: Path, filename: str = "", abort: threading.Event | None = None) -> str:
     if os.name != "nt":
         raise HTTPException(501, "原生文件选择器仅支持 Windows")
-    exe = shutil.which("powershell") or shutil.which("pwsh")
-    if not exe:
-        raise HTTPException(501, "未找到 PowerShell，无法打开文件选择器")
+    # The venv launcher spawns a second Python process. Start its base interpreter
+    # directly so that both the window check and cancellation target the real PID.
+    args = [getattr(sys, "_base_executable", sys.executable), "-I", "-B",
+            str(Path(__file__).with_name("_picker.py")), mode, str(initial), filename]
     try:
-        done = subprocess.run(
-            [exe, "-NoProfile", "-STA", "-WindowStyle", "Hidden", "-Command", DPI_BOOTSTRAP + script],
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise HTTPException(503, f"无法打开文件选择器：{exc}") from exc
-    return (done.stdout or "").strip()
+        with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              creationflags=subprocess.CREATE_NO_WINDOW) as child:
+            start = time.monotonic()
+            visible = False
+            try:
+                while True:
+                    if abort and abort.is_set():
+                        return ""
+                    try:
+                        path, _ = child.communicate(timeout=0.25 if visible else 0.08)
+                        if child.returncode:
+                            raise HTTPException(503, "无法打开文件选择器，请检查 Python 的 Tcl/Tk 组件")
+                        return path.decode("utf-8")
+                    except subprocess.TimeoutExpired:
+                        visible = visible or _dialog_visible(child.pid)
+                        elapsed = time.monotonic() - start
+                        if not visible and elapsed >= 8:
+                            raise HTTPException(503, "无法打开文件选择器，请重试或手动输入路径")
+                        if elapsed >= 600:
+                            raise HTTPException(408, "选择超时，请重新选择")
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.communicate()
+    except OSError as exc:
+        raise HTTPException(503, "无法打开文件选择器，请重试或手动输入路径") from exc
 
 
-def choose_save_path(initial: Path, filename: str) -> str:
-    script = (
-        "$d=New-Object System.Windows.Forms.SaveFileDialog;"
-        f"$d.InitialDirectory={_ps_quote(str(initial))};"
-        f"$d.FileName={_ps_quote(filename)};"
-        "$d.Filter='日志文件 (*.log)|*.log|文本文件 (*.txt)|*.txt|所有文件 (*.*)|*.*';"
-        "$d.OverwritePrompt=$true;"
-        "$d.RestoreDirectory=$true;"
-        "if($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK){"
-        "[Console]::Out.Write($d.FileName)}"
-    )
-    return _powershell(script)
+def choose_save_path(initial: Path, filename: str, *, abort=None) -> str:
+    return _pick("save", initial, filename, abort)
 
 
-def choose_open_path(initial: Path) -> str:
-    script = (
-        "$d=New-Object System.Windows.Forms.OpenFileDialog;"
-        f"$d.InitialDirectory={_ps_quote(str(initial))};"
-        "$d.Filter='日志文件 (*.log)|*.log|文本文件 (*.txt)|*.txt|所有文件 (*.*)|*.*';"
-        "$d.RestoreDirectory=$true;"
-        "if($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK){"
-        "[Console]::Out.Write($d.FileName)}"
-    )
-    return _powershell(script)
+def choose_install_directory(initial: Path, *, abort=None) -> str:
+    return _pick("directory", initial, abort=abort)
+
+
+def choose_open_path(initial: Path, *, abort=None) -> str:
+    return _pick("open", initial, abort=abort)
 
 
 def export_filename(source: Path) -> str:

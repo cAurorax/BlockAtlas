@@ -18,9 +18,9 @@
     { "key": "feed", "label": "玩家广场" },
     { "key": "moderation", "label": "举报与审核" },
     { "key": "mods", "label": "Mod 资源库" },
-    { "key": "pack", "label": "整合包工作台" },
+    { "key": "pack", "label": "工作台" },
     { "key": "export", "label": "导出与取包" },
-    { "key": "versions", "label": "整包版本与演化" },
+    { "key": "versions", "label": "整包版本与派生" },
     { "key": "trials", "label": "实测反馈" },
     { "key": "presets", "label": "方案与启动配置" },
     { "key": "admin", "label": "运营后台" }
@@ -492,16 +492,36 @@
         {
           "id": "US-010.A2",
           "scenario": "一句话加入配方查询并锁定性能优化",
+          "model_reply": { "ops": [["add", "jei"], ["lock", "sodium"]] },
           "actor": "alice",
           "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "chat", "value": "加上配方查询，锁定性能优化" } },
+          "then": {
+            "status": 200,
+            "expect": { "messages.-1.4.plan.state": "pending", "mods": ["sodium"], "locks": [] },
+            "contains": { "messages.-1.4.plan.mods.added": "jei", "messages.-1.4.plan.locks.added": "sodium" }
+          },
+          "capture": { "assistant_plan": "messages.-1.4.plan.id" }
+        },
+        {
+          "id": "US-010.A9",
+          "scenario": "确认 A2 的修改预览后才应用到草稿",
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/assistant/decision", "json": { "action": "apply", "id": "{assistant_plan}" } },
+          "then": { "status": 200, "expect": { "state": "applied" } }
+        },
+        {
+          "id": "US-010.A10",
+          "scenario": "重新读取草稿可见已加入和已锁定的组件",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/pack" },
           "then": { "status": 200, "contains": { "mods": "jei", "locks": "sodium" } }
         },
         {
           "id": "US-010.A3",
           "scenario": "已锁定的组件不能被移除",
           "actor": "alice",
-          "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "remove", "value": "性能优化" } },
-          "then": { "status": 422 }
+          "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "remove", "value": "sodium" } },
+          "then": { "status": 422, "expect": { "detail": "Sodium 已锁定，请先解锁" } }
         },
         {
           "id": "US-010.A4",
@@ -519,19 +539,35 @@
         },
         {
           "id": "US-010.A6",
-          "scenario": "无法识别的指令给出可读提示且不改草稿",
+          "scenario": "未配置模型时给出可操作的提示，不执行离线指令",
+          "model_reply": null,
+          "actor": "alice",
+          "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "chat", "value": "加上配方查询" } },
+          "then": { "status": 409, "expect": { "detail": "请先在工坊助手中配置并启用模型" } }
+        },
+        {
+          "id": "US-010.A7",
+          "scenario": "模型没有返回可识别的操作时拒绝修改",
+          "model_reply": { "ops": [["unknown", "jei"]] },
           "actor": "alice",
           "when": { "method": "POST", "path": "/api/pack/action", "json": { "op": "chat", "value": "随便来点" } },
-          "then": { "status": 422 }
+          "then": { "status": 502, "expect": { "detail": "模型回复格式有误或调用了当前不可用的工具，草稿未修改。请检查联网开关，或一次只提一个要求。" } }
+        },
+        {
+          "id": "US-010.A8",
+          "scenario": "未启用模型和无效回复均未改动草稿",
+          "actor": "alice",
+          "when": { "method": "GET", "path": "/api/pack" },
+          "then": { "status": 200, "not_contains": { "mods": "jei", "locks": "sodium" }, "contains": { "mods": "sodium" } }
         }
       ]
     },
     {
       "id": "US-011",
-      "title": "整合包健康体检与一键修复",
-      "role": "不确定自己的整合包会不会崩的玩家",
-      "goal": "用一次体检看出依赖、兼容、性能、环境、口碑五个维度的问题",
-      "value": "在启动游戏前就知道哪里会出问题，并能一键补齐",
+      "title": "整合包雷达图与标签",
+      "role": "准备分享整合包的玩家",
+      "goal": "了解各类 Mod 的占比，挑选或自定义整合包标签",
+      "value": "让好友快速了解整合包的玩法倾向和推荐内存",
       "module": "pack",
       "priority": "中",
       "iteration": "迭代三",
@@ -539,17 +575,18 @@
       "acceptance": [
         {
           "id": "US-011.A1",
-          "scenario": "体检返回五个维度和等级",
+          "scenario": "雷达图返回各类占比、推荐内存和依赖信息",
           "actor": "alice",
-          "when": { "method": "GET", "path": "/api/pack/health" },
-          "then": { "status": 200, "present": ["grade", "dimensions"], "expect": { "dimensions.0.key": "dependency" } }
+          "when": { "method": "GET", "path": "/api/pack/radar" },
+          "then": { "status": 200, "present": ["axes.0.percent", "stats.recommended_mb", "stats.missing_deps"], "expect": { "axes.0.label": "冒险" } },
+          "capture": { "radar_revision": "revision" }
         },
         {
           "id": "US-011.A2",
-          "scenario": "一键补齐缺失的前置依赖",
+          "scenario": "保存整合包标签",
           "actor": "alice",
-          "when": { "method": "POST", "path": "/api/pack/health/fix", "json": { "action": "fix_deps" } },
-          "then": { "status": 200, "expect": { "ok": true } }
+          "when": { "method": "PUT", "path": "/api/pack/tags", "json": { "revision": "{radar_revision}", "pack_tags": ["优化", "联机生存"] } },
+          "then": { "status": 200, "expect": { "pack_tags.1": "联机生存" } }
         }
       ]
     },
@@ -590,10 +627,10 @@
     },
     {
       "id": "US-013",
-      "title": "从别人的帖子派生一份自己的整合包",
+      "title": "把别人的整合包版本添加到自己的方案",
       "role": "刷到喜欢玩法的玩家",
-      "goal": "点一下就把作者当时的整包版本复制到自己的草稿里",
-      "value": "不用手动一个个找 Mod，也不会改动作者原来的帖子",
+      "goal": "复制作者发布的固定版本，之后按需载入工作台",
+      "value": "保留整包的版本来源，添加方案时不覆盖当前草稿",
       "module": "versions",
       "priority": "高",
       "iteration": "迭代二",
@@ -603,9 +640,9 @@
           "id": "US-013.A1",
           "scenario": "社区里能看到带整包版本的帖子",
           "actor": "alice",
-          "when": { "method": "GET", "path": "/api/packs/tree" },
-          "then": { "status": 200, "present": ["trees.0.nodes.0.pid"] },
-          "capture": { "src_pid": "trees.0.nodes.0.pid", "src_vid": "trees.0.nodes.0.id" }
+          "when": { "method": "GET", "path": "/api/posts?category=pack&scope=all" },
+          "then": { "status": 200, "present": ["items.0.id", "items.0.pack.id"] },
+          "capture": { "src_pid": "items.0.id", "src_vid": "items.0.pack.id" }
         },
         {
           "id": "US-013.A2",
@@ -616,16 +653,16 @@
         },
         {
           "id": "US-013.A3",
-          "scenario": "派生后草稿标记了来源版本",
+          "scenario": "保存到方案并保留来源版本",
           "actor": "alice",
-          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/{src_vid}/derive" },
-          "then": { "status": 200, "expect": { "origin.version_id": "{src_vid}", "origin.post_id": "{src_pid}" } }
+          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/{src_vid}/preset" },
+          "then": { "status": 200, "present": ["id", "name"], "expect": { "source.version_id": "{src_vid}", "source.post_id": "{src_pid}" } }
         },
         {
           "id": "US-013.A4",
-          "scenario": "派生不存在的版本会失败而不是覆盖草稿",
+          "scenario": "不存在的版本无法复制",
           "actor": "alice",
-          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/999999/derive" },
+          "when": { "method": "POST", "path": "/api/posts/{src_pid}/packs/999999/preset" },
           "then": { "status": 404 }
         }
       ]

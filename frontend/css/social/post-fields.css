@@ -1,0 +1,120 @@
+/* Shared by the editor, screenshot publisher and feed. */
+#modal #post-title {margin:0 0 12px;font-size:var(--fs-base);font-weight:650}
+#app .journal-tags span {border-radius:3px;overflow-wrap:anywhere}
+#app .portal-cat-pills button,#app .portal-catbar #filter-toggle {border-radius:3px!important}
+#app .portal-catbar #filter-toggle[aria-expanded=true] {
+  background:var(--green-soft)!important;color:var(--green-bright)!important;border-color:var(--line-strong)!important
+}
+#filter.post-filter {
+  display:grid;gap:12px;padding:16px;margin:0 0 12px;
+  border:1px solid var(--line);border-radius:6px;
+  background:var(--surface-1);box-shadow:var(--shadow-sm);font-size:var(--fs-sm);
+}
+.post-search {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+#filter .post-search input,#filter .post-search button {border-radius:3px;margin:0;min-height:38px;padding:7px 14px}
+#filter .post-search button {font-size:var(--fs-sm)}
+.topic-field {min-width:0}
+#filter .topic-field label,#modal .topic-field label,.range-title {
+  display:flex;align-items:center;gap:7px;margin:0 0 6px;
+  font-size:var(--fs-sm);font-weight:650;color:var(--ink-soft)
+}
+#filter small,#modal .topic-field small {color:var(--muted);font-weight:400}
+.topic-field .topic-control,.topic-list,.topic-entry,.topic-options,.range-tools,.range-presets,.range-dates {
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0
+}
+.topic-control {
+  background:var(--well);border:1px solid var(--line);border-radius:6px;
+  box-shadow:var(--groove);padding:5px 7px
+}
+.topic-control:focus-within {border-color:var(--line-strong)}
+.topic-list {display:contents}
+.topic-options:not(:empty) {margin-top:7px}
+.topic-entry {flex:1 1 140px;flex-wrap:nowrap}
+:is(#modal,#filter) .topic-entry input {
+  min-width:0;flex:1;max-width:100%;font-size:var(--fs-sm);
+  height:32px;padding:0 4px;margin:0;border:0;background:transparent;box-shadow:none
+}
+:is(#modal,#filter) .topic-field button,#filter .range-tools button,#post-calendar button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-width:0;max-width:100%;min-height:30px;overflow-wrap:anywhere;white-space:normal;
+  background:var(--surface-2);box-shadow:none;color:var(--ink-soft);padding:4px 10px;
+  border:1px solid var(--line);border-radius:3px;font-size:var(--fs-sm);line-height:1.4;
+}
+:is(#modal,#filter) .topic-field [data-add-tag] {
+  width:30px;flex:0 0 30px;padding:0;font-size:19px;
+  background:var(--green-soft);color:var(--green-bright)
+}
+:is(#modal,#filter) .topic-field [data-remove-tag],
+#filter .range-tools button:is([aria-pressed=true],.has-date),
+#post-calendar button.in-range {
+  color:var(--green-bright);background:var(--green-soft);border-color:var(--line-strong)
+}
+:is(#modal,#filter) .topic-field [data-remove-tag]:hover {border-color:var(--ore-redstone);color:var(--ore-redstone)}
+:is(#modal,#filter) .topic-field button:hover,#filter .range-tools button:hover,
+#post-calendar button:not([disabled]):hover {border-color:var(--line-strong);color:var(--green-bright)}
+#filter .range-tools button[aria-expanded=true],#post-calendar button[aria-pressed=true] {
+  background:var(--green);color:#fff;box-shadow:var(--bevel)
+}
+.range-title {margin-bottom:-5px}
+.range-tools {gap:10px 16px}
+.range-dates button {font-variant-numeric:tabular-nums;min-width:114px!important}
+#post-calendar {
+  width:min(100%,344px);margin:0;padding:10px;border:1px solid var(--line);
+  background:var(--well);border-radius:6px;box-shadow:var(--groove)
+}
+#post-calendar[hidden] {display:none}
+.calendar-heading,.calendar-days {display:grid;align-items:center;gap:3px;text-align:center}
+.calendar-heading {grid-template-columns:32px minmax(0,1.2fr) minmax(0,1fr) 32px}
+#post-calendar select {padding:5px 3px;margin:0;text-align:center;font-size:var(--fs-sm);min-width:0}
+#post-calendar button {padding:3px 0;border-radius:3px;font-size:var(--fs-sm)}
+#post-calendar [data-step] {font-size:20px;line-height:1}
+.calendar-days {grid-template-columns:repeat(7,minmax(0,1fr));margin:10px 0;font-variant-numeric:tabular-nums;color:var(--muted)}
+#post-calendar [aria-current=date] {border-color:var(--ore-gold)}
+#post-calendar .in-range {border-color:transparent}
+#post-calendar button[disabled] {opacity:.4}
+.calendar-actions {display:flex;justify-content:space-between}
+#post-calendar .calendar-actions button {background:none;border-color:transparent;padding-inline:6px}
+#post-calendar [data-close-picker] {color:var(--green-bright)}
+@media(max-width:500px){
+  .calendar-actions {justify-content:center;gap:16px}
+  #filter.post-filter {padding:10px}
+  #filter .post-search button {padding:6px 9px}
+  #filter .range-dates {width:100%}
+  #filter .range-dates button {flex:1;min-width:0!important}
+  #filter .range-tools button {font-size:13px;padding:5px 7px}
+  #filter .range-presets {gap:4px}
+}
+
+#app .portal-catbar {flex-wrap:wrap;border-radius:4px!important}
+#app .portal-cat-pills {flex-wrap:wrap;grid-template-columns:repeat(6,minmax(0,1fr))}
+#app .portal-cat-pills button,#app .portal-catbar #filter-toggle {min-height:38px}
+#app #filter-panel :is(input,button,.topic-control),#app .portal-tag-cloud button,
+#app .portal-center .feed-more {border-radius:3px!important}
+#app #filter-panel button {min-height:34px}
+.post-heat {display:inline-flex;align-items:center;gap:4px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.post-heat img {image-rendering:pixelated}
+#app .journal-card .post-footer {flex-wrap:wrap}
+#app .portal-center .feed-more {width:100%;margin:12px 0}
+#app .portal-center .feed-more[hidden] {display:none}
+
+#app .journal-card button.post-report {
+  display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 8px;min-height:30px;
+  color:var(--ink-soft);font-size:var(--fs-sm);line-height:1.4;white-space:nowrap;
+  background:transparent;box-shadow:none;border:1px solid transparent
+}
+#app .journal-card button.post-report:enabled:is(:hover,:focus-visible) {
+  background:var(--surface-2);color:var(--ink);border-color:var(--line)
+}
+#app .journal-card button.post-report:disabled {opacity:.75}
+#app .journal-card .post-head .author {min-width:0;overflow-wrap:anywhere}
+#modal:has(#flag) {width:min(480px,94vw)}
+#modal #flag,#flag label,.report-target {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#modal #flag {gap:16px}
+#flag .report-target {
+  padding:12px;background:var(--well);border:1px solid var(--line);border-radius:4px;overflow-wrap:anywhere
+}
+#flag .report-target small {color:var(--muted)}
+#flag :is(select,textarea) {width:100%;min-width:0;margin:0}
+#flag .report-actions {display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+#flag .report-actions small {color:var(--muted);margin-right:auto}
+#flag .over-limit {color:var(--ore-redstone)}

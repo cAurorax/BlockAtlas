@@ -1,0 +1,56 @@
+{
+  "pages": [
+    "pages/login/login",
+    "pages/feed/feed",
+    "pages/editor/editor",
+    "pages/detail/detail",
+    "pages/friends/friends",
+    "pages/profile/profile",
+    "pages/library/library",
+    "pages/bench/bench",
+    "pages/release/release",
+    "pages/player/player"
+  ],
+  "window": {
+    "navigationBarTitleText": "方块工坊",
+    "navigationBarBackgroundColor": "@panel",
+    "navigationBarTextStyle": "@navText",
+    "backgroundColor": "@page"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "darkmode": true,
+  "themeLocation": "theme.json",
+  "tabBar": {
+    "color": "@text",
+    "selectedColor": "@accent",
+    "backgroundColor": "@panel",
+    "borderStyle": "@navText",
+    "list": [
+      {
+        "pagePath": "pages/feed/feed",
+        "text": "广场",
+        "iconPath": "assets/vanilla/compass_16.png",
+        "selectedIconPath": "assets/vanilla/compass_16.png"
+      },
+      {
+        "pagePath": "pages/library/library",
+        "text": "资源库",
+        "iconPath": "assets/vanilla/bookshelf.png",
+        "selectedIconPath": "assets/vanilla/bookshelf.png"
+      },
+      {
+        "pagePath": "pages/bench/bench",
+        "text": "工作台",
+        "iconPath": "assets/vanilla/crafting_table_front.png",
+        "selectedIconPath": "assets/vanilla/crafting_table_front.png"
+      },
+      {
+        "pagePath": "pages/friends/friends",
+        "text": "好友",
+        "iconPath": "assets/vanilla/totem_of_undying.png",
+        "selectedIconPath": "assets/vanilla/totem_of_undying.png"
+      }
+    ]
+  }
+}

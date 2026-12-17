@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "玩家主页",
+  "usingComponents": {
+    "assistant-orb": "/components/assistant/assistant"
+  }
+}

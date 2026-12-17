@@ -1,0 +1,14 @@
+.wa-shot-tools[hidden] {display:none!important}
+/* Fixed tracks keep the last thumbnail at the same size after filtering or deleting. */
+[data-list=shots] .wa-grid { grid-template-columns: repeat(auto-fill, min(100%, 352px)); }
+.wa-shot-tools { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:14px; }
+.wa-shot-tools label, .wa-shot label { display:flex; align-items:center; gap:9px; cursor:pointer; margin:0; }
+.wa-shot-tools input, .wa-shot input { width:18px; height:18px; margin:0; flex:none; cursor:pointer; }
+.wa-shot-tools output { color:var(--muted); font-size:var(--fs-sm); font-variant-numeric:tabular-nums; }
+.wa-shot-tools button:disabled { cursor:not-allowed; opacity:.5; }
+.wa-shot:has(input:checked) { border-color:var(--green-bright); box-shadow:inset 0 0 0 1px var(--green-bright); }
+.wa-shot h2 label { font:inherit; color:inherit; }
+.wa-shot h2 span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wa-shot small { font-size:12px; line-height:1.5; }
+.wa-thumb { border: 0; padding: 0; cursor: zoom-in; background: var(--surface-3); border-radius: 4px; overflow: hidden; }
+.wa-thumb img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }

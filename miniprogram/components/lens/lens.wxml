@@ -1,0 +1,36 @@
+<view class="card">
+  <view class="row between">
+    <view class="name">识图找 Mod</view>
+    <button class="small ghost" bindtap="choose" disabled="{{busy}}"><image class="slot" src="/assets/vanilla/painting.png"/>{{src?'换图':'选择截图'}}</button>
+  </view>
+  <view wx:if="{{src}}" class="space" style="position:relative;line-height:0" bindtouchstart="start" catchtouchmove="move" bindtouchend="end" bindtouchcancel="end">
+    <image id="picture" style="width:100%" src="{{src}}" mode="widthFix" bindload="measure"/>
+    <view wx:if="{{rect}}" style="position:absolute;border:2px solid #b8ee6c;box-shadow:inset 0 0 0 1px #162b0c;{{rect}}"></view>
+  </view>
+  <view class="row between">
+    <view class="hint">{{src?'在图上拖动框选区域':'支持 8 MB 以内的游戏截图'}}</view>
+    <button class="flat small" bindtap="reset" disabled="{{busy}}" wx:if="{{rect}}">使用全图</button>
+  </view>
+  <input placeholder="补充线索（选填）" maxlength="240" value="{{query}}" bindinput="input" disabled="{{busy}}"/>
+  <view class="row between space">
+    <view wx:if="{{enabled}}" class="muted">对话模型只接收选中画面</view>
+    <block wx:else>
+      <view class="muted grow">{{configured?'当前模型不支持图片模态':'请先配置并启用模型'}}</view>
+      <button class="flat small" bindtap="models">模型设置</button>
+    </block>
+  </view>
+  <button class="space" bindtap="submit" disabled="{{!src||busy||!enabled}}">{{busy?'比对中…':'查找相似 Mod'}}</button>
+</view>
+<view wx:if="{{result}}" class="card">
+  <view class="name">画面分析</view>
+  <view class="body">{{result.observation}}</view>
+  <view class="muted" wx:if="{{!result.matches.length}}">未找到相似的项目</view>
+  <view class="comment" wx:for="{{result.matches}}" wx:key="slug">
+    <view class="row between">
+      <view class="grow">{{item.title}}</view>
+      <button class="small" data-slug="{{item.slug}}" data-title="{{item.title}}" disabled="{{busy}}" bindtap="add">预览加入</button>
+    </view>
+    <view class="hint">{{item.reason}}</view>
+  </view>
+  <button class="ghost space" bindtap="bench">查看草稿</button>
+</view>
