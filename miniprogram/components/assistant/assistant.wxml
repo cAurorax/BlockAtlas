@@ -1,0 +1,181 @@
+<button wx:if="{{!open}}" class="assistant-ball {{unread?'unread':''}}" style="{{bookStyle}}" data-move="book"
+  bindtouchstart="moveStart" catchtouchmove="moveStep" bindtouchend="moveEnd" bindtouchcancel="moveEnd"
+  bindtap="show" aria-label="{{unread?'工坊助手有新回复':'打开工坊助手'}}">
+  <image src="/assets/vanilla/{{unread?'enchanted_book':'book'}}.png"/>
+</button>
+<view wx:else class="assistant-layer">
+<view class="assistant-shade" bindtap="collapse"></view>
+<view class="page lab {{mode==='chat'?'chat-page':''}}" style="{{panelStyle}}">
+  <view class="row between">
+    <view class="row between grow" data-move="panel" bindtouchstart="moveStart" catchtouchmove="moveStep"
+      bindtouchend="moveEnd" bindtouchcancel="moveEnd">
+      <view class="title"><image class="slot" src="/assets/vanilla/enchanted_book.png"/>工坊助手</view>
+      <view class="muted">{{pageName}}</view>
+    </view>
+    <button class="ghost small" bindtap="collapse" aria-label="收起助手">收起</button>
+  </view>
+  <view class="tabs">
+    <button class="ghost {{mode==='chat'?'selected':''}}" disabled="{{busy}}" data-mode="chat" bindtap="select">对话</button>
+    <button class="ghost {{mode==='vision'?'selected':''}}" disabled="{{busy}}" data-mode="vision" bindtap="select"><image class="slot" src="/assets/vanilla/spyglass.png"/>画面检索</button>
+    <button class="ghost {{mode==='models'?'selected':''}}" disabled="{{busy}}" data-mode="models" bindtap="select"><image class="slot" src="/assets/vanilla/redstone.png"/>模型设置</button>
+  </view>
+  <view wx:if="{{loading&&!active}}" class="muted">正在读取工坊…</view>
+  <view wx:if="{{error}}" class="row between card error">{{error}}<button class="small ghost" bindtap="refresh" disabled="{{busy||loading}}">重试</button></view>
+  <view wx:if="{{notice}}" class="{{invalid?'error':'link'}} lab-note">{{notice}}</view>
+  <block wx:if="{{mode==='chat'&&active}}">
+    <view class="row threads">
+      <picker class="grow" range="{{threads}}" range-key="title" value="0" data-op="switch" bindchange="thread" disabled="{{busy||loading}}">{{threads[0].title}}</picker>
+      <button class="small flat" bindtap="manageThreads" disabled="{{busy||loading}}">{{editing?'收起':'管理'}}</button>
+      <button class="small ghost" data-op="new" bindtap="thread" disabled="{{busy||loading}}">新会话</button>
+    </view>
+    <block wx:if="{{editing}}">
+      <view class="filter">
+        <input value="{{title}}" bindinput="titleInput" maxlength="48" aria-label="当前会话名称" disabled="{{busy||loading}}"/>
+        <button class="small ghost" bindtap="thread" data-op="rename" disabled="{{busy||loading}}">改名</button>
+      </view>
+      <view class="row space">
+        <button class="small flat" bindtap="selectAllThreads" disabled="{{busy||loading||checkedCount===threads.length}}">全选</button>
+        <button class="small flat" bindtap="selectAllThreads" data-clear="1" disabled="{{busy||loading||!checkedCount}}">清空选择</button>
+        <view class="muted grow">已选 {{checkedCount}} 项</view>
+      </view>
+      <scroll-view scroll-y class="chat-list">
+        <checkbox-group bindchange="checkThreads">
+          <label wx:for="{{threadChoices}}" wx:key="id" class="thread-choice row {{item.checked?'selected':''}}">
+            <checkbox value="{{item.id}}" checked="{{item.checked}}" color="#508231" disabled="{{busy||loading}}"/>
+            <view class="grow">{{item.title}}</view><view wx:if="{{item.id===active}}" class="tag">当前</view>
+          </label>
+        </checkbox-group>
+      </scroll-view>
+      <button class="small danger" bindtap="thread" data-op="delete" disabled="{{busy||loading||!checkedCount}}">删除所选</button>
+    </block>
+    <block wx:else>
+    <scroll-view scroll-y class="chat-list" scroll-into-view="{{anchor}}">
+      <view wx:if="{{!messages.length&&!sending}}" class="empty welcome">
+        <image class="slot" src="/assets/vanilla/enchanted_book.png"/>
+        <view class="name">需要什么帮助？</view>
+        <button wx:for="{{prompts}}" wx:key="*this" class="ghost small" data-text="{{item}}" bindtap="suggest">{{item}}</button>
+      </view>
+      <view wx:for="{{messages}}" wx:key="id" wx:for-item="turn" wx:for-index="turnIndex">
+        <view class="question"><view class="muted" wx:if="{{turn.meta.reference}}">{{turn.meta.reference.label}}</view>{{turn.question}}</view>
+        <view class="answer card">
+          <button wx:if="{{turn.steps.length}}" class="flat small" bindtap="expand" data-index="{{turnIndex}}">{{turn.expanded?'收起':'查看'}}工具记录 · {{turn.steps.length}} 步</button>
+          <block wx:if="{{turn.expanded}}">
+            <view wx:for="{{turn.steps}}" wx:key="id" class="step">{{item.label}}<view class="muted">{{item.details}}</view></view>
+          </block>
+          <block wx:if="{{turn.choices.length}}">
+            <view class="muted">已筛选 {{turn.choices.length}} 项 · {{turn.choices[0].kind === 'shader' ? 'Iris' : 'Fabric'}} 1.20.1</view>
+            <view class="comment" wx:for="{{turn.choices}}" wx:key="slug">
+              <view class="row between">
+                <view class="grow name">{{item.title}}</view>
+                <button class="small" bindtap="add" data-kind="{{item.kind}}" data-slug="{{item.slug}}" data-title="{{item.title}}" disabled="{{busy||loading||item.added}}">{{item.added?'已加入':'预览加入'}}</button>
+              </view>
+              <view class="muted">{{item.reason}}</view>
+            </view>
+          </block>
+          <text wx:else selectable>{{turn.answer}}</text>
+          <button wx:if="{{turn.choices.length || (turn.meta.more_candidates && turnIndex===messages.length-1)}}"
+            class="small ghost" bindtap="nextBatch" data-kind="{{turn.choices.length ? turn.choices[0].kind : turn.meta.more_candidates}}" disabled="{{busy||loading}}">换一批</button>
+          <view wx:if="{{turn.meta.jvm.length}}" class="reply-jvm">
+            <text wx:for="{{turn.meta.jvm}}" wx:key="*this" selectable>{{item}}</text>
+            <view class="muted">在电脑端确认添加启动参数</view>
+          </view>
+          <button wx:for="{{turn.meta.sources}}" wx:key="slug" class="small flat" bindtap="source" data-turn="{{turnIndex}}" data-index="{{index}}">复制来源 · {{item.title}}</button>
+          <button wx:if="{{turn.canEdit}}" data-index="{{turnIndex}}" bindtap="patch" class="small ghost">{{turn.undo?'撤销替换':'替换草稿'}}</button>
+          <block wx:if="{{turn.meta.plan}}">
+            <view class="step" wx:for="{{turn.meta.plan.changes}}" wx:key="*this">{{item}}</view>
+            <button wx:if="{{turn.meta.plan.state==='applied'}}" data-id="{{turn.meta.plan.id}}" data-action="undo" disabled="{{busy}}" bindtap="decide" class="small ghost">撤销这次修改</button>
+            <view class="row" wx:if="{{turn.meta.plan.state==='pending'}}">
+              <button data-id="{{turn.meta.plan.id}}" data-action="apply" disabled="{{busy}}" bindtap="decide" class="small">确认修改</button>
+              <button data-id="{{turn.meta.plan.id}}" data-action="discard" disabled="{{busy}}" bindtap="decide" class="small ghost">放弃</button>
+            </view>
+          </block>
+          <view class="row">
+            <button class="flat small" bindtap="replyAction" data-action="copy" data-index="{{turnIndex}}">复制</button>
+            <button class="flat small" bindtap="replyAction" data-action="share" data-index="{{turnIndex}}" disabled="{{sharing}}">分享给好友</button>
+          </view>
+        </view>
+      </view>
+      <block wx:if="{{sending}}">
+        <view class="question">{{liveQuestion}}</view>
+        <view class="answer card">
+          <view wx:for="{{steps}}" wx:key="id" class="step">{{item.label}}<view class="muted">{{item.details}}</view></view>
+          <view wx:if="{{!reply}}" class="row muted">{{status}}<view class="wait-pixels"/></view><text selectable>{{reply}}</text>
+        </view>
+      </block>
+      <view id="end-a"></view><view id="end-b"></view>
+    </scroll-view>
+    <view class="row between">
+      <view class="muted grow composer-model" wx:if="{{online}}">{{modelConfig.model}}</view>
+      <view class="error muted" wx:else>请先配置并启用模型</view>
+      <view class="muted">{{question.length}} / 400</view>
+    </view>
+    <view class="row assistant-actions">
+      <button class="small ghost" disabled="{{busy}}" bindtap="pick">选取</button>
+      <button class="small ghost {{network?'selected':''}}" disabled="{{busy}}" bindtap="network">联网</button>
+      <button class="small ghost clip" wx:if="{{selection}}" bindtap="clear" disabled="{{busy}}">
+        <image wx:if="{{thumb}}" class="slot" src="{{thumb}}"/>{{selection}} ×</button>
+    </view>
+    <view class="row composer">
+      <textarea class="grow" auto-height maxlength="400" value="{{question}}" bindinput="enter" cursor-spacing="18" placeholder="问问工坊助手…"/>
+      <button wx:if="{{sending && question}}" class="small ghost" bindtap="stop" disabled="{{stopping}}">停止</button>
+      <button bindtap="send" disabled="{{stopping||(busy&&!sending)||loading}}">{{sending&&!question?'停止':online?'发送':'配置模型'}}</button>
+    </view>
+    </block>
+  </block>
+  <view hidden="{{mode!=='vision'}}">
+    <mod-lens enabled="{{supportsImages}}" configured="{{online}}" bindconfigure="models" bindpreview="preview"/>
+  </view>
+  <block wx:if="{{mode==='models'&&modelConfig}}">
+  <view class="card lab-card">
+    <view class="row between">
+      <view class="name">对话模型</view><view class="muted">{{modelConfig.has_personal?'个人设置':'社区默认'}}</view>
+    </view>
+    <view class="hint">{{modelConfig.enabled?modelConfig.model:'未启用'}}</view>
+    <view wx:if="{{modelConfig.enabled}}" class="muted">{{supportsImages?'支持图片和视频画面':'仅文字'}}</view>
+    <button wx:if="{{!form}}" class="ghost small" bindtap="edit" disabled="{{busy||loading||!!error}}">编辑设置</button>
+    <view wx:if="{{form}}" class="lab-form">
+      <view class="label">服务商预设</view>
+      <picker range="{{form.providers}}" value="{{form.index}}" bindchange="provider" disabled="{{busy}}">{{form.providers[form.index]}}</picker>
+      <view class="label">完整请求地址（HTTPS）</view><input value="{{form.url}}" data-field="url" bindinput="change" maxlength="500" disabled="{{busy}}"/>
+      <view class="label">模型 ID</view><input value="{{form.model}}" data-field="model" bindinput="change" placeholder="填写你账户已开通的模型 ID" maxlength="160" disabled="{{busy}}"/>
+      <view class="label">鉴权方式</view>
+      <picker range="{{form.authTypes}}" value="{{form.authIndex}}" bindchange="chooseAuth" disabled="{{busy}}">{{form.authTypes[form.authIndex]}}</picker>
+      <view class="label">个人 API Key</view><input password value="{{form.key}}" maxlength="4096" data-field="key" bindinput="change" placeholder="{{form.hasKey&&form.originalUrl===form.url?'已保存，留空保留':'填写你自己的密钥'}}" disabled="{{busy}}"/>
+      <checkbox-group bindchange="imageSupport" class="space">
+        <label class="row"><checkbox value="images" checked="{{form.supports_images}}" disabled="{{busy}}"/>支持图片和视频画面</label>
+      </checkbox-group>
+      <view class="muted">{{form.supports_images?'视频只发送选中的一帧。':'关闭后将无法发送图片或视频截图。'}}</view>
+      <button class="small ghost" bindtap="advanced">{{form.advanced?'收起请求与响应设置':'自定义请求体与响应解析'}}</button>
+      <view wx:if="{{form.advanced}}">
+        <view class="label">额外请求参数 · JSON</view>
+        <textarea value="{{form.extra_body}}" maxlength="8192" data-field="extra_body" bindinput="change" placeholder="只填生成参数，不要填写密钥" disabled="{{busy}}"/>
+        <view class="label">响应正文路径</view>
+        <input value="{{form.response_path}}" data-field="response_path" bindinput="change" maxlength="256" disabled="{{busy}}"/>
+        <view class="label">流式增量路径</view>
+        <input value="{{form.stream_path}}" data-field="stream_path" bindinput="change" maxlength="256" disabled="{{busy}}"/>
+        <view class="muted">用点分隔字段名和数组下标，首项下标为 0。</view>
+      </view>
+      <button class="small ghost" bindtap="toggle" disabled="{{busy}}">{{form.enabled?'已启用 · 点击停用':'已停用 · 点击启用'}}</button>
+      <view class="muted">保存只影响本账号。密钥不会回显，保存本身不会调用模型。</view>
+      <view class="lab-actions"><button bindtap="save" disabled="{{busy}}">保存设置</button><button class="ghost" bindtap="cancel" disabled="{{busy}}">取消</button></view>
+    </view>
+    <view class="lab-actions" wx:if="{{modelConfig.has_personal && !form}}">
+      <button wx:if="{{modelConfig.enabled}}" class="small ghost" bindtap="test" disabled="{{busy}}">测试连接</button>
+      <button class="small ghost" bindtap="restore" disabled="{{busy}}">恢复默认</button>
+    </view>
+  </view>
+  </block>
+</view>
+
+<view class="assistant-picker" wx:if="{{picking}}">
+  <view class="row between"><view class="name">选取 · {{pageName}}</view><button class="ghost small" bindtap="closePicker">取消</button></view>
+  <scroll-view scroll-y class="pick-items"><button wx:for="{{options}}" wx:key="id" bindtap="choose" data-index="{{index}}" class="ghost" disabled="{{busy}}">{{item.label}}</button></scroll-view>
+  <view class="muted" wx:if="{{notice}}">{{notice}}</view>
+</view>
+<view class="assistant-picker" wx:if="{{recipients.length}}">
+  <view class="row between"><view class="name">分享回复给好友</view><button class="ghost small" bindtap="closeShare" disabled="{{sharing}}">取消</button></view>
+  <scroll-view scroll-y class="pick-items"><button wx:for="{{recipients}}" wx:key="other_id" bindtap="shareTo" data-index="{{index}}" class="ghost" disabled="{{sharing}}">{{item.nickname}}</button></scroll-view>
+  <view class="muted" wx:if="{{notice}}">{{notice}}</view>
+</view>
+<canvas class="assistant-frame" id="assistant-frame" type="2d"/>
+</view>

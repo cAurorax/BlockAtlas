@@ -1,0 +1,16 @@
+{
+  "light": {
+    "panel": "#fffdf6",
+    "page": "#eeebdf",
+    "navText": "black",
+    "text": "#625f52",
+    "accent": "#386b22"
+  },
+  "dark": {
+    "panel": "#22282e",
+    "page": "#171a1d",
+    "navText": "white",
+    "text": "#c2c9cf",
+    "accent": "#a9dd75"
+  }
+}

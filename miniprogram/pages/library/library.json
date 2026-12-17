@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "资源库",
+  "usingComponents": {
+    "assistant-orb": "/components/assistant/assistant"
+  }
+}

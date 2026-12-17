@@ -1,0 +1,133 @@
+<view class="page">
+  <view class="title"><image class="slot" src="/assets/vanilla/crafting_table_front.png"/>工作台</view>
+  <view wx:if="{{failure}}" class="error card">{{failure}}<button class="small ghost" bindtap="load">重试</button></view>
+  <view wx:elif="{{!name}}" class="muted">正在读取草稿…</view>
+  <block wx:else>
+    <view class="card project-panel">
+      <view class="row">
+        <picker class="grow" range="{{projects}}" range-key="name" value="{{projectAt}}" bindchange="switchProject" disabled="{{busy||loading}}">{{project?project.name:'独立草稿'}} ▾</picker>
+        <button class="ghost small" bindtap="projectOpen" data-mode="create">{{panel==='create'?'收起':'新建项目'}}</button>
+      </view>
+      <block wx:if="{{project}}">
+        <view class="row space">
+          <picker class="grow" range="{{branches}}" range-key="label" value="{{branchAt}}" bindchange="switchBranch" disabled="{{busy||loading}}">{{branch.name}} · {{history[headAt].version_name || 'v' + history[headAt].rev}} ▾</picker>
+          <view class="{{dirty?'badge':'muted'}}">{{dirty?edits.length+' 项未提交':'已提交'}}</view>
+        </view>
+        <view class="tabs">
+          <button class="ghost {{panel==='tree'?'selected':''}}" data-mode="tree" bindtap="projectOpen">版本树</button>
+          <button class="ghost {{panel==='branch'?'selected':''}}" data-mode="branch" bindtap="projectOpen">建分支</button>
+          <button class="ghost {{panel==='merge'?'selected':''}}" data-mode="merge" bindtap="projectOpen">合并</button>
+          <button disabled="{{!dirty}}" data-mode="commit" bindtap="projectOpen">提交版本</button>
+        </view>
+      </block>
+      <view class="project-form" wx:if="{{panel}}">
+        <block wx:if="{{panel==='create'}}">
+          <view class="label">初始内容</view>
+          <picker range="{{sources}}" value="{{sourceAt}}" data-key="sourceAt" bindchange="projectInput">{{sources[sourceAt]}} ▾</picker>
+          <view class="hint">当前草稿会保留，初始内容存为主分支 v1。</view>
+        </block>
+        <block wx:if="{{panel==='branch'}}">
+          <view class="label">从此版本创建分支</view>
+          <picker range="{{history}}" range-key="label" value="{{versionAt}}" bindchange="pickVersion">{{history[versionAt].label}} ▾</picker>
+          <view class="hint">未提交的修改会保留在原分支。</view>
+        </block>
+        <block wx:if="{{panel==='tree'}}">
+          <scroll-view class="version-list" scroll-y scroll-into-view="{{treeAnchor}}">
+            <view class="version-row {{item.id===selected.id?'active':''}}" wx:for="{{history}}" wx:key="id" id="commit-{{item.id}}" data-index="{{index}}" bindtap="pickVersion">
+              <view class="row between"><text>{{item.version_name || 'v' + item.rev}} · {{item.branch}}</text><text class="muted">{{item.from?'来自 '+item.from:'初始版本'}}</text></view>
+              <view>{{item.message}}</view>
+              <view class="muted">{{item.mod_count}} Mod · {{item.shader_count}} 光影{{item.heads?' · '+item.heads+' 最新':''}}{{item.releases.length?' · 已发布':''}}</view>
+            </view>
+          </scroll-view>
+          <view wx:if="{{compareList.length}}">
+            <view class="label">与 {{selected.version_name || 'v' + selected.rev}} 对比，选择起点</view>
+            <picker range="{{compareList}}" range-key="label" value="{{compareAt}}" bindchange="compareVersion">{{compareList[compareAt].label}} ▾</picker>
+          </view>
+        </block>
+        <block wx:if="{{panel==='merge'}}">
+          <view class="label">选择分支，合并到「{{branch.name}}」</view>
+          <picker range="{{mergeSources}}" range-key="label" value="{{sourceAt}}" bindchange="mergeSource">{{mergeSources[sourceAt].label}} ▾</picker>
+          <view class="hint" wx:if="{{mergeSources[sourceAt].dirty}}">仅合并已提交的修改。</view>
+          <view class="comment" wx:for="{{conflicts}}" wx:key="key">
+            <view>{{item.title}}</view>
+            <view class="tabs">
+              <button class="ghost {{item.choice==='ours'?'selected':''}}" data-index="{{index}}" data-side="ours" bindtap="chooseSide">当前 · {{item.ours}}</button>
+              <button class="ghost {{item.choice==='theirs'?'selected':''}}" data-index="{{index}}" data-side="theirs" bindtap="chooseSide">来源 · {{item.theirs}}</button>
+            </view>
+          </view>
+        </block>
+        <block wx:if="{{panel==='commit'||panel==='merge'||(panel==='tree'&&compareList.length)}}">
+          <view class="hint">{{panel==='commit'?'草稿变化':previewing?'正在对比…':panel==='merge'?'合并后的变化':'对比结果'}}</view>
+          <scroll-view scroll-y class="version-list">
+            <view wx:for="{{panel==='commit'?edits:diff}}" wx:key="index" class="version-edit">
+              <view>{{item.title}}</view><text class="muted" wx:if="{{item.version}}">{{item.version}}</text>
+            </view>
+          </scroll-view>
+          <view class="muted" wx:if="{{!diff.length&&ready}}">两版组件和标签相同</view>
+          <view class="error" wx:if="{{warning}}">{{warning}}</view>
+        </block>
+        <block wx:if="{{panel==='tree'}}">
+          <view class="bottom">
+            <button class="small ghost" bindtap="restoreVersion">还原到草稿</button>
+            <button class="small ghost" bindtap="projectOpen" data-mode="branch" data-index="{{versionAt}}">从此版建分支</button>
+          </view>
+          <picker class="space" wx:if="{{releases.length>1}}" range="{{releases}}" range-key="name" value="{{targetAt}}" data-key="targetAt" bindchange="projectInput">{{releases[targetAt].name}} ▾</picker>
+          <view class="hint" wx:if="{{dirty}}">未提交的修改不会随版本发布。</view>
+          <button class="small space" bindtap="publishVersion">发布 {{selected.version_name || 'v' + selected.rev}} 到广场</button>
+        </block>
+        <block wx:else>
+          <input wx:if="{{panel!=='branch'}}" maxlength="24" placeholder="版本名（留空自动编号）" value="{{versionName}}" data-key="versionName" bindinput="projectInput"/>
+          <input wx:if="{{panel==='create'||panel==='branch'}}" maxlength="40" placeholder="{{panel==='create'?'项目名称':'分支名称'}}" value="{{text}}" data-key="text" bindinput="projectInput"/>
+          <input wx:else maxlength="200" class="space" placeholder="{{panel==='merge'?'合并说明':'更新说明'}}" value="{{text}}" data-key="text" bindinput="projectInput"/>
+          <view class="bottom">
+            <button class="small ghost" data-mode="" bindtap="projectOpen">取消</button>
+            <button class="small" bindtap="saveProject" disabled="{{busy||loading||(panel==='merge'&&!ready)}}">{{panel==='commit'?'提交版本':panel==='merge'?'合并并提交':'创建并切换'}}</button>
+          </view>
+        </block>
+      </view>
+    </view>
+    <view class="card">
+      <view class="name">{{name}}</view>
+      <view class="muted">Fabric 1.20.1 · {{rows.length}} 个 Mod · {{shaders.length}} 个光影包</view>
+      <view class="bottom">
+        <button class="ghost" bindtap="library"><image class="slot" src="/assets/vanilla/bookshelf.png"/>资源库</button>
+        <picker wx:if="{{presets.length}}" range="{{presets}}" range-key="name" value="0" bindchange="loadPreset" disabled="{{busy||loading}}">载入方案 · {{presets.length}}</picker>
+      </view>
+      <view class="row footer">
+        <view class="grow muted">{{last}}</view>
+        <button class="flat small" data-op="undo" bindtap="act" disabled="{{busy||loading||!canUndo}}">撤销</button>
+      </view>
+    </view>
+    <view class="card" wx:if="{{radar}}">
+      <view class="name">整合包雷达图</view>
+      <view class="muted">推荐内存 {{radar.stats.recommended_mb}} MB · 缺失依赖 {{radar.stats.missing_deps}} 项 · 声明冲突 {{radar.stats.conflict_pairs}} 组</view>
+      <canvas type="2d" id="pack-radar" aria-label="整合包玩法占比"/>
+      <view class="muted">已分类 {{radar.classified}} / {{radar.mod_count}} · 外圈 {{radar.extent}}%</view>
+      <view class="row between space"><view class="name">整合包标签</view><view class="muted">{{radar.pack_tags.length}} / 5</view></view>
+      <view class="tags radar-labels">
+        <button class="ghost small {{item.selected?'selected':''}}" wx:for="{{packChoices}}" wx:key="tag" bindtap="togglePackTag" data-tag="{{item.tag}}" disabled="{{busy||loading}}">{{item.suggested?'推荐 · ':''}}{{item.tag}}{{item.selected?' ×':''}}</button>
+      </view>
+      <view class="row">
+        <input class="grow" placeholder="自定义标签" maxlength="20" value="{{customTag}}" bindinput="typePackTag" bindconfirm="togglePackTag" disabled="{{busy||loading}}"/>
+        <button class="small ghost" bindtap="togglePackTag" disabled="{{busy||loading}}">添加</button>
+      </view>
+    </view>
+    <view class="card">
+      <view class="name">草稿清单</view>
+      <view class="comment row" wx:for="{{rows}}" wx:key="slug">
+        <view class="grow"><view>{{item.title}}</view><view class="muted">{{item.version}}</view></view>
+        <button class="small ghost {{item.locked?'selected':''}}" data-k="{{item.slug}}" data-op="{{item.locked?'unlock':'lock'}}" disabled="{{busy||loading}}" bindtap="act">{{item.locked?'解锁':'锁定'}}</button>
+        <button class="small danger" data-k="{{item.slug}}" data-op="remove" disabled="{{busy||loading||item.locked}}" bindtap="act">移除</button>
+      </view>
+      <view class="comment row" wx:for="{{shaders}}" wx:key="*this"><view class="badge">光影</view>{{item}}</view>
+      <view wx:if="{{!rows.length&&!shaders.length}}" class="empty">草稿是空的</view>
+    </view>
+    <button bindtap="exportPack" disabled="{{loading||busy||(!rows.length&&!shaders.length)}}">{{code?'重新生成取包码':'导出整合包'}}</button>
+    <view class="card space" wx:if="{{code}}">
+      <view class="muted">电脑取包码 · 24 小时有效</view>
+      <text class="name" selectable>{{code}}</text>
+      <view class="bottom"><button class="small" bindtap="copy">复制取包码</button><button class="small ghost" bindtap="link">复制取包链接</button></view>
+    </view>
+  </block>
+</view>
+<assistant-orb scene="bench"/>

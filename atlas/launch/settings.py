@@ -1,13 +1,33 @@
 """Settings table, custom JVM arguments and request models."""
 from __future__ import annotations
 
-from pathlib import Path
+import re
 
 from pydantic import BaseModel, Field, field_validator
 
-from backend.security import now
+from backend.auth.security import now
+from backend.database.migrations import migration
 
-from . import memory as ram, spec
+from . import memory as ram
+from . import spec
+
+
+def is_assistant_jvm_arg(token: str) -> bool:
+    """Only offer common tuning options in assistant cards, never arbitrary
+    VM commands, agent paths or system properties. Keep in sync with launch-jvm.js.
+    """
+    if not isinstance(token, str) or len(token) > 100:
+        return False
+    if token == "-Dfile.encoding=UTF-8" or re.fullmatch(
+        r"-XX:(?:\+Use(?:G1|Z|Parallel|Serial)GC|[+-](?:UseStringDeduplication|AlwaysPreTouch|"
+        r"DisableExplicitGC|ParallelRefProcEnabled|UseCompressedOops|UseCompressedClassPointers)|"
+        r"G1HeapRegionSize=(?:1|2|4|8|16|32)[mM])", token
+    ):
+        return True
+    value = re.fullmatch(r"-XX:([A-Za-z0-9]+)=([1-9][0-9]{0,3})", token)
+    limits = {"MaxGCPauseMillis": 9999, "InitiatingHeapOccupancyPercent": 100,
+              "G1ReservePercent": 50, "ParallelGCThreads": 64, "ConcGCThreads": 64}
+    return bool(value and int(value[2]) <= limits.get(value[1], 0))
 
 
 # --------------------------------------------------------------------------- #
@@ -68,7 +88,8 @@ CREATE TABLE IF NOT EXISTS java_runtimes (
  source TEXT NOT NULL DEFAULT 'system', seen_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS launch_settings (
- uid INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ uid INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ instance_id TEXT NOT NULL,
  memory_mode TEXT NOT NULL DEFAULT 'auto',
  memory_mb INTEGER NOT NULL DEFAULT 4096,
  width INTEGER NOT NULL DEFAULT 1280,
@@ -76,7 +97,8 @@ CREATE TABLE IF NOT EXISTS launch_settings (
  jvm_args TEXT NOT NULL DEFAULT '',
  java_path TEXT NOT NULL DEFAULT '',
  username TEXT NOT NULL DEFAULT 'BlockAtlas',
- updated_at TEXT NOT NULL
+ updated_at TEXT NOT NULL,
+ PRIMARY KEY(uid, instance_id)
 );
 """
 
@@ -89,6 +111,20 @@ DEFAULT_SETTINGS = {
     "java_path": "",
     "username": "BlockAtlas",
 }
+
+
+def initialize(c) -> None:
+    with migration(c, "launch", 1) as apply:
+        if apply:
+            columns = {row["name"] for row in c.execute("PRAGMA table_info(launch_settings)")}
+            if columns and "instance_id" not in columns:
+                c.execute("ALTER TABLE launch_settings RENAME TO launch_settings_legacy")
+            for statement in SCHEMA.split(";"):
+                if statement.strip():
+                    c.execute(statement)
+    with migration(c, "launch", 2) as apply:
+        if apply:
+            ensure_columns(c)
 
 
 def ensure_columns(c) -> None:
@@ -105,7 +141,8 @@ def ensure_columns(c) -> None:
 
 
 def load_settings(c, uid: int) -> dict:
-    row = c.execute("SELECT * FROM launch_settings WHERE uid=?", (uid,)).fetchone()
+    row = c.execute("SELECT * FROM launch_settings WHERE uid=? AND instance_id=?",
+                    (uid, spec.instance_id())).fetchone()
     if not row:
         return dict(DEFAULT_SETTINGS)
     data = dict(DEFAULT_SETTINGS)
@@ -117,17 +154,17 @@ def save_settings(c, uid: int, data: dict) -> dict:
     payload = dict(DEFAULT_SETTINGS)
     payload.update({key: data[key] for key in data if key in DEFAULT_SETTINGS})
     c.execute(
-        "INSERT INTO launch_settings(uid,memory_mode,memory_mb,width,height,"
+        "INSERT INTO launch_settings(uid,instance_id,memory_mode,memory_mb,width,height,"
         "jvm_args,java_path,username,updated_at)"
-        " VALUES(?,?,?,?,?,?,?,?,?)"
-        " ON CONFLICT(uid) DO UPDATE SET memory_mode=excluded.memory_mode,"
+        " VALUES(?,?,?,?,?,?,?,?,?,?)"
+        " ON CONFLICT(uid,instance_id) DO UPDATE SET memory_mode=excluded.memory_mode,"
         " memory_mb=excluded.memory_mb,width=excluded.width,height=excluded.height,"
         " jvm_args=excluded.jvm_args,"
         " java_path=excluded.java_path,"
         " username=excluded.username,"
         " updated_at=excluded.updated_at",
         (
-            uid,
+            uid, spec.instance_id(),
             payload["memory_mode"],
             payload["memory_mb"],
             payload["width"],
@@ -202,6 +239,7 @@ class LaunchSettingsInput(BaseModel):
 
 
 class LaunchInput(BaseModel):
+    game_chat: bool = False
     memory_mb: int = Field(default=0)
     width: int = Field(default=0)
     height: int = Field(default=0)

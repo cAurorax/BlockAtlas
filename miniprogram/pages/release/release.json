@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "整合包详情",
+  "usingComponents": {
+    "assistant-orb": "/components/assistant/assistant"
+  }
+}

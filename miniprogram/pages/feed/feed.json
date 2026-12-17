@@ -1,0 +1,8 @@
+{
+  "enablePullDownRefresh": true,
+  "navigationBarTitleText": "方块工坊",
+  "usingComponents": {
+    "forum-comments": "/components/discussion/discussion",
+    "assistant-orb": "/components/assistant/assistant"
+  }
+}

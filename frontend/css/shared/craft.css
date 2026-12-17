@@ -1,0 +1,106 @@
+/* Shared across the player, moderation and download surfaces. */
+:root,[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #16191c;
+  --paper: #20252a;
+  --surface-1: #22272c;
+  --surface-2: #2b3137;
+  --surface-3: #363e45;
+  --surface-glass: #21262bf7;
+  --well: #171c20;
+  --ink: #faf9f1;
+  --ink-soft: #dee3e4;
+  --muted: #afb9c0;
+  --green: #527e34;
+  --green-bright: #a8de74;
+  --green-deep: #e7fbd9;
+  --green-soft: #34462e;
+  --soft: #303f30;
+  --line: #41484f;
+  --line-strong: #82af60;
+  --edge: #101316;
+  --shine: #ffffff17;
+  --shade: #0003;
+  --ore-diamond: #8cd9ed;
+  --ore-gold: #f5cb75;
+  --ore-amethyst: #c8a8ff;
+  --ore-redstone: #ff948a;
+  --radius-card: 6px;
+  --shadow-sm: 0 2px 0 var(--edge), inset 0 1px 0 var(--shine);
+  --shadow-md: 0 3px 0 var(--edge), 0 8px 15px #0002, inset 0 1px 0 var(--shine);
+  --shadow-lg: 0 4px 0 var(--edge), 0 16px 38px #0004;
+  --glow-emerald: inset 0 2px #ffffff25, inset 0 -3px #0003;
+  --bevel: inset 0 2px 0 var(--shine),inset 0 -3px 0 var(--shade);
+  --groove: inset 0 2px 0 var(--shade),inset 0 -1px 0 var(--shine);
+}
+[data-theme=light] {
+  color-scheme: light;
+  --bg: #eeeade;
+  --paper: #fcfbf4;
+  --surface-1: #fffef7;
+  --surface-2: #f2f0e6;
+  --surface-3: #e4e4d6;
+  --surface-glass: #faf8eef7;
+  --well: #fffefa;
+  --ink: #252923;
+  --ink-soft: #373d33;
+  --muted: #596353;
+  --green: #40732a;
+  --green-bright: #356621;
+  --green-deep: #1a3711;
+  --green-soft: #e2f1cf;
+  --soft: #e8efd9;
+  --line: #cccbbb;
+  --line-strong: #628346;
+  --edge: #bfbda9;
+  --shine: #fff9;
+  --shade: #342b180f;
+  --ore-diamond: #115f7b;
+  --ore-gold: #915717;
+  --ore-amethyst: #6941a5;
+  --ore-redstone: #a23120;
+}
+body {background:var(--bg);color:var(--ink)}
+body,button,input,select,textarea {font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+:where(a,button,summary,[tabindex]):focus-visible {outline:2px solid var(--ore-gold);outline-offset:3px}
+button {border-radius:4px;box-shadow:inset 0 2px #ffffff38,inset 0 -3px #0003;background:#538638;color:#fff;font-weight:650}
+button:hover:not(:disabled) {filter:brightness(1.1)}
+button:disabled {cursor:not-allowed}
+button:active:not(:disabled) {translate:0 1px}
+button.ghost,button.outline {background:var(--surface-2);border-color:var(--line);color:var(--ink-soft);box-shadow:var(--bevel)}
+button.ghost:hover:not(:disabled),button.outline:hover:not(:disabled) {background:var(--surface-3);color:var(--ink);box-shadow:var(--bevel)}
+button:is(.danger,.link) {box-shadow:none}
+input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]),textarea,select {
+  background:var(--well);border:1px solid var(--line);border-radius:4px;
+  color:var(--ink);box-shadow:var(--groove);caret-color:var(--green-bright)
+}
+input:not([type=range]):not([type=checkbox]):not([type=radio]):focus,textarea:focus,select:focus {
+  border-color:var(--line-strong);box-shadow:0 0 0 2px var(--green-soft),var(--groove);outline:none
+}
+input::placeholder,textarea::placeholder {color:var(--muted);opacity:.85}
+input[type=checkbox],input[type=radio] {accent-color:var(--green)}
+button,.mc-item {touch-action:manipulation}
+.mc-item, img.mc-item {
+  display:inline-block;box-sizing:content-box;vertical-align:middle;
+  width:var(--item)!important;height:var(--item)!important;min-width:var(--item);
+  flex:0 0 var(--item);padding:0!important;border:0!important;
+  border-radius:0!important;background:none!important;box-shadow:none!important;
+  image-rendering:pixelated;pointer-events:none;user-select:none;object-fit:contain;
+}
+.mc-item.mc-worlds {
+  background:url(/static/vanilla/item/filled_map.png) center / contain no-repeat!important;
+}
+/* The markings texture is a neutral tint layer, just like the grass overlay. */
+.mc-worlds::after {
+  content:"";display:block;width:100%;height:100%;
+  background:url(/static/vanilla/item/filled_map_markings.png) center / contain no-repeat;
+  filter:brightness(.39) sepia(.85);image-rendering:pixelated;
+}
+button > .mc-item:first-child:not(:only-child),h1 > .mc-item:first-child,h2 > .mc-item:first-child,h3 > .mc-item:first-child {margin-right:.32em}
+:where(button,a,summary):hover > .mc-item {transform:translateY(-2px)}
+.mc-item {transition:transform .17s ease-out}
+[hidden] {display:none!important}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after {scroll-behavior:auto!important;animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  :where(button,a,summary):hover > .mc-item {transform:none}
+}

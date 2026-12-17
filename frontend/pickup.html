@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#16191c">
+  <link rel="icon" href="/static/vanilla/item/bundle_filled.png">
+  <title>方块工坊 · 取包</title>
+  <link rel="stylesheet" href="/static/css/shared/craft.css">
+  <style>
+    * { box-sizing:border-box }
+    body {
+      margin:0;padding:16px;min-height:100dvh;display:grid;place-items:center;line-height:1.6;
+      background:linear-gradient(#14243266,#111922aa),url(/static/images/iris-scene.jpg) center/cover
+    }
+    main { width:min(456px,100%);min-width:0;padding:clamp(18px,4vw,32px);border:1px solid var(--line);
+      border-radius:var(--radius-card);background:var(--surface-1);box-shadow:var(--shadow-lg) }
+    header,.brand { display:flex;align-items:center;gap:8px }
+    header { justify-content:space-between }
+    .brand { color:var(--ink);text-decoration:none;font-size:18px;font-weight:bold }
+    #bag { display:block;image-rendering:pixelated;margin:24px auto 12px }
+    h1 { font-size:26px;text-align:center;margin:0 }
+    p { font-size:14px;color:var(--muted);text-align:center;margin:4px 0 24px }
+    label { display:block;color:var(--ink-soft);font-size:14px;margin-bottom:5px }
+    input,button { padding:11px 14px;font:inherit }
+    #code { width:100%;font:600 17px/1.5 Consolas,monospace }
+    #code::placeholder { font-size:14px;font-weight:400 }
+    button { cursor:pointer;border:0 }
+    form button { width:100%;margin-top:14px;font-weight:bold }
+    button:disabled { opacity:.7 }
+    [data-theme-toggle] { display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:14px }
+    [role] { margin:14px 0 0;color:var(--green-bright);overflow-wrap:anywhere }
+    [role=alert] { color:var(--ore-redstone) }
+    [role]:empty { display:none }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="brand" href="/">方块工坊</a>
+      <button class="ghost" type="button" data-theme-toggle aria-label="切换明暗主题"></button>
+    </header>
+    <img id="bag" width="64" height="64" alt="" src="/static/vanilla/item/bundle.png">
+    <h1>领取整合包</h1>
+    <p>取包码从工作台导出时起 24 小时内有效。</p>
+    <form></form>
+  </main>
+  <script type="module" src="/static/js/pickup.js"></script>
+</body>
+</html>

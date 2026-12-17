@@ -1,0 +1,153 @@
+/* Project switches and version actions share a single, compact bar. */
+#pack-projects-bar {container-type:inline-size}
+.pp-bar {
+  display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;
+  min-width:0;margin:0 0 12px;padding:11px 16px;background:var(--surface-1);
+  border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow-sm)
+}
+.pp-switches,.pp-tools,.pp-bar label,.pp-status {display:flex;align-items:center;gap:8px;min-width:0}
+.pp-switches {flex:1 1 auto;flex-wrap:wrap;gap:8px 10px}
+.pp-bar label {margin:0;font-size:var(--fs-sm);color:var(--ink-soft);font-weight:650;white-space:nowrap}
+.pp-bar label:first-child {font-size:var(--fs-base);color:var(--ink)}
+.pp-bar label:nth-of-type(2) {border-left:1px solid var(--line);padding-left:12px}
+#pack-projects-bar select {width:clamp(126px,13cqi,205px);min-width:0;padding:6px 7px;font-size:var(--fs-sm);text-overflow:ellipsis}
+#pack-projects-bar [data-branch-switch] {width:clamp(110px,10cqi,152px)}
+.pp-status {min-width:8em;color:var(--muted);font-size:var(--fs-sm)}
+#pack-projects-bar .pp-status input {
+  width:clamp(100px,10cqi,152px);min-width:0;max-width:100%;padding:6px 9px;border-radius:4px;
+  color:var(--green-bright);font:inherit;font-weight:bold;text-overflow:ellipsis;
+}
+#pack-projects-bar .pp-status input::placeholder {color:var(--green-bright);opacity:1}
+.pp-status [role=status] {white-space:nowrap}
+.pp-graph button b {max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-status strong,.pp-warn {color:var(--ore-gold)}
+.pp-tools {flex-wrap:wrap;margin-left:auto}
+#pack-projects-bar button.small,#modal :is(.pp-history,.pp-form) .small {font-size:var(--fs-sm);line-height:1.5;min-height:35px;padding:6px 10px}
+
+@container (max-width: 1110px) {
+  .pp-switches:has([data-branch-switch]) {flex-basis:100%}
+  .pp-tools {margin:0}
+}
+@container (max-width: 625px) {
+  .pp-bar {padding:12px}
+  .pp-switches {display:grid;grid-template-columns:minmax(0,1fr) auto;flex-basis:100%}
+  #pack-projects-bar label select {flex:1;width:0}
+  .pp-bar label:nth-of-type(2) {border:0;padding:0 0 0 30px}
+  .pp-status {justify-content:center;min-width:0}
+  #pack-projects-bar .pp-status input {width:92px}
+  .pp-tools {display:grid;width:100%;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+  .pp-tools button {grid-column:span 2}
+  .pp-tools button:nth-last-child(-n+2) {grid-column:span 3}
+  #pack-projects-bar button.small {font-size:13px;padding:6px 4px}
+}
+@container (max-width: 365px) {
+  .pp-status {grid-column:1/-1;justify-content:flex-start;gap:10px;font-size:var(--fs-xs)}
+  #pack-projects-bar .pp-status input {flex:1}
+  .pp-tools button .mc-item {display:none}
+  .pp-bar label:nth-of-type(2) {padding-left:0}
+  .pp-bar label:first-child .mc-item {display:none}
+}
+
+/* Forms, merge previews and the shared change list. */
+.pp-form,.pp-history {font-size:var(--fs-sm);overflow-wrap:anywhere}
+.pp-form {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.pp-form > label,.pp-compare label {display:grid;gap:5px;margin:0;font-size:var(--fs-sm);color:var(--ink-soft);min-width:0}
+#modal .pp-form :is(input,textarea,select),#modal .pp-compare select {font-size:var(--fs-sm);min-width:0;padding:9px 10px;text-overflow:ellipsis}
+.pp-form :is(input,textarea,select),.pp-compare select {width:100%}
+.pp-tip,.pp-heading,.pp-release {margin:0;color:var(--muted)}
+.pp-heading,.pp-release {padding:10px 12px;background:var(--well);border-radius:4px;border:1px solid var(--line);color:var(--ink-soft)}
+.pp-release span {display:block;color:var(--muted)}
+.pp-footer,.pp-history-actions {display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pp-footer .pp-ask {margin-right:auto}
+.pp-footer button {min-width:78px;padding:8px 14px}
+.pp-diff,.pp-preview {
+  list-style:none;padding:0;margin:0;max-height:min(32dvh,310px);overflow:auto;
+  border-radius:4px;background:var(--well);border:1px solid var(--line);overscroll-behavior:contain
+}
+.pp-diff li {display:flex;gap:10px;padding:8px 12px;font-size:var(--fs-xs);color:var(--muted);line-height:1.45}
+.pp-diff li + li {border-top:1px solid var(--line)}
+.pp-diff li strong {color:var(--ink);font-size:var(--fs-sm)}
+.pp-diff [data-change] {color:var(--ore-diamond);font-weight:700;flex:none;line-height:1.68}
+.pp-diff [data-change=新增] {color:var(--green-bright)}
+.pp-diff [data-change=移除] {color:var(--ore-redstone)}
+.pp-preview {max-height:34dvh;min-height:76px;padding:12px}
+.pp-preview .pp-diff {border:0;max-height:none;overflow:visible}
+.pp-preview .pp-diff li {padding:8px 0}
+.pp-preview p {margin:0}
+.pp-preview [role=status],.pp-conflicts section {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.pp-conflicts section {border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:10px}
+.pp-conflicts section div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pp-conflicts .ghost {text-align:left;padding:8px 10px;overflow-wrap:anywhere;border:1px solid var(--line)}
+.pp-conflicts small {display:block;font-weight:400}
+.pp-conflicts .ghost[aria-pressed=true] {border-color:var(--line-strong);color:var(--green-bright);background:var(--green-soft)}
+.pp-preview [aria-busy=true],.pp-changes[aria-busy=true] {opacity:.6}
+.pp-preview [aria-busy=true]:empty::after,.pp-changes[aria-busy=true]:empty::after {color:var(--muted);content:"正在比较…"}
+.pp-form .pp-warn {color:var(--ore-gold)}
+
+/* Fixed panels keep the graph and keyboard focus in place during comparisons. */
+#modal:has(.pp-history) {width:min(970px,calc(100vw - 26px))}
+.pp-history header,.pp-description>div {display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.pp-history header {margin-bottom:12px}
+.pp-history header strong {font-size:var(--fs-base)}
+.pp-history header span,.pp-description span {color:var(--muted);font-size:var(--fs-xs)}
+.pp-history-body {
+  display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:16px;
+  height:clamp(348px,56dvh,540px)
+}
+.pp-graph,.pp-selection {min-width:0;min-height:0}
+.pp-graph {
+  overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+  border:1px solid var(--line);background:var(--well);border-radius:4px
+}
+.pp-graph > div {position:relative;min-width:calc(var(--lane-width) + 140px)}
+.pp-graph svg {position:absolute;left:0;top:0;z-index:1;pointer-events:none}
+#modal .pp-graph button {
+  width:100%;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:3px;
+  height:var(--row-height);padding:0 10px 0 var(--lane-width);text-align:left;border-radius:0;
+  color:var(--ink-soft);font-weight:400;font-size:var(--fs-sm);border:0;border-bottom:1px solid var(--line);
+  background:none;box-shadow:none;line-height:1.4;outline-offset:-2px;translate:none
+}
+#modal .pp-graph button:hover {background:var(--surface-2)}
+#modal .pp-graph [aria-pressed=true] {background:var(--green-soft);box-shadow:inset 3px 0 var(--line-strong)}
+.pp-graph button > span:first-child {display:flex;align-items:center;gap:8px}
+.pp-graph button > span:last-child,.pp-graph button span span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-graph button span span {font-weight:700;color:var(--ink)}
+.pp-graph button :is(small,em) {white-space:nowrap;font-size:var(--fs-xs)}
+.pp-graph button em {font-style:normal;color:var(--green-bright)}
+.pp-selection {display:flex;flex-direction:column;gap:14px;overflow:auto;overscroll-behavior:contain}
+.pp-description {display:grid;gap:5px}
+.pp-description strong {font-size:var(--fs-base);max-height:5.1em;overflow:auto;white-space:pre-wrap}
+.pp-description small {font-size:var(--fs-xs)}
+.pp-description small + small {max-height:3.4em;overflow:auto}
+.pp-compare {display:flex;flex-direction:column;min-height:110px;gap:10px;flex:1}
+.pp-compare label {display:flex;align-items:center;gap:12px;flex-shrink:0;white-space:nowrap}
+.pp-changes {min-height:0;overflow:auto}
+.pp-changes .pp-diff {max-height:none}
+.pp-history-actions {margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+@media (max-width:760px) {
+  .pp-history-body {height:clamp(430px,67dvh,620px);grid-template-columns:minmax(0,1fr);grid-template-rows:clamp(130px,22dvh,220px) minmax(0,1fr);gap:10px}
+  .pp-description {gap:2px}
+  .pp-selection,.pp-compare {gap:9px}
+  .pp-changes {max-height:20dvh}
+  .pp-compare {min-height:94px}
+  .pp-history-actions {gap:6px}
+  .pp-history-actions button {flex:1 1 auto}
+  #modal .pp-history .small {padding:6px;font-size:13px}
+}
+
+/* Workbench actions and pickup dialog */
+#app .pack-actions button {display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+#app #conflict-map {display:inline-flex;align-items:center;justify-content:center;gap:5px}
+#pack-pickup-form {grid-template-columns:minmax(0,1fr)}
+#pack-pickup-form label {margin:0}
+#pack-pickup-form input {min-width:0;width:100%}
+#pack-pickup-form [role] {margin:0;overflow-wrap:anywhere;font-size:var(--fs-sm);color:var(--green-bright)}
+#pack-pickup-form [role=alert] {color:var(--ore-redstone)}
+#pack-pickup-form [role]:empty {display:none}
+@media(max-width:480px) {
+  #app .pack-toolbar:has(#conflict-map) {gap:5px}
+  #app .pack-toolbar:has(#conflict-map) button {flex:auto;padding:9px 4px;font-size:13px;white-space:nowrap}
+  #app .pack-actions {width:100%;gap:5px}
+  #app .pack-actions button {flex:1 0 auto;gap:3px;font-size:13px;padding:9px 5px}
+  #app .pack-actions .mc-item {--item:16px!important}
+}

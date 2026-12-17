@@ -1,0 +1,176 @@
+.journal-card.has-video-timeline {
+  display: block;
+}
+
+.post-video-showcase {
+  margin: 4px 0 2px;
+}
+
+.media-grid .vt-player {
+  grid-column: 1 / -1;
+}
+
+.vt-player {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.vt-stage {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #060a08;
+  line-height: 0;
+}
+
+.vt-stage video,
+.media-grid.one .vt-stage video {
+  display: block;
+  width: 100%;
+  aspect-ratio: auto;
+  max-height: 360px;
+  object-fit: contain;
+  background: #060a08;
+  cursor: pointer;
+}
+
+.vt-big-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  width: 58px;
+  height: 58px;
+  padding: 0 0 0 3px;
+  border-radius: 999px;
+  border: 2px solid rgba(62, 207, 142, 0.75);
+  background: rgba(9, 17, 14, 0.72);
+  color: #eef5f0;
+  font-size: 22px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.vt-big-play:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+  background: rgba(30, 158, 104, 0.88);
+  border-color: #8ce9be;
+}
+
+.vt-big-play[hidden] {
+  display: none;
+}
+
+.vt-player.is-detail .vt-stage video {
+  max-height: 460px;
+}
+
+/* Keep the player controls and floating assistant reachable in fullscreen. */
+.vt-player:fullscreen,
+.vt-player:-webkit-full-screen,
+.vt-player.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  padding: 16px 20px;
+  border-radius: 0;
+  border: 0;
+  background: #050907;
+  color: #eef5f0;
+  box-sizing: border-box;
+  gap: 12px;
+}
+
+.vt-player:fullscreen .vt-stage,
+.vt-player:-webkit-full-screen .vt-stage,
+.vt-player.is-fullscreen .vt-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vt-player:fullscreen .vt-stage video,
+.vt-player:-webkit-full-screen .vt-stage video,
+.vt-player.is-fullscreen .vt-stage video {
+  width: 100%;
+  height: 100%;
+  max-height: none !important;
+  object-fit: contain;
+}
+
+
+.vt-player {min-width:0;container-type:inline-size}
+.vt-rail {display:flex;align-items:center;gap:10px;min-width:0;padding:0 2px}
+#app .vt-player .vt-ctl-btn {display:grid;place-items:center;padding:7px;flex:none;min-width:30px;color:var(--ink);background:var(--surface-1);border:1px solid var(--line);border-radius:4px}
+#app .vt-player .vt-ctl-btn:hover {border-color:var(--green-bright)}
+.vt-track {position:relative;flex:1;min-width:0;height:34px;display:grid;align-items:center}
+#app .vt-track input[type=range] {position:absolute;inset:0;width:100%;min-width:0;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.vt-meter,.vt-progress {image-rendering:pixelated;background-size:100% 100%;height:10px}
+.vt-meter {position:relative;background-image:url(/static/vanilla/hud/experience_bar_background.png)}
+.vt-progress {position:absolute;inset:0;background-image:url(/static/vanilla/hud/experience_bar_progress.png);clip-path:inset(0 calc(100% - var(--played)) 0 0)}
+/* Pixel waypoint with a light centre and a dark border, aligned to the playhead. */
+.vt-locator,.vt-locator::after,.vt-locator::before {position:absolute;display:block;clip-path:polygon(27% 0,73% 0,73% 13%,87% 13%,87% 27%,100% 27%,100% 73%,87% 73%,87% 87%,73% 87%,73% 100%,27% 100%,27% 87%,13% 87%,13% 73%,0 73%,0 27%,13% 27%,13% 13%,27% 13%)}
+.vt-locator {width:16px;height:16px;top:-3px;left:var(--played);transform:translateX(-50%);background:#111}
+.vt-locator::before {content:"";inset:2px;background:#78dc43}
+.vt-locator::after {content:"";inset:5px;background:#efffae}
+.vt-track:hover .vt-locator,.vt-track:focus-within .vt-locator {transform:translateX(-50%) scale(1.25)}
+.vt-track:has(:focus-visible) {outline:2px solid var(--green-bright);outline-offset:1px}
+.vt-clock {color:var(--muted);white-space:nowrap;font:12px/1 Consolas,monospace}
+.vt-clock b {color:var(--ink)}
+.vt-player:fullscreen .vt-clock,.vt-player:fullscreen .vt-clock b {color:white}
+.vt-volume {
+  position:relative;display:grid;align-items:center;height:34px;
+  width:clamp(72px,13cqi,130px);padding:0 9px;box-sizing:border-box;
+}
+.vt-dust {
+  position:relative;height:8px;pointer-events:none;box-shadow:0 0 0 2px #261315;
+  background:repeating-linear-gradient(90deg,transparent 0 8px,#1c0b0dc4 8px 10px),
+    linear-gradient(90deg,#ff4c37 var(--power),#552124 var(--power));
+}
+.vt-dust i {
+  position:absolute;inset:-6px auto auto var(--power);width:20px;height:20px;transform:translateX(-50%);
+  background:center/contain no-repeat url(/static/vanilla/item/redstone.png);
+  image-rendering:pixelated;filter:drop-shadow(0 1px 1px #100608);
+}
+#app .vt-volume input[type=range] {
+  position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;
+  margin:0;padding:0;cursor:pointer;
+}
+.vt-volume output {
+  position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+  background:#1f1012;color:#ffded2;padding:4px 7px;border:1px solid #a9514b;
+  font:12px/1.3 Consolas,monospace;border-radius:3px;pointer-events:none;visibility:hidden;
+}
+.vt-volume:is(:hover,:focus-within) output {visibility:visible}
+.vt-volume:has(:focus-visible) {outline:2px solid var(--ore-redstone);outline-offset:1px}
+.vt-volume.silent .vt-dust i {filter:brightness(.7)}
+@media(max-width:600px){
+  .vt-player:not(:fullscreen) {padding:5px;gap:4px}
+  .vt-rail {gap:7px}
+  .vt-track {margin-inline:2px}
+  .vt-clock {font-size:11px}
+}
+@container(max-width:410px){
+  .vt-rail {display:grid;grid-template-columns:auto auto auto minmax(38px,1fr) auto;gap:2px 6px}
+  .vt-volume {width:100%;max-width:120px;justify-self:start}
+  .vt-track {grid-column:1/-1;grid-row:1;margin-inline:8px;height:28px}
+  .vt-clock {font-size:11px}
+}
+@container(max-width:265px){
+  .vt-rail {gap:2px 4px}
+  .vt-clock {font-size:10px}
+  #app .vt-player .vt-ctl-btn {padding:5px;min-width:26px}
+}

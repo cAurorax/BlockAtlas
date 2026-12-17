@@ -7,10 +7,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from backend.security import now
+from backend.auth.security import now
 
 from . import spec
-
 
 # --------------------------------------------------------------------------- #
 # Java discovery
@@ -101,7 +100,8 @@ def _candidate_paths() -> list[Path]:
 
 def scan_java() -> list[dict]:
     """Discover local Java executables, newest major version first."""
-    mojang_root = str(spec.minecraft_dir()).lower()
+    # _candidate_paths already resolves symlinks for each executable.
+    mojang_root = spec.minecraft_dir().resolve()
     rows = []
     for executable in _candidate_paths():
         release = _java_release(executable)
@@ -113,7 +113,7 @@ def scan_java() -> list[dict]:
                 "vendor": release["vendor"],
                 "arch": release["arch"],
                 "major": major,
-                "source": "mojang" if str(executable).lower().startswith(mojang_root) else "system",
+                "source": "mojang" if executable.is_relative_to(mojang_root) else "system",
             }
         )
     rows.sort(key=lambda row: (-row["major"], row["path"].lower()))
@@ -172,6 +172,16 @@ def resolve_java(c, preferred: str = "") -> str:
         chosen = known.get(preferred)
         if chosen and Path(preferred).is_file():
             return preferred
+    # A freshly installed game already includes a JVM. No manual Java scan
+    # should be needed before the first launch or after changing directories.
+    bundled = spec.minecraft_dir() / "runtime" / "java-runtime-gamma"
+    if os.name == "nt":
+        bundled_paths = bundled.glob("windows-*/java-runtime-gamma/bin/java.exe")
+    else:
+        bundled_paths = bundled.glob("*/java-runtime-gamma/**/bin/java")
+    for candidate in sorted(bundled_paths):
+        if candidate.is_file():
+            return str(candidate)
     # Mojang ships java-runtime-gamma (17) for 1.20.1; it is the safest pick.
     for row in candidates:
         if row["source"] == "mojang" and 17 <= row["major"] <= 21 and Path(row["path"]).is_file():

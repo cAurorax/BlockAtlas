@@ -1,0 +1,18 @@
+.shader-pagination,.shader-pagination .page-steps,.shader-pagination .page-jump:not([hidden]) {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.shader-pagination {flex-wrap:wrap;gap:10px 18px;margin-top:18px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.shader-pagination .page-jump[hidden] {display:none}
+.shader-pagination .page-steps {text-align:center}
+.shader-pagination button {flex-shrink:0;white-space:nowrap}
+#app .shader-pagination input {width:72px;min-height:36px;padding:6px 8px;text-align:center;font-size:14px}
+#resource-grid,#shader-grid {scroll-margin-top:90px}
+@media(max-width:480px){
+  .shader-pagination .page-steps {width:100%;gap:6px}
+  #app .shader-pagination button {padding:6px 8px}
+}
+.shader-resource-tags { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0; }
+.shader-resource-tags span { font-size:11px; padding:3px 7px; border:1px solid var(--line); border-radius:999px; color:var(--muted); }
+#shader-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)); gap:14px; margin-top:16px; }
+.pack-component-group h4 { margin:14px 0 6px; color:var(--muted); font-size:13px; }
+.pack-shader-group { border-top:1px solid var(--line); margin-top:16px; padding-top:4px; }

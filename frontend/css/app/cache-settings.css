@@ -1,0 +1,42 @@
+.cache-card .cache-summary {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.cache-card #cache-meter {
+  width: 100%;
+  height: 14px;
+  accent-color: var(--green-bright);
+  appearance: none;
+  border: 1px solid var(--line);
+}
+.cache-card progress::-webkit-progress-bar { background: var(--surface-3); }
+.cache-card progress::-webkit-progress-value {
+  background: repeating-linear-gradient(90deg, #80ba44 0 17px, #416b2b 17px 19px);
+  box-shadow: inset 0 -3px #0a340452;
+}
+.cache-card small { color: var(--muted); line-height: 1.65; }
+#cache-categories { list-style: none; padding: 0; margin: 6px 0; }
+#cache-categories li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto minmax(85px,auto);
+  gap: 10px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+#cache-categories b { text-align: right; }
+#cache-settings { display: grid; gap: 6px; }
+#cache-settings .cache-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0; }
+#cache-limit { width: 130px; min-width: 80px; }
+#cache-clear { margin-left: auto; }
+#cache-settings .cache-message:empty { display: none; }
+@media (max-width: 560px) {
+  #cache-categories li { gap: 6px; grid-template-columns: auto 1fr auto auto; }
+  #cache-limit { width: 98px; }
+  #cache-clear { width: 100%; }
+}

@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "动态详情",
+  "usingComponents": {
+    "forum-comments": "/components/discussion/discussion",
+    "assistant-orb": "/components/assistant/assistant"
+  }
+}

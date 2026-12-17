@@ -1,0 +1,7 @@
+.discussion {padding-top:14rpx}
+.discussion button.small {padding:0 10rpx;min-height:60rpx}
+.discussion .comment {padding:14rpx 0}
+.discussion .comment.nested {margin-left:24rpx;background:var(--tone);padding:12rpx 18rpx;border-left:4rpx solid var(--border)}
+.discussion button.liked {color:var(--warning)}
+.discussion-input {position:sticky;bottom:0;background:var(--panel);padding:16rpx 108rpx 12rpx 0}
+.discussion-input textarea {padding:16rpx}

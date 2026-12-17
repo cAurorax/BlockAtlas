@@ -1,0 +1,684 @@
+{
+  "5379f6161037d94190b040639f077314f151035b804f432a0f9082271a9fddd630eeee4a599ce4ff26a1a6fa57eedfc7b25c551d2d68cd130823f18bd2145ad9": {
+    "id": "fallingtree",
+    "version": "4.3.6",
+    "environment": "*",
+    "depends": {
+      "fabricloader": ">=0.13.2",
+      "fabric-resource-loader-v0": "*",
+      "fabric-lifecycle-events-v1": "*",
+      "fabric-api": ">=0.20",
+      "java": ">=17"
+    },
+    "suggests": {
+      "modmenu": "*",
+      "cloth-config": "*"
+    }
+  },
+  "712ca0f86050ab3c6dbdbe62c5d9fabe77837d70529d1cd686f915a5f09d3a4f71ad4d3866984fbdded63ae2eb1c1ceedfb3386253510ee3a54857f77677e4f4": {
+    "id": "appleskin",
+    "version": "2.5.2+mc1.20.1",
+    "environment": "*",
+    "depends": {
+      "fabricloader": ">=0.14.21",
+      "fabric-api": "*"
+    },
+    "breaks": {
+      "roughlyenoughitems": "<6.0.306-alpha"
+    },
+    "partial": true
+  },
+  "a97fb79c919bddfb26cae5761431ee6396e949525e8df862fa56b23e5aab3600f556d9419228282cd2b866431d6e0b14e1a596b563feabd1ec60e52679a659f3": {
+    "id": "jei",
+    "version": "15.56.0.205",
+    "environment": "*",
+    "depends": {
+      "fabricloader": ">=0.19.4",
+      "fabric-api": ">=0.92.11+1.20.1",
+      "java": ">=17"
+    },
+    "suggests": {
+      "amecsapi": ">=1.8.2",
+      "amecs_key_modifiers": ">=1.0.2"
+    }
+  },
+  "de9da2344043b3e9ef9fb7dbfff5f2577b06000c4f73f2a37959a80123141169084cece19133bd299b45feaaa4648bdaca2ea085684888cc8c55cc9134a477ca": {
+    "id": "fabric-api",
+    "version": "0.92.12+1.20.1",
+    "environment": "*",
+    "depends": {
+      "fabricloader": ">=0.16.10",
+      "java": ">=17",
+      "minecraft": ">=1.20 <1.20.2-"
+    },
+    "provides": [
+      "fabric"
+    ],
+    "nested": [
+      {
+        "id": "fabric-api-base",
+        "version": "0.4.32+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0"
+        }
+      },
+      {
+        "id": "fabric-api-lookup-api-v1",
+        "version": "1.6.37+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.9.2",
+          "fabric-api-base": "*",
+          "fabric-lifecycle-events-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-biome-api-v1",
+        "version": "13.0.15+93aa238b77",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.9.2",
+          "minecraft": ">=1.16.2"
+        }
+      },
+      {
+        "id": "fabric-block-api-v1",
+        "version": "1.0.12+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.9"
+        }
+      },
+      {
+        "id": "fabric-block-view-api-v2",
+        "version": "1.0.3+924f046a77",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.21"
+        }
+      },
+      {
+        "id": "fabric-blockrenderlayer-v1",
+        "version": "1.1.42+1802ada577",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.6.2",
+          "minecraft": ">=1.15-alpha.19.38.b",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-client-tags-api-v1",
+        "version": "1.2.0+238242b777",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.14.6"
+        }
+      },
+      {
+        "id": "fabric-command-api-v2",
+        "version": "2.2.14+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.10.5",
+          "fabric-api-base": "*",
+          "minecraft": ">1.19-alpha.22.11.a"
+        }
+      },
+      {
+        "id": "fabric-content-registries-v0",
+        "version": "4.0.13+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.12.0",
+          "fabric-api-base": "*",
+          "fabric-lifecycle-events-v1": "*",
+          "fabric-resource-loader-v0": "*"
+        }
+      },
+      {
+        "id": "fabric-convention-tags-v1",
+        "version": "1.5.6+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "minecraft": ">=1.18.2"
+        }
+      },
+      {
+        "id": "fabric-crash-report-info-v1",
+        "version": "0.2.20+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.13.0"
+        }
+      },
+      {
+        "id": "fabric-data-attachment-api-v1",
+        "version": "1.0.2+de0fd6d177",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.15.1",
+          "fabric-entity-events-v1": "*",
+          "fabric-object-builder-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-data-generation-api-v1",
+        "version": "12.4.0+238242b777",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.10"
+        }
+      },
+      {
+        "id": "fabric-dimensions-v1",
+        "version": "2.1.55+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.12.0",
+          "minecraft": ">=1.16-rc.3",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-entity-events-v1",
+        "version": "1.6.1+1c78457f77",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.15.6"
+        }
+      },
+      {
+        "id": "fabric-events-interaction-v0",
+        "version": "0.6.6+13a40c6677",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-networking-api-v1": "*",
+          "minecraft": ">=1.15-alpha.19.37.a"
+        }
+      },
+      {
+        "id": "fabric-game-rule-api-v1",
+        "version": "1.0.41+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.8.2"
+        }
+      },
+      {
+        "id": "fabric-item-api-v1",
+        "version": "2.1.29+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-item-group-api-v1",
+        "version": "4.0.14+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.9",
+          "fabric-api-base": "*",
+          "fabric-resource-loader-v0": "*"
+        }
+      },
+      {
+        "id": "fabric-key-binding-api-v1",
+        "version": "1.0.38+1802ada577",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.4.0"
+        }
+      },
+      {
+        "id": "fabric-lifecycle-events-v1",
+        "version": "2.2.23+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-loot-api-v2",
+        "version": "1.2.3+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-resource-loader-v0": "*"
+        }
+      },
+      {
+        "id": "fabric-message-api-v1",
+        "version": "5.1.10+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.10.5",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-mining-level-api-v1",
+        "version": "2.1.52+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-lifecycle-events-v1": "*",
+          "fabric-resource-loader-v0": "*"
+        }
+      },
+      {
+        "id": "fabric-model-loading-api-v1",
+        "version": "1.0.4+1802ada577",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.14.21",
+          "fabric-api-base": "*"
+        },
+        "breaks": {
+          "fabric-models-v0": "<0.4.0"
+        }
+      },
+      {
+        "id": "fabric-networking-api-v1",
+        "version": "1.3.15+0caff8d077",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-object-builder-api-v1",
+        "version": "11.1.5+e35120df77",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.16.10",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-particles-v1",
+        "version": "1.1.3+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.21"
+        }
+      },
+      {
+        "id": "fabric-recipe-api-v1",
+        "version": "1.0.25+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.10",
+          "fabric-networking-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-registry-sync-v0",
+        "version": "2.4.1+4c0a70e677",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.13.2",
+          "fabric-api-base": "*",
+          "fabric-networking-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-renderer-api-v1",
+        "version": "3.2.2+1802ada577",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.6.2",
+          "minecraft": ">=1.15-alpha.19.39.a",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-renderer-indigo",
+        "version": "1.5.3+85287f9f77",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.6.2",
+          "minecraft": ">=1.15-alpha.19.39.a",
+          "fabric-api-base": "*",
+          "fabric-renderer-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-rendering-fluids-v1",
+        "version": "3.0.29+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-rendering-v1",
+        "version": "3.0.10+54550fb677",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-resource-conditions-api-v1",
+        "version": "2.3.9+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.9.2"
+        }
+      },
+      {
+        "id": "fabric-resource-loader-v0",
+        "version": "0.11.12+fb82e9d777",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.13.0"
+        }
+      },
+      {
+        "id": "fabric-screen-api-v1",
+        "version": "2.0.9+1802ada577",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.8.2",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-screen-handler-api-v1",
+        "version": "1.3.34+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.8.0",
+          "fabric-api-base": "*",
+          "fabric-networking-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-sound-api-v1",
+        "version": "1.0.14+1802ada577",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.14.9",
+          "minecraft": ">=1.19.2"
+        }
+      },
+      {
+        "id": "fabric-tag-api-v1",
+        "version": "1.3.0+238242b777",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.15.11",
+          "fabric-api-base": "*",
+          "fabric-resource-loader-v0": "*"
+        }
+      },
+      {
+        "id": "fabric-transfer-api-v1",
+        "version": "3.3.6+8dd72ea377",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.9.2",
+          "fabric-api-lookup-api-v1": "*",
+          "fabric-rendering-fluids-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-transitive-access-wideners-v1",
+        "version": "4.3.2+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.12.12"
+        }
+      },
+      {
+        "id": "fabric-command-api-v1",
+        "version": "1.2.35+f71b366f77",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.10.5",
+          "fabric-api-base": "*",
+          "fabric-command-api-v2": "*"
+        }
+      },
+      {
+        "id": "fabric-commands-v0",
+        "version": "0.2.52+df3654b377",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-command-api-v2": "*"
+        }
+      },
+      {
+        "id": "fabric-containers-v0",
+        "version": "0.1.68+df3654b377",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-networking-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-events-lifecycle-v0",
+        "version": "0.2.64+df3654b377",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-item-api-v1": "*",
+          "fabric-lifecycle-events-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-keybindings-v0",
+        "version": "0.2.36+df3654b377",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-key-binding-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-loot-tables-v1",
+        "version": "1.1.47+9e7660c677",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-loot-api-v2": "*"
+        }
+      },
+      {
+        "id": "fabric-models-v0",
+        "version": "0.4.3+9386d8a777",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-model-loading-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-networking-v0",
+        "version": "0.3.55+df3654b377",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*",
+          "fabric-networking-api-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-renderer-registries-v1",
+        "version": "3.2.48+df3654b377",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "minecraft": ">=1.15-alpha.19.39.a",
+          "fabric-api-base": "*",
+          "fabric-rendering-v1": "*"
+        }
+      },
+      {
+        "id": "fabric-rendering-data-attachment-v1",
+        "version": "0.3.39+92a0d36777",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-block-view-api-v2": "*"
+        }
+      },
+      {
+        "id": "fabric-rendering-v0",
+        "version": "1.1.51+df3654b377",
+        "environment": "client",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "minecraft": ">=1.15-alpha.19.39.a",
+          "fabric-api-base": "*",
+          "fabric-rendering-v1": "*"
+        }
+      }
+    ]
+  },
+  "81c64f9c2d3402dfa43ee54d8f5a054f5243bfb08984e3addcab9fe885073c79c43c1c8c41e8f30b625d26a656f82a8e5f370bbbbf222ff1c08f4b324edb7ea4": {
+    "id": "sodium",
+    "version": "0.5.13+mc1.20.1",
+    "environment": "client",
+    "depends": {
+      "minecraft": "1.20.1",
+      "fabricloader": ">=0.12.0",
+      "fabric-rendering-data-attachment-v1": ">=0.1",
+      "fabric-rendering-fluids-v1": ">=0.1"
+    },
+    "breaks": {
+      "optifabric": "*",
+      "canvas": "*",
+      "sodium-blendingregistry": "*",
+      "ocrenderfix_sodium": "*",
+      "betterfpsdist": "<1.20.1-3.8",
+      "bobby": "<5.0.1",
+      "cauldron_dyeing": "<1.0.11",
+      "cullleaves": "<=3.1.0",
+      "custom_hud": "<=3.1.0+1.20",
+      "dashloader": "<5.0.0-beta.2",
+      "farsight": "<1.20.1-4.0",
+      "fluidvoidfading": "<1.1.2",
+      "iceberg": "<1.1.14",
+      "iris": "<1.7.6",
+      "immersive_portals": "<=5.1.3",
+      "indium": "<1.0.36",
+      "notenoughcrashes": "<4.4.6",
+      "noxesium": "<1.0.2",
+      "rayon": "<=1.7.2+1.20.1",
+      "reeses-sodium-options": "<1.7.1",
+      "sodium-extra": "<0.5.4",
+      "sspb": "<3.2.0",
+      "supplementaries": "<=1.20-2.7.32"
+    },
+    "nested": [
+      {
+        "id": "fabric-api-base",
+        "version": "0.4.31+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0"
+        }
+      },
+      {
+        "id": "fabric-block-view-api-v2",
+        "version": "1.0.1+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.14.21"
+        }
+      },
+      {
+        "id": "fabric-rendering-data-attachment-v1",
+        "version": "0.3.37+92a0d36777",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-block-view-api-v2": "*"
+        }
+      },
+      {
+        "id": "fabric-rendering-fluids-v1",
+        "version": "3.0.28+1802ada577",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.4.0",
+          "fabric-api-base": "*"
+        }
+      },
+      {
+        "id": "fabric-resource-loader-v0",
+        "version": "0.11.11+fb82e9d777",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.13.0"
+        }
+      }
+    ]
+  },
+  "8d8c3d69f13e62530b0046bf6620b72fb770c9ae63dff3b9f640481f379bae49bf0fc76f11f18a1cd088c2abc74bb7b09bdfbcfd18dffa3a6392c2aff160d4c3": {
+    "id": "xaerominimap",
+    "version": "26.6.0",
+    "environment": "*",
+    "depends": {
+      "fabricloader": ">=0.13.0",
+      "fabric-api": ">=0.43.1",
+      "minecraft": ">=1.20 <=1.20.1",
+      "xaerolib": ">=1.0"
+    },
+    "breaks": {
+      "openpartiesandclaims": "<0.32.4",
+      "xaeroworldmap": "<1.44.0"
+    },
+    "nested": [
+      {
+        "id": "xaerolib",
+        "version": "1.7.3",
+        "environment": "*",
+        "depends": {
+          "fabricloader": ">=0.13.0",
+          "fabric-api": ">=0.43.1",
+          "minecraft": ">=1.20 <=1.20.1"
+        },
+        "breaks": {
+          "xaerominimap": "<24.0.1",
+          "xaerobetterpvp": "<24.0.1",
+          "xaeroworldmap": "<1.39.0"
+        }
+      }
+    ]
+  },
+  "9795dc9b14ab6c28b46a91059bf479fb82c02cea529db6886068fa55f9208a41b071d87c49188986edbb39213abbb7a12cc4264f1241651ba0ebe987a8a32ec2": {
+    "id": "journeymap",
+    "version": "1.20.1-6.0.8",
+    "environment": "*",
+    "depends": {
+      "fabricloader": ">=0.15.11",
+      "fabric-api": ">=0.92.3",
+      "minecraft": ">=1.20.1",
+      "java": ">=17",
+      "commonnetworking": ">=1.0.5-1.20.1"
+    },
+    "partial": true
+  }
+}

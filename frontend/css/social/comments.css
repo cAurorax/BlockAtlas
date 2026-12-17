@@ -1,0 +1,78 @@
+/* Keep the post media mounted and make comment threads span the full card. */
+#app .discussion {
+  grid-column:1 / -1;
+  min-width:0;
+  cursor:default;
+  scroll-margin-top:92px;
+  font-size:var(--fs-sm);
+  overflow-wrap:anywhere;
+}
+#app .journal-card > .discussion {border-top:1px solid var(--line);padding-top:10px}
+#app .journal-card:not(.has-thumb) > .discussion {margin-top:14px}
+#app .discussion :is(.discussion-heading,.comment-meta,.comment-actions,.comment-pages,.reply-indicator) {
+  display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap;min-width:0
+}
+#app .discussion .discussion-heading {justify-content:space-between}
+#app .discussion h2 {font-size:var(--fs-base);margin:0;display:flex;align-items:center;gap:6px}
+#app .discussion h2 small {color:var(--muted);font-size:var(--fs-sm)}
+#app .discussion button[type=button] {
+  padding:4px;min-height:28px;border:0;background:none;box-shadow:none;
+  font-size:var(--fs-xs);color:var(--muted);font-weight:500;line-height:1.4
+}
+#app .discussion button[data-more], #app .discussion button[type=button]:hover {color:var(--green-bright)}
+#app .discussion button[aria-pressed=true] {color:var(--ore-gold)}
+#app .discussion button[aria-pressed=false] img {filter:grayscale(1);opacity:.7}
+#app .discussion button[data-confirm-delete], #app .discussion button[data-delete-comment]:hover {color:var(--ore-redstone)}
+#app .discussion[aria-busy=true] button[type=button] {cursor:progress}
+#app .discussion .comment-floor {padding:14px 0}
+#app .discussion .comment-floor + .comment-floor {border-top:1px solid var(--line)}
+#app .discussion .comment-row {
+  display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;
+  align-items:start;scroll-margin:96px 0 114px
+}
+#app .discussion .comment-row > a img {display:block;width:100%;image-rendering:pixelated;border-radius:3px}
+#app .discussion .comment-meta a {color:var(--green-bright);text-decoration:none;font-weight:650}
+#app .discussion .comment-meta a:hover {text-decoration:underline}
+#app .discussion .comment-meta span {
+  color:var(--green-bright);font-size:12px;background:var(--green-soft);border-radius:3px;padding:0 5px
+}
+#app .discussion .comment-meta small {margin-left:auto;font-size:var(--fs-xs);color:var(--muted)}
+#app .discussion .comment-copy p {color:var(--ink);margin:4px 0;white-space:pre-wrap;line-height:1.65}
+#app .story-detail .comment-floor > .comment-row p {font-size:var(--fs-base)}
+#app .discussion .comment-actions {gap:0 5px}
+/* Reserve space for the selected label and count, even before the first like. */
+#app .discussion button[data-like] {min-inline-size:calc(3em + 22px);font-variant-numeric:tabular-nums}
+#app .discussion .comment-actions time {color:var(--muted);font-size:var(--fs-xs);margin-right:auto}
+#app .discussion .comment-pages {justify-content:center}
+#app .discussion .comment-replies {
+  margin:6px 0 0 42px;padding:8px 12px;background:var(--well);border-left:2px solid var(--line);border-radius:3px
+}
+#app .discussion .comment-replies .comment-pages {justify-content:flex-start}
+#app .discussion .comment-replies .comment-row {grid-template-columns:23px minmax(0,1fr);gap:8px;padding:5px 0}
+#app .discussion .comment-replies .comment-row + .comment-row {border-top:1px solid var(--line);padding-top:10px}
+#app .discussion .reply-name {color:var(--muted);margin-right:2px}
+#app .discussion .comment-form {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;
+  padding-top:12px;border-top:1px solid var(--line);align-items:end
+}
+#app .story-detail .discussion .comment-form {
+  position:sticky;bottom:0;z-index:1;padding-block:12px;background:var(--paper)
+}
+#app .discussion .comment-content {
+  min-height:40px;line-height:1.5;resize:vertical;margin:0;padding:8px 10px;
+  width:100%;max-height:160px;font-size:var(--fs-sm);field-sizing:content
+}
+#app .discussion .reply-indicator {grid-column:1/-1;justify-content:space-between;color:var(--green-bright)}
+#app .discussion .comment-form button[type=submit] {height:40px;padding:6px 16px;font-size:var(--fs-sm)}
+/* Leave room for the floating assistant beside a bottom-aligned composer. */
+@media(max-width:880px) {
+  #app .discussion .comment-form {padding-right:54px}
+}
+@media(max-width:600px) {
+  #app .discussion .comment-replies {margin-left:12px;padding-inline:8px}
+  #app .discussion .comment-row {grid-template-columns:24px minmax(0,1fr);gap:7px}
+  #app .discussion .comment-replies .comment-row {grid-template-columns:18px minmax(0,1fr);gap:6px}
+}
+@media(max-width:350px) {
+  #app .discussion .comment-replies .comment-actions time {flex-basis:100%}
+}

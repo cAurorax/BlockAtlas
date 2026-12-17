@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "我的好友",
+  "usingComponents": {
+    "assistant-orb": "/components/assistant/assistant"
+  }
+}

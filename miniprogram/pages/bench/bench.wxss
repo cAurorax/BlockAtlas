@@ -1,0 +1,13 @@
+#pack-radar {display:block;width:100%;height:410rpx;margin:14rpx 0;background:#16251e;border-radius:8rpx}
+.radar-labels {margin:16rpx 0;gap:12rpx}
+.radar-labels button.ghost {border-radius:40rpx;max-width:100%;word-break:break-all;box-shadow:none}
+.radar-labels button.ghost.selected {background:var(--selected);color:var(--accent);border-color:var(--accent)}
+.project-panel .tabs {margin-bottom:0;gap:8rpx}
+.project-form {border-top:2rpx solid var(--border);padding-top:20rpx;margin-top:20rpx}
+.project-form button {overflow-wrap:anywhere}
+.version-list {max-height:440rpx}
+.version-row,.version-edit {padding:12rpx 16rpx;word-break:break-all;background:var(--field);font-size:25rpx;border-bottom:2rpx solid var(--border)}
+.version-row {border-left:6rpx solid var(--border)}
+.version-row.active {background:var(--selected);border-left-color:var(--accent);color:var(--accent)}
+.version-row .row {font-weight:600;flex-wrap:wrap;gap:6rpx}
+.version-row .muted {font-weight:400;font-size:22rpx}

@@ -1,0 +1,46 @@
+<view class="discussion">
+  <view class="row between">
+    <view class="name">评论 · {{total}}</view>
+    <button class="small flat" bindtap="fold" wx:if="{{inline || groups.length}}">{{collapsed?'展开评论':'收起全部'}}</button>
+  </view>
+  <block wx:if="{{!collapsed}}">
+    <view class="floor" wx:for="{{groups}}" wx:for-item="thread" wx:for-index="i" wx:key="id">
+      <view wx:for="{{thread.rows}}" wx:for-index="j" wx:key="id" class="comment {{j?'nested':''}}">
+        <view class="row wrap">
+          <text class="link">{{item.nickname}}</text>
+          <text class="tag" wx:if="{{item.user_id===owner}}">楼主</text>
+          <text class="muted" wx:if="{{!inline && !j}}">{{thread.floor}} 楼</text>
+        </view>
+        <view class="body"><text class="muted" wx:if="{{j && item.parent_id!==thread.id}}">回复 {{item.reply_to}}：</text>{{item.content}}</view>
+        <view class="row wrap">
+          <button class="small flat {{item.liked?'liked':''}}" wx:if="{{!locked}}" data-i="{{i}}" data-j="{{j}}" bindtap="like">
+            <image class="slot" src="/assets/vanilla/nether_star.png"/>{{item.liked?'已赞':'赞'}} {{item.likes || ''}}
+          </button>
+          <button class="small flat" wx:if="{{!locked}}" data-i="{{i}}" data-j="{{j}}" bindtap="reply">回复</button>
+          <button class="small flat" wx:if="{{!locked && user.id && user.id!==item.user_id}}" data-i="{{i}}" data-j="{{j}}" bindtap="report" disabled="{{item.my_report_pending}}">{{item.my_report_pending?'已举报':'举报'}}</button>
+          <button class="small flat" wx:if="{{user.id===item.user_id || user.id===owner || user.role==='admin'}}" data-i="{{i}}" data-j="{{j}}" bindtap="remove">删除</button>
+        </view>
+      </view>
+      <view class="row wrap">
+        <button class="small flat" wx:if="{{thread.left}}" data-index="{{i}}" bindtap="load">展开回复（{{thread.left}}）</button>
+        <button class="small flat" wx:if="{{thread.rows.length>1}}" data-index="{{i}}" bindtap="foldReplies">收起回复</button>
+      </view>
+    </view>
+    <view class="row wrap">
+      <button class="small flat" wx:if="{{left}}" bindtap="load">展开更多评论（{{left}}）</button>
+      <button class="small flat" wx:if="{{groups.length>=3}}" bindtap="fold">收起全部</button>
+      <button class="small flat" wx:if="{{initial && !busy}}" bindtap="load">重试</button>
+      <view wx:if="{{!initial && !groups.length}}" class="hint">还没有评论</view>
+    </view>
+  </block>
+  <view class="discussion-input" wx:if="{{!locked}}">
+    <view class="row between" wx:if="{{reply}}">
+      <text class="muted">回复 {{reply.nickname}}</text>
+      <button class="small flat" bindtap="cancelReply">取消回复</button>
+    </view>
+    <view class="row">
+      <textarea class="grow" auto-height focus="{{focused}}" bindblur="blur" value="{{content}}" bindinput="input" placeholder="{{reply?'写回复…':'写评论…'}}" maxlength="500" disabled="{{busy}}"/>
+      <button bindtap="send" disabled="{{busy || !content}}" loading="{{busy}}">发送</button>
+    </view>
+  </view>
+</view>

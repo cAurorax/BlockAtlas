@@ -5,14 +5,20 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
+htmlcov/
 .coverage
 
 # Runtime data & local databases
+.mc-dev/
+.minecraft/
+.blockatlas-install-root
 atlas/data/
 data/
 *.db
 *.db-wal
 *.db-shm
+resource-cache.sqlite3*
 *.log
 
 # Build & IDE
@@ -32,3 +38,30 @@ docs/user-stories/last-report.json
 
 # verify_all 的临时数据库与 SQLite 临时文件
 .verify-tmp/
+
+# Browser tests and machine-local settings
+node_modules/
+atlas/evidence/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+
+# Local databases, model credentials and private keys
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db-journal
+/coop-server/
+*.pem
+*.pfx
+*.key
+*.p12
+opencode.json
+opencode.jsonc
+
+# Keep only the bundled in-game chat client
+*.jar
+!atlas/launch/blockatlas-chat.jar

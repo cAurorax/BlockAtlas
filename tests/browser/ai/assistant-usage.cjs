@@ -1,0 +1,48 @@
+const assert=require('node:assert/strict');
+const {launchBrowser}=require('../runtime.cjs');
+const path=require('node:path');
+const evidence=process.env.ATLAS_UI_EVIDENCE;
+(async()=>{
+  const browser=await launchBrowser();
+  try{
+    const p=await browser.newPage({viewport:{width:1400,height:850},locale:'zh-CN'});
+    const errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    p.setDefaultTimeout(6000);
+    await p.goto(process.env.SOCIAL_TEST_URL);
+    await p.fill('#username','bob');
+    await p.fill('#password','Bob12345!');
+    await p.click('#login-form button');
+    await p.click('#orb-open');
+    await p.waitForSelector('#adjust button[type=submit]:enabled');
+    await p.fill('#adjust textarea','保留这段草稿');
+    await p.click('#orb-usage');
+    await p.waitForSelector('.au-bars');
+    const bars=p.locator('.au-bars button');
+    assert.equal(await bars.count(),7);
+    const panel=p.locator('#assistant-window');
+    const capture=async name=>{if(evidence)await panel.screenshot({path:path.join(evidence,name+'.png')})};
+    await capture('usage-week');
+    await p.click('[data-days="30"]');
+    await p.waitForSelector('.au-bars button:nth-child(30)');
+    await capture('usage-month');
+    await bars.last().click();
+    await p.waitForSelector('.au-caption button');
+    assert.match(await p.innerText('#au-report'),/游戏内/);
+    await p.click('.au-caption button');
+    await p.click('[data-metric="calls"]');
+    await p.click('#au-refresh');
+    await p.waitForSelector('.au-bars button:nth-child(30)');
+    await p.setViewportSize({width:350,height:720});
+    await capture('usage-mobile');
+    assert(await p.locator('#orb-usage-panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await p.click('[data-days="1"]');
+    await p.waitForSelector('.au-breakdown');
+    assert.equal(await bars.count(),0);
+    await p.keyboard.press('Escape');
+    assert.equal(await p.inputValue('#adjust textarea'),'保留这段草稿');
+    assert(await p.isVisible('#adjust'));
+    assert.deepEqual(errors,[]);
+    console.log('PASS assistant usage, dates, metric switch, narrow layout and draft preservation');
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

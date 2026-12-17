@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "发动态",
+  "usingComponents": {
+    "assistant-orb": "/components/assistant/assistant"
+  }
+}
