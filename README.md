@@ -16,7 +16,7 @@
 
 在仓库根目录运行。请使用 Python 3.11 或更高版本，项目已在 Python 3.11 和 3.13 环境验证。启动社区和浏览资源不需要安装 Minecraft、配置 AI 密钥或构建前端。
 
-**Windows 快速启动**　在仓库根目录双击 [start.cmd](start.cmd)。脚本会检查虚拟环境和依赖，首次启动单机版时准备演示数据。保持终端开启，用浏览器打开 [玩家端](http://127.0.0.1:18182/)。如果默认端口已占用，见[更换端口](docs/PROJECT_LAYOUT.md#更换端口)。
+**Windows 快速启动**　在仓库根目录双击 [start.cmd](start.cmd)。脚本会检查虚拟环境和依赖，首次启动单机版时准备演示数据，并自动安装原版 Wiki 的向量检索依赖。保持终端开启，用浏览器打开 [玩家端](http://127.0.0.1:18182/)。如果默认端口已占用，见[更换端口](docs/PROJECT_LAYOUT.md#更换端口)。
 
 也可以在 PowerShell 里按以下步骤启动单机版。部署到两台电脑时，请按[社区服务和本机网关](docs/SERVICES.md)分别启动。
 
@@ -85,7 +85,7 @@ python3 -m venv .venv
 
 玩家在「书本 → 模型设置」配置一个聊天模型，管理员可设置社区默认模型。模型能接收图片时，勾选图片和视频截帧支持。详见 [OpenCode Go 接入和高级设置](docs/assistant.md#模型配置)。使用本机 OpenCode Go 进行[临时复测](docs/assistant.md#在本机复测)会消耗当前账号额度。请勿把密钥放进源码、截图或提交记录。
 
-可选功能包括[本地 Wiki 检索](docs/WIKI.md)和[游戏内助手](game-assistant/README.md)。普通聊天可以不装 Wiki 索引。游戏内助手通过本机服务连接同一账号，仅建议在可信 Mod 环境中开启。
+仓库内置 [Java 1.20.1 Wiki 资料和编码模型](wiki-assets/README.md)。手动启动可按[部署说明](docs/WIKI.md)安装向量依赖，未安装时仍能查关键词和配方。另可启用[游戏内助手](game-assistant/README.md)。游戏内助手通过本机服务连接同一账号，仅建议在可信 Mod 环境中开启。
 
 ## 开发与验收
 

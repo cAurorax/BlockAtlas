@@ -23,7 +23,7 @@ flowchart LR
     Social --> Store
     Chat --> Store
     Chat --> Model[模型服务]
-    Chat --> Wiki[可选的本地 Wiki 索引]
+    Chat --> Wiki[内置的本地 Wiki 索引]
     Pack --> Provider[Modrinth]
 ```
 

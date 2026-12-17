@@ -62,15 +62,15 @@
 
 ### 本地部署与复测
 
-在运行对话服务的 Python 环境安装 [检索依赖](../requirements-wiki.txt)。默认读取与项目并列的 `BlockAtlas-Wiki` 目录，也可以用 `ATLAS_WIKI_DIR` 指向已有资料目录。分离部署时在社区服务端配置。目录中应包含以下文件。
+双击 `start.cmd` 会自动安装[向量检索依赖](../requirements-wiki.txt)。程序默认读取仓库内的 `wiki-assets`，也可以用 `ATLAS_WIKI_DIR` 指向已有资料目录。分离部署时在社区服务端配置。目录中应包含以下文件。
 
 - `java-1.20.1.sqlite3`、`keywords-1.20.1.sqlite3`、`recipes-1.20.1.sqlite3`
 - `model/tokenizer.json`、`model/model_fp16.onnx`
 
-重启服务后，第一次查询才会加载编码器。未安装时，普通聊天仍可使用，主动选择 Wiki 会提示缺少依赖或资料。测试使用临时账号和独立数据库。
+重启服务后，第一次查询才会加载编码器。未安装向量依赖时仍能查关键词和配方。缺少资料库只影响 Wiki 检索。测试使用临时账号和独立数据库。
 
 ```powershell
-uv pip install -r requirements-wiki.txt -c requirements.txt
+python -m pip install -r requirements-wiki.txt -c requirements.txt
 python -m tests.integration.ai.verify_wiki_ui --local-index
 ```
 

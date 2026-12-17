@@ -1,0 +1,3 @@
+/wiki-assets/*.sqlite3 binary
+/wiki-assets/model/*.onnx binary
+/wiki-assets/model/tokenizer.json binary

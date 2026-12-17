@@ -104,7 +104,7 @@ def configure_tools(context, has_pool, payload):
         if isinstance(ref, LaunchLog):
             raise HTTPException(422, "诊断启动日志时无法同时检索原版 Wiki。")
         if not wiki_enabled:
-            raise HTTPException(409, "本机未安装原版 Wiki 检索依赖或 Java 1.20.1 资料库。")
+            raise HTTPException(409, "服务端未安装原版 Wiki 资料库，请检查 wiki-assets 或 ATLAS_WIKI_DIR。")
         tools = [WIKI]
     elif wiki_enabled:
         tools.append(WIKI)

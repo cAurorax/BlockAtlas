@@ -12,7 +12,13 @@ def fixture(app):
     from atlas import wiki as vanilla_wiki
     from atlas.ai import settings as ai_settings
     if not vanilla_wiki.available():
-        raise RuntimeError("请先部署 Java 1.20.1 原版 Wiki 索引和检索依赖。")
+        raise RuntimeError("请检查 Java 1.20.1 原版 Wiki 资料库。")
+    if args.local_index:
+        # Verify native inference on the same worker thread that serves requests.
+        def verify_index():
+            assert vanilla_wiki._index().encoder is not None, "向量检索未启用"
+            assert vanilla_wiki._lookup("推荐一些新手技巧")
+        vanilla_wiki._worker.submit(verify_index).result(timeout=20)
     if live:
         from scripts.dev_server import use_opencode_go
         use_opencode_go()
