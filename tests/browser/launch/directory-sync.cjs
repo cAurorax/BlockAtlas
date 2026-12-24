@@ -37,6 +37,16 @@ const capture = async (page, name) => {
       return [mods.scrollTop,lights.scrollTop,lights.scrollHeight>lights.clientHeight];
     });
     assert.deepEqual(scroll,[70,0,true]);
+    await page.route('**/api/pack/shaders', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({token:'cancel-test',added:'Sky',changes:['iris 1.0 → 1.1'],auto_deps:[]}),
+    }));
+    await page.click(start);
+    await page.waitForSelector('#cancel-versions');
+    await page.click('#cancel-versions');
+    await page.locator('#pack-install-status').filter({hasText:'已取消同步'}).waitFor();
+    assert.equal(await page.isDisabled(start),false);
+    await page.unroute('**/api/pack/shaders');
     await page.click(start);
     await page.waitForSelector('[data-confirm-sync]');
     assert.match(await page.innerText('.directory-preview'),/上个版本.jar/);

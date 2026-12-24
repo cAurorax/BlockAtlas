@@ -34,11 +34,12 @@ class ProtocolTests(TestCase):
 
     def test_fragments_remain_private(self):
         events = []
+        sig = {"google": {"thought_signature": "sig-abc"}}
         stream = [
             packet(
                 content="ok",
                 reasoning_content="private",
-                tool_calls=[dict(tool("read_", '{"key":'), index=0, id="original")],
+                tool_calls=[dict(tool("read_", '{"key":'), index=0, id="original", extra_content=sig)],
             ),
             packet(tool_calls=[dict(tool("project", '"secret"}'), index=0)]),
         ]
@@ -47,7 +48,8 @@ class ProtocolTests(TestCase):
         message = ai_transport.read_deltas([*stream, b"data: [DONE]"], events.append)
         self.assertEqual(message["reasoning_content"], "private")
         self.assertEqual(
-            message["tool_calls"], [dict(tool("read_project", '{"key":"secret"}'), id="original")]
+            message["tool_calls"],
+            [dict(tool("read_project", '{"key":"secret"}'), id="original", extra_content=sig)],
         )
         self.assertNotIn("secret", str(events))
         self.assertNotIn("private", str(events))
@@ -77,13 +79,38 @@ class ProtocolTests(TestCase):
 
     def test_cached_result_still_answers_each_call(self):
         read = Mock(return_value={"value": 3})
+        sig = {"google": {"thought_signature": "sig-xyz"}}
         call = tool("lookup", '{"key":"a"}')
-        assistant, first, second = self.run_batch([dict(call, id="remote"), call], read)
+        assistant, first, second = self.run_batch([dict(call, id="remote", extra_content=sig), call], read)
         read.assert_called_once_with("lookup", {"key": "a"})
         self.assertEqual(assistant["reasoning_content"], "internal")
         self.assertEqual([item["id"] for item in assistant["tool_calls"]], ["remote", "call_0_1"])
+        self.assertEqual(assistant["tool_calls"][0]["extra_content"], sig)
+        self.assertNotIn("extra_content", assistant["tool_calls"][1])
         self.assertEqual([first["tool_call_id"], second["tool_call_id"]], ["remote", "call_0_1"])
         self.assertEqual(first["content"], second["content"])
+
+    def test_non_streaming_preserves_extra_content(self):
+        import io
+        import urllib.request
+
+        sig = {"google": {"thought_signature": "sig-ns"}}
+        body = json.dumps(
+            {
+                "choices": [
+                    {
+                        "message": {
+                            "content": None,
+                            "tool_calls": [dict(tool("lookup", '{"key":"a"}'), id="c1", extra_content=sig)],
+                        }
+                    }
+                ]
+            }
+        ).encode()
+        cfg = ai_settings.Config("gemini-3.5-flash-lite", ai_settings.GEMINI_TEXT_URL, "k", True, "env")
+        with patch.object(urllib.request.OpenerDirector, "open", return_value=io.BytesIO(body)):
+            message = ai_settings.request_message(cfg, {"messages": [], "tools": [{}]})
+        self.assertEqual(message["tool_calls"][0]["extra_content"], sig)
 
 
 if __name__ == "__main__":

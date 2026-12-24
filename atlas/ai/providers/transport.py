@@ -37,7 +37,7 @@ live_events = ContextVar("workbench_events", default=None)
 def read_deltas(response, emit, path=DEFAULT_STREAM, *, usage=None):
     """Forward only visible text. Tool arguments are validated after completion."""
     parts, calls, size = [], {}, 0
-    private, ids = [], {}
+    private, ids, extras = [], {}, {}
     for raw in response:
         chat_turns.check()
         size += len(raw)
@@ -69,6 +69,8 @@ def read_deltas(response, emit, path=DEFAULT_STREAM, *, usage=None):
             index = tool.get("index", 0)
             if tool.get("id"):
                 ids[index] = tool["id"]
+            if tool.get("extra_content") is not None:
+                extras[index] = tool["extra_content"]
             fn = calls.setdefault(index, {"name": "", "arguments": ""})
             for key in fn:
                 fn[key] += (tool.get("function") or {}).get(key) or ""
@@ -86,7 +88,14 @@ def read_deltas(response, emit, path=DEFAULT_STREAM, *, usage=None):
         raise ValueError()
     result = {
         "content": "".join(parts),
-        "tool_calls": [{"function": fn, **({"id": ids[i]} if i in ids else {})} for i, fn in calls.items()],
+        "tool_calls": [
+            {
+                "function": fn,
+                **({"id": ids[i]} if i in ids else {}),
+                **({"extra_content": extras[i]} if i in extras else {}),
+            }
+            for i, fn in calls.items()
+        ],
     }
     if private and calls:
         result["reasoning_content"] = "".join(private)

@@ -343,6 +343,7 @@ def probe(cfg, kind):
         if cfg.url == OPENCODE_GO and cfg.model.startswith("deepseek-v4")
         else {}
     )
+    is_gemini = cfg.url == GEMINI_TEXT_URL
     if kind == "vision":
         buf = io.BytesIO()
         Image.new("RGB", (96, 96), "#ff0000").save(buf, "PNG")
@@ -355,7 +356,12 @@ def probe(cfg, kind):
             {"type": "image_url", "image_url": {"url": src}},
         ]
         reply = request_chat(
-            cfg, {**probe_opts, "messages": [{"role": "user", "content": content}], "max_tokens": 256}
+            cfg,
+            {
+                **probe_opts,
+                "messages": [{"role": "user", "content": content}],
+                "max_tokens": 2048 if is_gemini else 256,
+            },
         )
         if not re.search(r"\bred\b|红", reply, re.I):
             raise HTTPException(502, "模型返回了文本，但未能确认测试图的颜色，请核对视觉模型能力。")
@@ -366,11 +372,14 @@ def probe(cfg, kind):
                 **probe_opts,
                 "messages": [{"role": "user", "content": 'Output JSON: {"ok":true}'}],
                 "response_format": {"type": "json_object"},
-                "max_tokens": 128,
+                "max_tokens": 2048 if is_gemini else 128,
             },
         )
         try:
-            if json.loads(reply).get("ok") is not True:
+            parsed = json.loads(reply)
+            if isinstance(parsed, list) and len(parsed) == 1 and isinstance(parsed[0], dict):
+                parsed = parsed[0]
+            if not isinstance(parsed, dict) or parsed.get("ok") is not True:
                 raise ValueError()
         except (ValueError, AttributeError):
             raise HTTPException(502, "模型有响应，但未通过 JSON 输出测试。") from None
