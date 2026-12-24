@@ -112,6 +112,60 @@ class ProtocolTests(TestCase):
             message = ai_settings.request_message(cfg, {"messages": [], "tools": [{}]})
         self.assertEqual(message["tool_calls"][0]["extra_content"], sig)
 
+    def test_parallel_tool_calls_without_index(self):
+        events = []
+        sig = {"google": {"thought_signature": "sig-par"}}
+        # Gemini OpenAI-compatible SSE emits parallel tool_calls without an index field.
+        stream = [
+            packet(
+                tool_calls=[
+                    dict(tool("recommend", '{"query":"appleskin"}'), id="call_a", extra_content=sig),
+                    dict(tool("recommend", '{"query":"fallingtree"}'), id="call_b"),
+                ]
+            ),
+            # Subsequent chunk without index, matching an existing id or continuing without id/name.
+            packet(
+                tool_calls=[
+                    dict(tool("recommend_shaders", '{"query":"comp'), id="call_c"),
+                ]
+            ),
+            packet(
+                tool_calls=[
+                    tool("", 'lementary"}'),
+                ]
+            ),
+            b"data: [DONE]",
+        ]
+        message = ai_transport.read_deltas(stream, events.append)
+        self.assertEqual(
+            message["tool_calls"],
+            [
+                dict(tool("recommend", '{"query":"appleskin"}'), id="call_a", extra_content=sig),
+                dict(tool("recommend", '{"query":"fallingtree"}'), id="call_b"),
+                dict(tool("recommend_shaders", '{"query":"complementary"}'), id="call_c"),
+            ],
+        )
+
+        # Repeated index=0 with distinct ids must not be merged into one call.
+        dup_events = []
+        dup_stream = [
+            packet(
+                tool_calls=[
+                    dict(tool("recommend", '{"query":"appleskin"}'), index=0, id="dup_a", extra_content=sig),
+                    dict(tool("recommend", '{"query":"fallingtree"}'), index=0, id="dup_b"),
+                ]
+            ),
+            b"data: [DONE]",
+        ]
+        dup_message = ai_transport.read_deltas(dup_stream, dup_events.append)
+        self.assertEqual(
+            dup_message["tool_calls"],
+            [
+                dict(tool("recommend", '{"query":"appleskin"}'), id="dup_a", extra_content=sig),
+                dict(tool("recommend", '{"query":"fallingtree"}'), id="dup_b"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     main()

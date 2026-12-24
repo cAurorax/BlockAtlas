@@ -143,3 +143,28 @@ def test_transient_mod_checks_defer_unchecked_candidates():
     assert [entry["slug"] for entry, _, _ in choices] == ["test0"]
     assert "部分" in notice
     assert [entry["slug"] for entry in pool["remaining"]] == ["test3"]
+
+
+def test_multi_keyword_order_does_not_starve_other_topics():
+    def rich(slug, title):
+        return {
+            "slug": slug,
+            "title": title,
+            "project_id": slug,
+            "description": "Utility mod for Minecraft",
+            "categories": ["utility"],
+            "downloads": 1000,
+        }
+
+    def search(term, *, limit, offset=0):
+        if offset:
+            return []
+        if term == "saturation":
+            return [rich("appleskin", "AppleSkin Saturation HUD"), rich("sat-extra", "Saturation Bar")]
+        return [rich(f"{term}-chop-{i}", f"Super Tree Chop {i}") for i in range(6)]
+
+    pool = {"seen": []}
+    hits, errors = candidate_page(search, ["saturation", "tree", "chop"], [], lambda *args: None, "推荐2个", 2, pool)
+    assert not errors
+    assert "appleskin" in hits
+    assert any(slug.startswith(("tree-", "chop-")) for slug in hits)
