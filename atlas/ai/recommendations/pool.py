@@ -27,7 +27,7 @@ def _ordered(items, request, terms):
         downloads = item.get("downloads")
         # Interest is not a review score. Missing data must not look like zero downloads.
         rarity = -downloads if isinstance(downloads, int) else float("-inf")
-        return (bool(item["description"]), bool(relevant), rarity if niche else 0, relevant)
+        return (bool(item["description"]), bool(relevant), rarity if niche else 0, 0 if len(terms) > 1 else relevant)
 
     # Stable ties preserve the interleaved search order across keywords.
     return sorted(items, key=score, reverse=True)

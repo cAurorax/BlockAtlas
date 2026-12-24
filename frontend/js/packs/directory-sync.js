@@ -130,7 +130,7 @@ export function bindDirectorySync(host, draft, {api,esc,toast,openModal,modal,na
       if(shaders.length){
         show('正在检查光影前置兼容性…');
         const adjusted = await reviewVersions(await api('/pack/shaders',{method:'POST',body:{expected_slugs:shaders,slugs:shaders,preview_changes:true}}));
-        if(!adjusted){show('已取消同步');return;}
+        if(!adjusted){button.disabled=false;show('已取消同步');return;}
         if(!button.isConnected)return;
         await reload();
       }

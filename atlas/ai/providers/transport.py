@@ -37,7 +37,8 @@ live_events = ContextVar("workbench_events", default=None)
 def read_deltas(response, emit, path=DEFAULT_STREAM, *, usage=None):
     """Forward only visible text. Tool arguments are validated after completion."""
     parts, calls, size = [], {}, 0
-    private, ids = [], {}
+    private, ids, extras = [], {}, {}
+    id_slots, last_slot, next_slot = {}, None, 0
     for raw in response:
         chat_turns.check()
         size += len(raw)
@@ -66,12 +67,29 @@ def read_deltas(response, emit, path=DEFAULT_STREAM, *, usage=None):
             parts.append(text)
             emit({"delta": text})
         for tool in delta.get("tool_calls") or []:
-            index = tool.get("index", 0)
-            if tool.get("id"):
-                ids[index] = tool["id"]
+            call_id = tool.get("id")
+            raw_index = tool.get("index")
+            fn_delta = tool.get("function") or {}
+            if raw_index is not None and not (call_id and raw_index in ids and ids[raw_index] != call_id):
+                index = raw_index
+            elif call_id and call_id in id_slots:
+                index = id_slots[call_id]
+            elif raw_index is None and not call_id and last_slot is not None and not fn_delta.get("name"):
+                index = last_slot
+            else:
+                while next_slot in calls:
+                    next_slot += 1
+                index = next_slot
+                next_slot += 1
+            last_slot = index
+            if call_id:
+                ids[index] = call_id
+                id_slots[call_id] = index
+            if tool.get("extra_content") is not None:
+                extras[index] = tool["extra_content"]
             fn = calls.setdefault(index, {"name": "", "arguments": ""})
             for key in fn:
-                fn[key] += (tool.get("function") or {}).get(key) or ""
+                fn[key] += fn_delta.get(key) or ""
     else:
         raise ValueError()
     if calls:
@@ -86,7 +104,14 @@ def read_deltas(response, emit, path=DEFAULT_STREAM, *, usage=None):
         raise ValueError()
     result = {
         "content": "".join(parts),
-        "tool_calls": [{"function": fn, **({"id": ids[i]} if i in ids else {})} for i, fn in calls.items()],
+        "tool_calls": [
+            {
+                "function": fn,
+                **({"id": ids[i]} if i in ids else {}),
+                **({"extra_content": extras[i]} if i in extras else {}),
+            }
+            for i, fn in calls.items()
+        ],
     }
     if private and calls:
         result["reasoning_content"] = "".join(private)

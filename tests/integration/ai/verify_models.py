@@ -144,6 +144,53 @@ with (
     read(admin.post(base + "/text", json={**settings, "enabled": False, "key": ""}))
     assert not read(player.get("/api/pack"))["online"]
     assert read(admin.delete(base + "/text"))["source"] in ("env", "none")
+
+    # Gemini probe reliability: thinking-token headroom and single-element JSON array unwrapping.
+    gemini_cfg = ai_settings.Config(
+        "gemini-3.5-flash",
+        ai_settings.GEMINI_TEXT_URL,
+        key,
+        True,
+        "env",
+        options=ai_settings.ModelOptions(supports_images=True),
+    )
+    non_gemini_cfg = ai_settings.Config(
+        "fixture-model",
+        ai_settings.DEFAULT_TEXT,
+        key,
+        True,
+        "env",
+        options=ai_settings.ModelOptions(supports_images=True),
+    )
+    seen_max_tokens = []
+
+    def probe_reply(content):
+        def _open(req, timeout):
+            seen_max_tokens.append(json.loads(req.data)["max_tokens"])
+            return io.BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+
+        return _open
+
+    with patch.object(urllib.request.OpenerDirector, "open", side_effect=probe_reply('[{"ok":true}]')):
+        ai_settings.probe(gemini_cfg, "text")
+    with patch.object(urllib.request.OpenerDirector, "open", side_effect=probe_reply("red")):
+        ai_settings.probe(gemini_cfg, "vision")
+    with patch.object(urllib.request.OpenerDirector, "open", side_effect=probe_reply('{"ok":true}')):
+        ai_settings.probe(non_gemini_cfg, "text")
+    with patch.object(urllib.request.OpenerDirector, "open", side_effect=probe_reply("red")):
+        ai_settings.probe(non_gemini_cfg, "vision")
+    assert seen_max_tokens == [2048, 2048, 128, 256], seen_max_tokens
+
+    from fastapi import HTTPException
+
+    for bad in ('[{"ok":false}]', '[{"ok":true},{"ok":true}]', "[]", "[null]", '"ok"', '{"ok":"true"}'):
+        with patch.object(urllib.request.OpenerDirector, "open", side_effect=probe_reply(bad)):
+            try:
+                ai_settings.probe(gemini_cfg, "text")
+            except HTTPException as exc:
+                assert exc.status_code == 502 and exc.detail == "模型有响应，但未通过 JSON 输出测试。"
+            else:
+                raise AssertionError(f"Expected 502 for {bad}")
     print(
         "PASS role boundaries, encrypted save, no provider call on save, hot settings, redaction, credential rotation guard, independent probes, real pack route with fixture transport, disable/reset."
     )
