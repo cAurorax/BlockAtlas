@@ -43,6 +43,14 @@ with tempfile.TemporaryDirectory() as folder:
         return f"/api/rooms/{rid}"
 
     first, second = room("first"), room("second")
+    for path, payload in (
+        ("/api/chat/3", {"body": "   "}),
+        ("/api/chat/3/invite", {"address": "   "}),
+        (first, {"body": "   "}),
+        (f"{first}/invite", {"address": "   "}),
+    ):
+        bad = alice.post(path, json=payload)
+        assert bad.status_code == 422 and isinstance(bad.json().get("detail"), list)
     message = alice.post(first, json={"body": "hello"}).json()["id"]
     assert bob.post(f"{second}/pin/{message}").status_code == 404
     alice.post("/api/chat/3", json={"body": "hello"}).raise_for_status()

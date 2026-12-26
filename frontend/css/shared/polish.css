@@ -29,6 +29,7 @@ body {
   line-height: 1.62;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+  isolation: isolate;
 }
 
 [hidden] {
@@ -40,14 +41,17 @@ body {
   inset: 0;
   width: 100vw;
   height: 100vh;
-  z-index: 0;
+  z-index: -1;
   pointer-events: none;
 }
 
 #app {
   position: relative;
-  z-index: 1;
   min-height: 100dvh;
+}
+
+body:not(.orb-picking) #app > .sidebar:has(.notif-panel:not([hidden]), #player-pouch:not([hidden])) {
+  z-index: 1500 !important;
 }
 
 a {
@@ -488,12 +492,12 @@ input[type="range"].mc-slider::-moz-range-thumb {
   margin: 0 auto !important;
   max-width: 1460px !important;
   width: 100%;
-  padding: 20px clamp(16px, 3vw, 28px) 68px !important;
+  padding: 20px clamp(16px, 3vw, 28px) 96px !important;
 }
 
 body.is-feed-hero #app > main {
   max-width: none !important;
-  padding: 0 0 68px !important;
+  padding: 0 0 96px !important;
 }
 
 #content .journal.portal-shell {

@@ -289,6 +289,13 @@
   white-space: nowrap;
 }
 
+.post-title-row h3.post-text > .post-open {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .post-meta-row {
   display: flex;
   align-items: center;

@@ -23,7 +23,7 @@ async function api(path,method='GET',body){
  const r=await fetch('/api'+path,{method,credentials:'omit',headers:{Authorization:'Bearer '+token(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const x=await r.json();if(!r.ok){if(r.status===401&&states.user){clearSession();login()}throw Error(typeof x.detail==='string'?x.detail:'请检查输入后重试')}return x;
 }
-function clearSession(){filters.clear();sessionStorage.removeItem('atlas-admin');states.user=null;if(modal.open)modal.close()}
+function clearSession(){dlgSeq++;pageReq++;filters.clear();sessionStorage.removeItem('atlas-admin');states.user=null;if(modal.open)modal.close()}
 const brand='<div class="brand"><div><b>方块工坊</b><small>管理后台</small></div></div>';
 const themeButton='<button id="theme" type="button" data-theme-toggle aria-label="切换明暗主题"></button>';
 function theme(){mountBrandCube(root.querySelector('.brand'));syncThemeButtons();$('#theme').onclick=toggleTheme}
@@ -32,11 +32,11 @@ function login(){root.innerHTML=`<div class="login"><form id="login"><div class=
  $('[data-demo]').onclick=()=>{$('#un').value='admin';$('#pw').value='Admin123!'};
  $('#login').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button[type=submit]');b.disabled=true;try{const x=await api('/auth/login','POST',Object.fromEntries(new FormData(e.target)));sessionStorage.setItem('atlas-admin',x.token);if(x.user.role!=='admin'){await api('/auth/logout','POST');clearSession();throw Error('请使用管理员账号登录')}states.user=x.user;go(location.hash.slice(1)||'dashboard')}catch(err){$('#login-error').textContent=err.message}finally{b.disabled=false}}}
 function dlg(title,body){modal.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2><button id="close-modal" aria-label="关闭">×</button></div>${body}<p id="dialog-error" class="error" role="alert"></p>`;if(!modal.open)modal.showModal();$('#close-modal').onclick=()=>modal.close()}
-function confirm(title,body,run){dlg(title,`<p class="note">${esc(body)}</p><button class="primary" id="confirm">确认${esc(title)}</button>`);$('#confirm').onclick=async e=>{e.target.disabled=true;try{await run();if (states.page==='manage') moderationEvents?.postMessage('changed');modal.close();toast('操作已保存');await load()}catch(err){$('#dialog-error').textContent=err.message;e.target.disabled=false}}}
+function confirm(title,body,run){const seq=++dlgSeq;dlg(title,`<p class="note">${esc(body)}</p><button class="primary" id="confirm">确认${esc(title)}</button>`);$('#confirm').onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;try{await run();if(states.page==='manage')moderationEvents?.postMessage('changed');if(!states.user||seq!==dlgSeq)return;modal.close();toast('操作已保存');await load()}catch(err){if(seq!==dlgSeq||!btn.isConnected)return;if($('#dialog-error'))$('#dialog-error').textContent=err.message;btn.disabled=false}}}
 const names={hide_post:'下架帖子',restore_post:'恢复帖子',delete_post:'删除帖子',disable_user:'停用用户',enable_user:'启用用户',delete_user:'删除用户',add_word:'添加敏感词',delete_word:'移除敏感词',review_decision:'举报处理决定'};
 // Send only an invalidation signal. Every tab reads the current state with its own session.
 const moderationEvents = typeof BroadcastChannel === 'function' ? new BroadcastChannel('atlas-admin-review') : null;
-let refreshOnClose = false;
+let refreshOnClose = false, dlgSeq = 0, pageReq = 0;
 function refreshReview() {
   if (!states.user || !['manage', 'reports', 'dashboard'].includes(states.page)) return;
   if (modal.open) { refreshOnClose = true; return; }
@@ -44,6 +44,7 @@ function refreshReview() {
 }
 if (moderationEvents) moderationEvents.onmessage = refreshReview;
 modal.addEventListener('close', () => {
+  dlgSeq++;
   if (refreshOnClose) { refreshOnClose = false; refreshReview(); }
 });
 document.addEventListener('visibilitychange', () => {
@@ -64,6 +65,7 @@ function go(page,status){
  }
  Object.assign(states,{page:next,q:'',pn:1,status:'all'},filters.get(next));
  if(status){states.status=status;states.pn=1}
+ dlgSeq++;pageReq++;
  history.replaceState(null,'','#'+next);
  document.title=pages[next][1]+' · 方块工坊管理';
  if(rail){
@@ -312,10 +314,13 @@ async function load(){
   if(stamp===paint)el.removeAttribute('aria-busy');
  }
 }
-async function showPost(id){const x=await api('/posts/'+id);dlg('帖子 #'+id,`<article class="post"><b>${esc(x.nickname)}</b> · ${esc(dt(x.created_at))}${x.title?'<h3>'+esc(x.title)+'</h3>':''}<p class="note">${esc(x.content)}</p>${x.media.map(m=>{const url='/api/media/'+encodeURIComponent(m.id)+'?token='+encodeURIComponent(token());return m.kind==='video'?`<video controls preload="metadata" src="${url}"></video>`:`<img alt="原帖图片" src="${url}">`}).join('')}<p>${x.tags.map(t=>badge('# '+t)).join(' ')} · ${x.comment_count} 条评论</p></article>`)}
+async function showPost(id, expectedSeq = null){const seq=expectedSeq??++dlgSeq;const x=await api('/posts/'+id);if(!states.user||seq!==dlgSeq||(expectedSeq!==null&&!modal.open))return false;dlg('帖子 #'+id,`<article class="post"><b>${esc(x.nickname)}</b> · ${esc(dt(x.created_at))}${x.title?'<h3>'+esc(x.title)+'</h3>':''}<p class="note">${esc(x.content)}</p>${x.media.map(m=>{const url='/api/media/'+encodeURIComponent(m.id)+'?token='+encodeURIComponent(token());return m.kind==='video'?`<video controls preload="metadata" src="${url}"></video>`:`<img alt="原帖图片" src="${url}">`}).join('')}<p>${x.tags.map(t=>badge('# '+t)).join(' ')} · ${x.comment_count} 条评论</p></article>`);return true}
 function safe(fn){return async e=>{try{await fn(e)}catch(err){if(modal.open&&$('#dialog-error'))$('#dialog-error').textContent=err.message;else toast(err.message)}}}
 async function showCase(r) {
+ if (!r) return;
+ const seq = ++dlgSeq;
  const p = await api('/posts/'+r.pid);
+ if (!states.user || seq !== dlgSeq) return;
  const observed = r.stamp+'|'+p.updated_at;
  const isComment = r.comment_id != null;
  const target = isComment ? '评论' : '原帖';
@@ -335,15 +340,24 @@ async function showCase(r) {
    <h3 class="report-desc">举报理由</h3><div class="evidence">${esc(r.reason)}</div>${comment}
    <h3 class="report-desc">原帖 #${r.pid}</h3><div class="evidence">${esc([p.title,p.content].filter(Boolean).join('\n'))}</div>
    <button id="origin">查看完整帖子（${p.media.length} 个媒体）</button><hr>${decision}`);
- $('#origin').onclick=safe(async()=>{
+ $('#origin').onclick=safe(async e=>{
    // Keep the decision, evidence and original revision together while reading the post.
+   const btn = e.currentTarget;
+   if (btn.disabled) return;
+   btn.disabled = true;
    const caseNodes = [...modal.childNodes];
-   await showPost(r.pid);
-   modal.insertAdjacentHTML('beforeend','<button id="backcase">返回工单</button>');
-   $('#backcase').onclick=()=>{
-     modal.replaceChildren(...caseNodes);
-     $('#origin').focus();
-   };
+   try {
+     const shown = await showPost(r.pid, seq);
+     if (!shown || !modal.open || seq !== dlgSeq) return;
+     modal.insertAdjacentHTML('beforeend','<button id="backcase">返回工单</button>');
+     $('#backcase').onclick=()=>{
+       modal.replaceChildren(...caseNodes);
+       const origin = $('#origin');
+       if (origin) { origin.disabled = false; origin.focus(); }
+     };
+   } finally {
+     btn.disabled = false;
+   }
  });
  if ($('#decision')) $('#decision').onsubmit = safe(async e=>{
    e.preventDefault();
@@ -365,7 +379,7 @@ function bind(){
  const modelHost=$('#admin-models .model-form-host');
  if(modelHost)loadModels(modelHost);
  const bindAll=(q,fn)=>document.querySelectorAll(q).forEach(b=>b.onclick=safe(()=>fn(b)));
- bindAll('[data-to]',b=>go(b.dataset.to,b.dataset.status));bindAll('[data-page]',b=>{states.pn+=Number(b.dataset.page);load()});if($('#filter')){$('#filter').onsubmit=e=>{e.preventDefault();states.q=e.target.q.value;states.pn=1;load()};$('#reset').onclick=()=>{$('#filter').elements.q.value='';states.q='';states.pn=1;load()}}
+ bindAll('[data-to]',b=>go(b.dataset.to,b.dataset.status));bindAll('[data-page]',async b=>{const next=states.pn+Number(b.dataset.page);if(next<1||b.disabled)return;const pagerEl=b.closest('.pager'),oldPn=states.pn,req=++pageReq;const prevBtns=[...(pagerEl?.querySelectorAll('button')||[])].map(btn=>[btn,btn.disabled]);prevBtns.forEach(([btn])=>{btn.disabled=true});states.pn=next;await load();if(pagerEl?.isConnected){if(req===pageReq&&states.pn===next)states.pn=oldPn;prevBtns.forEach(([btn,wasDisabled])=>{btn.disabled=wasDisabled})}});if($('#filter')){$('#filter').onsubmit=e=>{e.preventDefault();pageReq++;states.q=e.target.q.value;states.pn=1;load()};$('#reset').onclick=()=>{pageReq++;$('#filter').elements.q.value='';states.q='';states.pn=1;load()}}
  bindAll('[data-detail]',b=>showPost(b.dataset.detail));bindAll('[data-case]',b=>showCase(reports.find(r=>r.id===Number(b.dataset.case))));if($('#status'))$('#status').onchange=e=>{states.status=e.target.value;load()};
  for(const [name,kind,end] of [['togglepost','帖子','/admin/posts/'],['toggleuser','账号','/admin/users/']])bindAll('[data-'+name+']',b=>{const id=b.dataset[name],on=b.dataset.enable==='1';confirm(b.textContent+kind,'对象：'+kind+' #'+id,()=>api(end+id+'/status','PUT',{enabled:on}))});
  for(const [name,kind,end] of [['delpost','帖子','/posts/'],['deluser','用户','/admin/users/']])bindAll('[data-'+name+']',b=>confirm('删除'+kind,kind+' #'+b.dataset[name]+' 将永久删除，关联记录也会移除。',()=>api(end+b.dataset[name],'DELETE')));

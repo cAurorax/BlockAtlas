@@ -141,7 +141,7 @@ export function createSocialViews({ query, navigate, landing, confirmAction, car
           <div id="friend-list"></div>
         </section>
         <div class="panel"><h3>${item('vision')}添加好友</h3>
-          <form id="find-friend" class="filter"><input name="q" type="search" required maxlength="40" placeholder="输入昵称或用户名" aria-label="搜索好友"><button>搜索</button></form>
+          <form id="find-friend" class="filter"><input name="q" type="search" required maxlength="30" placeholder="输入昵称或用户名" aria-label="搜索好友"><button>搜索</button></form>
           <div id="friend-results" aria-live="polite"></div></div></div>`;
     const roomPanel = $('#room-panels'),
       friendList = $('#friend-list');
