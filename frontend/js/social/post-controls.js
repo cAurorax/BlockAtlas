@@ -9,6 +9,7 @@ import { avatarUrl } from '../shared/avatars.js';
 import { videoTimelineMarkup, mountVideoTimelines } from '../shared/video-timeline.js';
 
 export function createPostControls({ openPhotos, date, visibility, editor, navigate, confirmAction, refreshPostList }) {
+  let pageReq = 0;
   function filterBar() {
     return postFilterBar(state.filters, esc);
   }
@@ -23,6 +24,7 @@ export function createPostControls({ openPhotos, date, visibility, editor, navig
   }
   function bindFilter() {
     return bindPostFilter($('#filter'), state.filters, state.posts, esc, toast, (filters, reset) => {
+      pageReq++;
       state.filters = filters;
       if (reset) state.category = 'all';
       state.page = 1;
@@ -34,14 +36,29 @@ export function createPostControls({ openPhotos, date, visibility, editor, navig
     return `<div class="pagination"><button class="small ghost" id="previous" ${state.page <= 1 ? 'disabled' : ''}>上一页</button><small>${state.page} / ${pages} 页 · 共 ${total} 条</small><button class="small ghost" id="next" ${state.page >= pages ? 'disabled' : ''}>下一页</button></div>`;
   }
   function bindPager() {
-    $('#previous').onclick = () => {
-      state.page--;
-      refreshPostList();
+    const prev = $('#previous'),
+      next = $('#next');
+    const step = async (delta) => {
+      const target = state.page + delta;
+      if (target < 1 || (delta < 0 ? prev.disabled : next.disabled)) return;
+      const oldPage = state.page;
+      const oldPrevDisabled = prev.disabled,
+        oldNextDisabled = next.disabled;
+      const req = ++pageReq;
+      prev.disabled = next.disabled = true;
+      state.page = target;
+      try {
+        await refreshPostList();
+      } finally {
+        if (prev.isConnected) {
+          if (req === pageReq && state.page === target) state.page = oldPage;
+          prev.disabled = oldPrevDisabled;
+          next.disabled = oldNextDisabled;
+        }
+      }
     };
-    $('#next').onclick = () => {
-      state.page++;
-      refreshPostList();
-    };
+    prev.onclick = () => step(-1);
+    next.onclick = () => step(1);
   }
   function starScoreMarkup(post) {
     return post.rating_count
@@ -173,16 +190,22 @@ export function createPostControls({ openPhotos, date, visibility, editor, navig
     document.querySelectorAll('[data-delete]').forEach(
       (b) =>
         (b.onclick = () =>
-          confirmAction('删除动态', '删除后，图片、评论和评分将一并删除，无法恢复。', async () => {
-            await api('/posts/' + b.dataset.delete, { method: 'DELETE' });
-            if (state.view === 'post') {
-              const { atlasFrom, filters } = history.state || {};
-              const origin = ['mine', 'friendsFeed', 'feed'].includes(atlasFrom) ? atlasFrom : 'mine';
-              await navigate(origin, true, filters);
-            } else await refreshPostList();
-            refreshMyPostCount();
-            toast('动态已删除');
-          })),
+          confirmAction(
+            '删除动态',
+            '删除后，图片、评论和评分将一并删除，无法恢复。',
+            async () => {
+              await api('/posts/' + b.dataset.delete, { method: 'DELETE' });
+            },
+            async () => {
+              if (state.view === 'post') {
+                const { atlasFrom, filters } = history.state || {};
+                const origin = ['mine', 'friendsFeed', 'feed'].includes(atlasFrom) ? atlasFrom : 'mine';
+                await navigate(origin, true, filters);
+              } else await refreshPostList();
+              refreshMyPostCount();
+              toast('动态已删除');
+            },
+          )),
     );
     document.querySelectorAll('.star-rater [data-star]').forEach((btn) => {
       btn.onclick = async () => {

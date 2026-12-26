@@ -20,10 +20,12 @@ import { createPostControls } from './social/post-controls.js';
 import { createPostEditor } from './social/post-editor.js';
 import { createSocialViews } from './social/social-views.js';
 import { createFeedView } from './social/feed-view.js';
+import { installResourceImageFallback } from './resources/resource-images.js';
 
 initTheme();
 initFontScale();
 mountLivingBackdrop();
+installResourceImageFallback();
 const app = $('#app');
 const date = (value) =>
   new Date(value).toLocaleString('zh-CN', {

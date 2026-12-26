@@ -4,6 +4,23 @@ export function resourceImage(url, kind = 'icon') {
   return '/api/resource-cache/image?' + new URLSearchParams({ kind, url });
 }
 
+export function installResourceImageFallback(root = document) {
+  root.addEventListener(
+    'error',
+    (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || img.dataset.fallback) return;
+      if (!img.matches('.resource > img, .mp-hero > img')) return;
+      img.dataset.fallback = '1';
+      const isShader = Boolean(img.closest('[data-kind="shader"]'));
+      img.src = isShader
+        ? '/static/vanilla/item/amethyst_shard.png'
+        : '/static/vanilla/item/diamond_pickaxe.png';
+    },
+    true,
+  );
+}
+
 // Sanitizing a decorative badge can leave a paragraph of empty links and
 // line breaks. Drop empty wrappers without touching intentional text breaks.
 function trimEmptyBlocks(parent) {

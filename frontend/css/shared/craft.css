@@ -96,7 +96,8 @@ button,.mc-item {touch-action:manipulation}
   background:url(/static/vanilla/item/filled_map_markings.png) center / contain no-repeat;
   filter:brightness(.39) sepia(.85);image-rendering:pixelated;
 }
-button > .mc-item:first-child:not(:only-child),h1 > .mc-item:first-child,h2 > .mc-item:first-child,h3 > .mc-item:first-child {margin-right:.32em}
+:where(button:has(> .mc-item)) {display:inline-flex;align-items:center;justify-content:center;gap:.36em}
+h1 > .mc-item:first-child,h2 > .mc-item:first-child,h3 > .mc-item:first-child {margin-right:.32em}
 :where(button,a,summary):hover > .mc-item {transform:translateY(-2px)}
 .mc-item {transition:transform .17s ease-out}
 [hidden] {display:none!important}

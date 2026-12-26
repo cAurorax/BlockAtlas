@@ -59,7 +59,7 @@ const ideas={
   libraryShaders:['推荐三款低配电脑能用的光影包','帮我找保留原版风格、有水面反射的光影'],
 };
 export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onPackChange}){
-  let busy=false,loaded=false,network=true,threads=[],pack,config,reference;
+  let busy=false,loaded=false,loadFailed=false,network=true,threads=[],pack,config,reference;
   let active='',loadId=0,cancelPick,route,openId=0;
   let running,logPicker;
   let selectedThreads=null,confirmTargets=null;
@@ -131,11 +131,11 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   function composer(){
     const canStop=running&&!running.stopping;
     const interrupt=canStop&&!!input.value.trim();
-    send.textContent=running?.stopping?'停止中…':canStop?(interrupt?'发送':'停止'):busy?'处理中…':!loaded?'加载中…':connected()?'发送':'配置模型';
+    send.textContent=running?.stopping?'停止中…':canStop?(interrupt?'发送':'停止'):busy?'处理中…':loadFailed?'重新连接':!loaded?'加载中…':connected()?'发送':'配置模型';
     send.title=interrupt?'打断当前回答并发送新消息':canStop?'停止回答':send.textContent;
     send.classList.toggle('orb-stopping',!!canStop&&!interrupt);
     $('#orb-stop').hidden=!interrupt;
-    send.disabled=!loaded||!!logPicker||(busy&&!canStop);
+    send.disabled=(!loaded&&!loadFailed)||!!logPicker||(busy&&!canStop);
     input.placeholder=canStop?'输入新问题可打断当前回答…':reference?.excerpt?'想了解选中日志里的什么？':hasLog()?'补充异常现象，或直接发送诊断…':connected()?'问问工坊助手…':'可以先写下问题，配置后再发送…';
     $('#orb-network').hidden=hasLog();
     if(!wiki.hidden&&connected()&&!running)input.placeholder='输入原版玩法或合成问题，本轮先查 Wiki…';
@@ -149,7 +149,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     $('#bc-setup').hidden=!config||connected();
     composer();
     chat.setAttribute('aria-busy',String(busy));
-    root.querySelectorAll('#ai-new,#orb-pick,#orb-tools,#orb-network,[data-log-pick],[data-diagnosis],[data-next-batch],[data-plan-add],[data-apply],[data-discard],[data-plan-undo]').forEach(b=>{
+    root.querySelectorAll('#ai-new,#orb-pick,#orb-tools,#orb-network,[data-log-pick],[data-diagnosis],[data-next-batch],[data-plan-add],[data-apply],[data-discard],[data-plan-undo],[data-post-patch]').forEach(b=>{
       b.disabled=busy||!!logPicker||!loaded||b.hasAttribute('data-added');
     });
     historyControls();
@@ -332,17 +332,24 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       showError();
     }
     loaded=true;
+    loadFailed=false;
     render(scroll);
   }
   async function open(shouldFocus){
     const id=++openId;
+    let lid=loadId;
     syncSidebar();pageChanged();
     try{
-      if(!busy)await reload(!loaded);
-      if(!current()||id!==openId)return;
+      if(!busy){
+        const req=reload(!loaded);
+        lid=loadId;
+        await req;
+      }
+      if(!current()||id!==openId||lid!==loadId)return;
       if(shouldFocus)focus();
     }catch(err){
-      report(err);send.disabled=false;send.textContent='重新连接';
+      if(!current()||id!==openId||lid!==loadId)return;
+      loadFailed=true;report(err);status();
     }
   }
   async function change(op,fields={}){
@@ -503,7 +510,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     if(retrying&&(running||busy||logPicker))return;
     if(running)return stop(!!input.value.trim());
     if(busy||logPicker)return;
-    if(!loaded)return open(true);
+    if(!loaded||loadFailed)return open(true);
     if(!connected())return settings(send);
     const typed=input.value;
     const question=nextBatch?'换一批，保留之前的要求':typed.trim()||(reference?.excerpt?'请解释选中的日志行，并说明是否需要处理。':
@@ -743,6 +750,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       {id:data.apply||data.discard,action:data.apply?'apply':'discard'},!!data.apply);
     if(data.planAdd)return previewAdd(data.planAdd,data.name,data.kind);
     if(data.postPatch){
+      if(busy)return;
       const edit=edits.get(data.postPatch),meta=pack.messages.find(m=>m[4]?.turn===data.postPatch)?.[4];
       try{
         editDraft(edit,meta.post,edit?.applied);
