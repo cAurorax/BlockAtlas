@@ -19,6 +19,7 @@ const alias = {
   'fabric-api': '基础依赖',
   fallingtree: '连锁伐木',
 };
+let notesToken = 0;
 
 export async function renderLibraryView(
   {
@@ -40,32 +41,51 @@ export async function renderLibraryView(
   },
   initialTab = 'discover',
 ) {
-  async function resourceNotes(v, onBookmarkChange) {
+  async function resourceNotes(v, onBookmarkChange, expected = null) {
+    const token = expected?.token ?? ++notesToken;
     const n = await api('/library/' + v.slug + '/notes');
+    if (!host.isConnected || token !== notesToken) return;
+    const dlg = document.querySelector('#modal');
+    if (expected) {
+      if (!dlg?.open || !expected.form.isConnected) return;
+    } else if (dlg?.open) {
+      return;
+    }
     openModal(
       v.title + ' · 实测记录',
       `<p>Java 1.20.1 / Fabric · ${esc(v.version)}</p><button id="star" class="ghost">${item(n.saved ? 'filled' : 'saved')}${n.saved ? '取消收藏' : '收藏资源'}</button>${n.changed ? '<p>收藏的版本已经更新</p>' : ''}<div>${n.notes.map((x) => `<p><b>${esc(x.nickname)} · ${esc(x.result)}</b> <small>${esc(x.version)}</small><br>${esc(x.note)}</p>`).join('') || '<p class="hint">还没有玩家提交实测。运行成功与否由玩家记录，星级评分单独统计。</p>'}</div><form id="field"><select name="result"><option>成功</option><option>异常</option><option>未启动</option></select><input name="note" required maxlength="400" placeholder="写下运行环境和实际表现"><button>保存我的实测</button></form>`,
     );
+    const form = $('#field');
 
-    $('#star').onclick = async () => {
+    $('#star').onclick = async (e) => {
+      const btn = e.currentTarget;
+      if (btn.disabled) return;
+      btn.disabled = true;
       try {
         const res = await api('/library/' + v.slug + '/bookmark', { method: 'PUT' });
         onBookmarkChange?.(v.slug, res.saved);
-        await resourceNotes(v, onBookmarkChange);
-      } catch (e) {
-        toast(e.message);
+        await resourceNotes(v, onBookmarkChange, { token, form });
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        if (btn.isConnected) btn.disabled = false;
       }
     };
-    $('#field').onsubmit = async (e) => {
+    form.onsubmit = async (e) => {
       e.preventDefault();
+      const btn = e.target.querySelector('button');
+      if (btn?.disabled) return;
+      if (btn) btn.disabled = true;
       try {
         await api('/library/' + v.slug + '/notes', {
           method: 'POST',
           body: { version: v.version, ...Object.fromEntries(new FormData(e.target)) },
         });
-        await resourceNotes(v, onBookmarkChange);
-      } catch (e) {
-        toast(e.message);
+        await resourceNotes(v, onBookmarkChange, { token, form });
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        if (btn?.isConnected) btn.disabled = false;
       }
     };
   }

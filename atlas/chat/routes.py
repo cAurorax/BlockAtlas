@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from typing import Literal
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from atlas.packs import presets as pack_presets
 from backend.auth.security import now
@@ -65,10 +65,26 @@ CREATE TABLE IF NOT EXISTS room_reads(
 class Text(BaseModel):
     body: str = Field(min_length=1, max_length=65536)  # Includes forwarded assistant replies.
 
+    @field_validator("body")
+    @classmethod
+    def non_blank_body(cls, value: str) -> str:
+        text = value.strip()
+        if not text:
+            raise ValueError("消息内容不能为空")
+        return text
+
 
 class Invite(BaseModel):
     address: str = Field(min_length=1, max_length=120)
     note: str = Field(default="", max_length=200)
+
+    @field_validator("address")
+    @classmethod
+    def non_blank_address(cls, value: str) -> str:
+        address = value.strip()
+        if not address:
+            raise ValueError("请填写联机地址")
+        return address
 
 
 class Reply(BaseModel):
@@ -199,7 +215,7 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
     def send(uid: int, body: Text, user=Depends(current)):
         with write() as con:
             guard(con, user, uid)
-            return out(insert(con, user["id"], uid, "text", body.body.strip()), user["id"])
+            return out(insert(con, user["id"], uid, "text", body.body), user["id"])
 
     @app.post("/api/chat/{uid}/pack")
     def share_pack(uid: int, user=Depends(current)):
@@ -211,7 +227,7 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
     def invite(uid: int, body: Invite, user=Depends(current)):
         with write() as con:
             guard(con, user, uid)
-            payload = {"address": body.address.strip(), "note": body.note.strip()}
+            payload = {"address": body.address, "note": body.note.strip()}
             row = insert(con, user["id"], uid, "invite", "邀请一起玩", payload, status="pending")
             return out(row, user["id"])
 
@@ -403,7 +419,7 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
     def room_send(rid: int, body: Text, user=Depends(current)):
         with write() as con:
             room_of(con, rid, user["id"])
-            return out(room_say(con, rid, user["id"], "text", body.body.strip()), user["id"])
+            return out(room_say(con, rid, user["id"], "text", body.body), user["id"])
 
     @app.post("/api/rooms/{rid}/pack")
     def room_share(rid: int, user=Depends(current)):
@@ -415,7 +431,7 @@ def install(app, db, current, all_mods, draft_of, merge_shared):
     def room_invite(rid: int, body: Invite, user=Depends(current)):
         with write() as con:
             room_of(con, rid, user["id"])
-            payload = {"address": body.address.strip(), "note": body.note.strip()}
+            payload = {"address": body.address, "note": body.note.strip()}
             return out(room_say(con, rid, user["id"], "invite", "邀请一起玩", payload), user["id"])
 
     @app.post("/api/rooms/{rid}/conflict/{mid}/import")

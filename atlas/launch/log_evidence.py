@@ -179,7 +179,7 @@ def build_evidence(
     minecraft, loader, loader_version = _parse_version(header.get("version", ""))
     memory_mb, memory_mode = _parse_memory(header.get("memory", ""))
     java_path = header.get("java", "")
-    java_name = Path(java_path).name if java_path else ""
+    java_name = re.split(r"[\\/]", java_path.rstrip("\\/"))[-1] if java_path else ""
     player = header.get("username", "")
 
     def hide(value: str) -> str:
@@ -211,7 +211,7 @@ def build_evidence(
             "minecraft": minecraft,
             "loader": loader,
             "loader_version": loader_version,
-            "java": java_name,
+            "java": hide(java_name),
             "memory_mb": memory_mb,
             "memory_mode": memory_mode,
             "window": hide(header.get("window", "")),

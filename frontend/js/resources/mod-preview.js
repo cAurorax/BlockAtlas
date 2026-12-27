@@ -280,7 +280,8 @@ function mountQuote(page,modSlug,ask,toast){
   page.append(button);
   const update=()=>{
     const selection=window.getSelection();
-    const area=selection.anchorNode?.parentElement?.closest('.mp-desc,.mp-prose[data-ready]');
+    const anchor=selection.anchorNode?.nodeType===1?selection.anchorNode:selection.anchorNode?.parentElement;
+    const area=anchor?.closest('.mp-desc,.mp-prose[data-ready]');
     const quote=selection.toString().trim();
     button.hidden=!quote||!area||!page.contains(area)||!area.contains(selection.focusNode);
     if(button.hidden)return;
@@ -520,7 +521,7 @@ export async function modPreviewView(slug, { ask, api, esc, toast, navigate, onC
     const {resource, satisfied, pending, reverse, conflicts, incomplete} = resourceRelations(graph);
     const chips = [];
     const chip = (text, tone = '') => chips.push(`<span class="${tone}">${esc(text)}</span>`);
-    if (!adding) {
+    if (!adding && add && resource) {
       const status = page.querySelector('.mp-meta b');
       add.disabled = resource.in_draft;
       add.textContent = resource.in_draft ? '已在草稿' : '加入草稿';
@@ -532,7 +533,10 @@ export async function modPreviewView(slug, { ask, api, esc, toast, navigate, onC
     for (const node of reverse) chip(node.title + ' 依赖此项');
     for (const edge of conflicts) chip(edge.a_title + ' 与 ' + edge.b_title + ' 冲突', 'bad');
     for (const edge of graph.focus.mismatches) {
-      chip(graph.nodes.find(n => n.slug === edge.b).title + ' · 版本不符', 'bad');
+      const targetName =
+        graph.nodes.find((n) => n.slug === edge.b)?.title ||
+        (edge.b === 'fabric-api' ? 'Fabric API' : edge.b);
+      chip(targetName + ' · 版本不符', 'bad');
     }
     if (incomplete) chip('资料不完整，请打开关系图核对');
     if (!chips.length) chip('暂无已声明的依赖或冲突');

@@ -34,6 +34,7 @@ assert all(path.is_file() for path in wiki.FILES)
 assert wiki.available() and not wiki.vector_dependencies()
 assert wiki.lookup('推荐一些新手技巧')
 assert '木棍' in wiki.lookup('怎么做火把')[0]['content']
+assert any(hit['title'] == '床' for hit in wiki.lookup('床'))
 """
         subprocess.run([sys.executable, "-B", "-S", "-c", check], check=True,
                        cwd=Path(__file__).resolve().parents[3], env=env)

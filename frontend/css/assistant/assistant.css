@@ -327,6 +327,9 @@ dialog.orb-crop {
   #assistant-window .orb-context {font-size:11px}
   #assistant-window .orb-head {padding-bottom:5px}
 }
+@media(max-width:760px){
+  dialog#modal[open]:has(#assistant-root){padding-bottom:84px!important}
+}
 @media(max-width:590px) and (max-height:550px){
   #assistant-root #assistant-window:not(.orb-large) {--panel-height:min(var(--orb-sheet-h,100dvh),100dvh)}
 }

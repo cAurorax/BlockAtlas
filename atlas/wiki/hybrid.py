@@ -219,6 +219,7 @@ class Hybrid:
             self.objects = matcher(
                 {n for n in titles | names if len(n) >= 2} | FAMILIES.keys()
             )
+            self.single_titles = {n.lower() for n in (titles | names) if len(n) == 1}
         except BaseException:
             self.stack.close()
             raise
@@ -320,10 +321,14 @@ class Hybrid:
             raise ValueError("请输入 1 至 400 字。")
         aliases, intents, terms = query_terms(q)
         anchors = set(self.objects.findall(q)) | aliases
+        if not anchors and q.lower() in self.single_titles:
+            anchors.add(q)
         terms.update(anchors)
         if "配方" in intents and (recipe := self.recipe(q, aliases)):
             return [recipe]
         tokens = sorted({t for x in [q, *terms] for t in grams(x) if len(t) > 1})
+        if not tokens:
+            tokens = sorted({t for t in grams(q) if t in self.single_titles})
         fts = " OR ".join('"' + word + '"' for word in tokens)
         lex = {}
         if fts:

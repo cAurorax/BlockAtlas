@@ -133,16 +133,18 @@ export function resourceRelations(graph) {
   const byId = new Map(graph.nodes.map(n => [n.slug, n]));
   const related = new Set(members);
   const draft = graph.nodes.filter(n => n.in_draft);
-  const nodes = [...members.map(id => byId.get(id)), ...draft.filter(n => !related.has(n.slug))];
+  const rawMembers = members.map(id => byId.get(id));
+  const missingMember = rawMembers.some(n => !n);
+  const nodes = [...rawMembers.filter(Boolean), ...draft.filter(n => !related.has(n.slug))];
   const included = id => related.has(id) || byId.get(id)?.in_draft;
   const conflicts = graph.edges.filter(e => included(e.a) && included(e.b) &&
     (related.has(e.a) || related.has(e.b)));
-  const deps = members.slice(1).map(id => byId.get(id));
+  const deps = rawMembers.slice(1).filter(Boolean);
   const reverse = draft.filter(n => n.required.includes(slug));
   const satisfied = deps.filter(n => n.in_draft && !n.missing && !mismatches.some(e => e.b === n.slug));
   const pending = deps.filter(n => !n.in_draft && !n.missing);
-  const incomplete = warning || nodes.some(n => n.missing);
-  return {resource: byId.get(slug), nodes, conflicts, deps, reverse, satisfied, pending, incomplete};
+  const incomplete = Boolean(warning || missingMember || nodes.some(n => n.missing));
+  return {resource: byId.get(slug) || {slug, title: slug, in_draft: Boolean(graph.draft_mods?.includes(slug))}, nodes, conflicts, deps, reverse, satisfied, pending, incomplete};
 }
 
 function comparison(graph, relations) {
