@@ -59,8 +59,8 @@ PROVIDERS = {p.id: p for p in (
 BY_URL = {p.url: p for p in PROVIDERS.values()}
 
 
-HOSTS = {"api.deepseek.com", "api.openai.com", "dashscope.aliyuncs.com",
-         "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com"}
+HOSTS = {"api.deepseek.com", "api.openai.com", "generativelanguage.googleapis.com",
+         "dashscope.aliyuncs.com", "dashscope-intl.aliyuncs.com", "dashscope-us.aliyuncs.com"}
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

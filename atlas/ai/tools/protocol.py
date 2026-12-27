@@ -60,7 +60,10 @@ def append_result(messages, assistant, call, result, *, fallback_id):
         call_id = fallback_id
         while call_id in used:
             call_id += "_1"
-    assistant["tool_calls"].append({"id": call_id, "type": "function", "function": call["function"]})
+    entry = {"id": call_id, "type": "function", "function": call["function"]}
+    if call.get("extra_content") is not None:
+        entry["extra_content"] = call["extra_content"]
+    assistant["tool_calls"].append(entry)
     messages.append(
         {"role": "tool", "tool_call_id": call_id, "content": json.dumps(result, ensure_ascii=False)}
     )

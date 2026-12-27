@@ -77,12 +77,24 @@ with TemporaryDirectory() as root, patch.object(OpenerDirector, "open") as send:
         send.side_effect = None
         send.return_value = reply("redacted")
         ai_settings.request_chat(replace(cfg, model=cfg.key), body)
+        gemini_cfg = replace(cfg, url=ai_settings.GEMINI_TEXT_URL, model="gemini-3.5-flash-lite")
+        assert "generativelanguage.googleapis.com" in ai_settings.HOSTS
+        events = []
+        handle = ai_settings.live_events.set(events.append)
+        try:
+            send.return_value = stream()
+            assert ai_settings.request_chat(gemini_cfg, dict(body, tools=[{}])) == "Hi"
+            assert json.loads(send.call_args.args[0].data)["stream_options"]["include_usage"] is True
+        finally:
+            ai_settings.live_events.reset(handle)
         current_monitor().flush()
 
     assert current_monitor() is None
     snapshot = Monitor(path).snapshot("usage", 1)
-    assert snapshot["total"]["calls"] == send.call_count == 9
+    assert snapshot["total"]["calls"] == send.call_count == 10
     rows = {row["detail"]: row for row in snapshot["items"] if row["label"] == cfg.model}
+    gemini_rows = {row["detail"]: row for row in snapshot["items"] if row["label"] == gemini_cfg.model}
+    assert gemini_rows["对话"]["input_tokens"] == 10 and gemini_rows["对话"]["output_tokens"] == 3
     assert set(rows) == {"对话", "图片识别", "视频识别", "连接测试"}
     chat = rows["对话"]
     assert (chat["calls"], chat["failed"], chat["input_known"], chat["cached_known"]) == (5, 2, 3, 3)
