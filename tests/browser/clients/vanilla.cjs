@@ -50,6 +50,16 @@ async function pagination(p) {
   };
   await p.click('#rail-nav [data-view=library]');
   await p.waitForSelector('#mod-next:enabled');
+  // Any result row can scroll past the floating book. Keep its actions clear.
+  for (const width of [320,390,1440]) {
+    await p.setViewportSize({width,height:900});
+    await p.waitForFunction(()=>{
+      const book=document.querySelector('#orb-open').getBoundingClientRect();
+      const buttons=[...document.querySelectorAll('#resource-grid [data-quick-add]')];
+      return book.right<=innerWidth && buttons.length>0 &&
+        buttons.every(button=>button.getBoundingClientRect().right<=book.left);
+    });
+  }
   const controls=await p.locator('#discover-controls').elementHandle();
   const count=calls.length;
   for(const invalid of ['','0','6','1.2','1e0']){

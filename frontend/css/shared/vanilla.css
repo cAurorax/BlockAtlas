@@ -283,6 +283,8 @@
 #app .resource .badge-online {background:none!important;border:none!important;padding:0;color:var(--muted)!important;font-size:inherit}
 #app .resource p {grid-column:1/-1;margin:9px 0 12px;line-height:1.65;color:var(--ink-soft);font-size:var(--fs-sm);min-height:2.8em;max-height:4.95em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 #app .resource>div {grid-column:1/-1;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px}
+/* Keep the Mod card actions clear of the floating book as rows scroll past it. */
+#app #resource-grid .resource>div:has(>[data-quick-add]) {padding-inline-end:52px}
 #app .resource>div.shader-resource-tags {justify-content:flex-start;padding:0 0 10px;border:0}
 #app .resource>div>a {margin-right:auto;font-size:13px;color:var(--muted);white-space:nowrap}
 #app .resource>div>a:hover {color:var(--green-bright)}

@@ -93,8 +93,15 @@ with tempfile.TemporaryDirectory() as directory:
     post(alice, "library/import", 422, link="https://modrinth.com/mod/recipes/version/r2")
     assert cached()["recipes"] == "r1" and "config" not in cached()
 
+    for i, name in enumerate(("../bad.jar", r"..\bad.jar", "[Fabric] bad.exe")):
+        slug = f"invalid-{i}"
+        versions[slug] = [version(slug)]
+        versions[slug][0]["files"][0]["filename"] = name
+        post(alice, quick, 422, slug=slug)
+    versions["base"][1]["files"][0]["filename"] = "[Fabric] Base (1.20.1).jar"
     first = post(alice, quick, slug=old_base)
     assert first["pins"]["base"]["id"] == "b1"
+    assert first["pins"]["base"]["file"]["path"] == "mods/[Fabric] Base (1.20.1).jar"
     preset = post(alice, "pack/presets", name="旧版")
     published = post(alice, "posts", 201, content="发布旧版", attach_pack=True)
     post(bob, action, op="add", value="base")

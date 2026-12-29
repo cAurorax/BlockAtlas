@@ -24,7 +24,7 @@ from atlas.packs.service import preserve_releases as preserve_releases
 from .cache import ResourceCache
 
 SLUG_URL_RE = re.compile(r"(?:https://(?:www\.)?modrinth\.com/mod/)?([A-Za-z0-9_-]{1,80})/?")
-JAR_NAME_RE = re.compile(r"[\w.+() -]+\.jar")
+JAR_NAME_RE = re.compile(r"[\w.+()\[\] -]+\.jar")
 
 
 class ModProvider(ABC):

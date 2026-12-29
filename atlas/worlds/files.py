@@ -173,10 +173,18 @@ def digest(path):
 
 def replace_world(path, stage, previous):
     """Keep the previous world outside temporary cleanup until publication succeeds."""
-    path.rename(previous)
     try:
-        stage.rename(path)
-    except BaseException:
-        previous.rename(path)
-        raise
-    shutil.rmtree(previous)
+        path.rename(previous)
+        try:
+            stage.rename(path)
+        except BaseException:
+            previous.rename(path)
+            raise
+    except PermissionError as exc:
+        if previous.exists():
+            raise HTTPException(409, f"存档回滚受阻，原存档保留在 {previous.name}，请解除占用后检查") from exc
+        raise HTTPException(409, "存档被占用或没有写入权限，请退出世界、关闭占用程序并检查权限后重试") from exc
+    try:
+        shutil.rmtree(previous)
+    except PermissionError as exc:
+        raise HTTPException(409, f"世界已恢复，旧目录 {previous.name} 被占用，暂时无法清理，无需重复恢复") from exc

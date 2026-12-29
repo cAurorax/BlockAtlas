@@ -9,6 +9,7 @@ import tempfile
 import time
 import urllib.request
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -366,7 +367,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert {"friend_request", "dm", "invite", "comment", "trial"} <= kinds, kinds
     assert n2["counts"]["activity"] >= 2
 
-    ok(alice.post("/api/notifications/read-all"))
+    # Demo comments can include fractions of the second in which we mark them read.
+    stamp = datetime.now(timezone.utc).replace(microsecond=500000)
+    with db.connect() as c:
+        c.execute("UPDATE comments SET created_at=? WHERE post_id=?", (stamp.isoformat(), post_alice["id"]))
+    with patch("backend.auth.security.datetime") as clock:
+        clock.now.return_value = stamp.replace(microsecond=999999)
+        ok(alice.post("/api/notifications/read-all"))
     n3 = ok(alice.get("/api/notifications"))
     assert n3["counts"]["activity"] == 0
 

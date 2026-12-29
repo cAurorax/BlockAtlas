@@ -23,6 +23,30 @@ def verify(root):
         replace_world(live, root / "missing", previous)
     assert (live / "level.dat").read_bytes() == b"original" and not previous.exists()
 
+    stage = root / "new"
+    stage.mkdir()
+    rename = Path.rename
+    for locked in ({live}, {stage}, {stage, previous}):
+        def deny_locked(source, target):
+            if source in locked:
+                raise PermissionError("in use")
+            return rename(source, target)
+
+        with patch.object(Path, "rename", deny_locked), check.assertRaises(HTTPException) as error:
+            replace_world(live, stage, previous)
+        assert error.exception.status_code == 409 and "占用" in error.exception.detail
+        if previous in locked:
+            assert previous.name in error.exception.detail and not live.exists()
+            previous.rename(live)
+        assert (live / "level.dat").read_bytes() == b"original" and not previous.exists()
+
+    (stage / "level.dat").write_bytes(b"restored")
+    with patch("shutil.rmtree", side_effect=PermissionError), check.assertRaises(HTTPException) as error:
+        replace_world(live, stage, previous)
+    assert error.exception.status_code == 409 and "已恢复" in error.exception.detail
+    assert (live / "level.dat").read_bytes() == b"restored"
+    assert (previous / "level.dat").read_bytes() == b"original"
+
     uploads = root / "uploads"
     uploads.mkdir()
     db = Mock()

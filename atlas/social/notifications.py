@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import Depends
 
-from backend.auth.security import now
+from backend.auth.security import revision_time
 from backend.database.migrations import schema
 
 SCHEMA = """
@@ -176,7 +176,7 @@ def install(app, db, current):
 
     @app.post("/api/notifications/read-all")
     def mark_all_read(u=Depends(current)):
-        stamp = now()
+        stamp = revision_time()
         with db.connect() as c:
             c.execute(
                 "INSERT INTO notification_reads(uid, last_seen) VALUES(?,?) "
