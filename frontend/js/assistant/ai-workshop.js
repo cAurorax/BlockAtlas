@@ -5,7 +5,7 @@ import {usagePanel,bindUsage} from './assistant-usage.js';
 import {conversationMarkup,streamTurn,replyText,quoteLabel} from './bench-chat.js';
 import {item} from '../shared/items.js';
 import {createShell,control,svg} from './assistant-shell.js';
-import {pages,pageInfo,draftSelection,editDraft,capture,startPicking,resourceSelection} from './assistant-picker.js';
+import {pages,pageInfo,draftSelection,editDraft,capture,startPicking,resourceSelection,textSelection} from './assistant-picker.js';
 
 const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 const buttons=control('ai-new','new','新对话')+control('orb-history','history','历史会话')+
@@ -183,7 +183,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     }
     const viewingLog=modal.open&&modal.querySelector('#lv-log-wrap');
     $('#orb-page').textContent='当前页面 · '+(viewingLog?'运行日志':pages[name]||'方块工坊');
-    $('#orb-pick').title=viewingLog?'选择日志行':'左键拖动截图，右键引用元素文字，单击视频取帧';
+    $('#orb-pick').title=viewingLog?'选择日志行':'左键拖动截图，右键引用图文，单击视频取帧';
     const editor=modal.open&&modal.querySelector('#post-form');
     let cleared=false;
     for(const [key,edit] of edits){
@@ -205,6 +205,9 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     counter.textContent=input.value.length+' / 400';
   }
   function setReference(ref){
+    if(ref?.data.image && ref.data.text && imageUnsupported()){
+      ref={...textSelection(ref.data.text),notice:'当前模型不支持图片，仅引用文字'};
+    }
     cancelLogPick();
     reference=ref;
     if(hasLog())wiki.hidden=true;
@@ -216,8 +219,12 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       const pic=ref.data.image?ref.thumb:asset(ref.thumb);
       const thumb=pic?`<img class="orb-thumb" src="${pic}" alt="">`:item(ref.icon,21);
       const label=quoteLabel(ref.label);
+      const mixed=ref.data.image && ref.data.text;
+      const previewText=mixed || (ref.data.kind==='text' && (ref.data.text.length>16 || ref.data.text.includes('\n')));
       slot.innerHTML=`<div class="orb-chip${hasLog()?' orb-log':''}">${thumb}<div><b title="${esc(ref.label)}">${esc(label)}</b>
-        ${ref.data.kind==='text' && (ref.data.text.length>16 || ref.data.text.includes('\n'))?`<details><summary>查看引用全文 · ${[...ref.data.text].length} 字</summary><div class="orb-text-preview">${esc(ref.data.text)}</div></details>`:''}
+        ${ref.notice?`<small class="orb-image-size">${esc(ref.notice)}</small>`:''}
+        ${previewText?`<details><summary>查看引用全文 · ${[...ref.data.text].length} 字</summary><div class="orb-text-preview">${esc(ref.data.text)}</div></details>`:''}
+        ${mixed?'<button type="button" id="orb-text-only">只保留文字</button>':''}
         ${ref.summaryOnly?'<small>已附摘要与链接，正文加载后会一并发送</small>':ref.data.body?'<small>随问题发送引用、Modrinth 链接和页面介绍</small>':''}
         ${ref.sizeLabel?`<small class="orb-image-size">${esc(ref.sizeLabel)}</small>`:''}
         ${ref.pageShot?'<small>发送前请检查画面中的隐私信息</small>':''}
@@ -225,6 +232,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
         ${ref.data.image&&imageUnsupported()?'<button type="button" id="orb-visual" class="ghost">模型设置</button>':''}</div>
         ${hasLog()?'<button type="button" class="ghost" data-log-pick>换日志</button>':''}${control('orb-remove','close','移除引用')}</div>`;
       $('#orb-remove').onclick=()=>{setReference();showError();focus()};
+      if($('#orb-text-only'))$('#orb-text-only').onclick=()=>select(textSelection(ref.data.text));
       if($('#orb-visual'))$('#orb-visual').onclick=()=>settings($('#orb-visual'));
     }
     suggest();storeDraft();composer();
@@ -388,7 +396,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   }
   function select(ref){
     if(!current())return;
-    setReference(ref);hideTools();showError(ref?.data.image&&imageUnsupported()?imageWarning:'');focus();
+    setReference(ref);hideTools();showError(reference?.data.image&&imageUnsupported()?imageWarning:'');focus();
   }
   function pick(){
     hideTools();showError();
@@ -397,7 +405,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       root.classList.remove('is-picking');
       cancelPick=null;focus();
     };
-    cancelPick=startPicking({root,state,toast,onSelect:ref=>{finish();select(ref)},onCancel:finish});
+    cancelPick=startPicking({root,state,toast,imageUnsupported,onSelect:ref=>{finish();select(ref)},onCancel:finish});
   }
   function toolMenu(){
     if(!tools.hidden)return hideTools();
@@ -512,6 +520,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     const typed=input.value;
     const question=nextBatch?'换一批，保留之前的要求':typed.trim()||(reference?.excerpt?'请解释选中的日志行，并说明是否需要处理。':
       hasLog()?'请诊断这份启动日志，说明原因并给出排查建议。':
+      reference?.data.image && reference.data.text?'请结合图片和引用的文字，解释这部分内容。':
       reference?.data.image?'请分析这张图片，看看里面可能用到了哪些 Mod。':
       reference?.data.kind==='text'?'请解释选中的文字。':'');
     if(!question)return focus();

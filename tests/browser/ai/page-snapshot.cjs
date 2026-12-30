@@ -178,8 +178,75 @@ const {launchBrowser} = require('../runtime.cjs');
     await page.press('#adjust textarea','Enter');
     assert.ok((await sent).ok());
     assert.deepEqual(requests[1].context.reference,{kind:'text',text:'检查版本\n当前版本 1.20.1'});
+    await page.waitForSelector('#orb-chat[aria-busy=false]',{state:'attached'});
+    await page.locator('#picker-probe').evaluate(async panel=>{
+      const c=document.createElement('canvas');
+      c.width=96;c.height=72;
+      const ctx=c.getContext('2d');
+      ctx.fillStyle='#ff00ff';ctx.fillRect(0,0,c.width,c.height);
+      panel.innerHTML='<img alt=""><p>林地里的方块</p><div data-private>隐藏说明<img></div>';
+      const photo=panel.querySelector('img');
+      photo.src=c.toDataURL();
+      await photo.decode();
+    });
+    const pickPhoto=async parent=>{
+      await page.click('#orb-pick');
+      const photo=page.locator('#picker-probe > img');
+      await photo.hover();
+      if(parent)await page.keyboard.press('ArrowUp');
+      await photo.click({button:'right'});
+      await page.waitForSelector('.orb-crop[open]');
+      assert.equal(await page.innerText('.orb-crop-foot small'),'96 × 72');
+      await page.click('.orb-crop [data-ok]');
+      await page.waitForSelector('#orb-reference img');
+    };
+    await pickPhoto(false);
+    assert.equal(await page.locator('#orb-text-only').count(),0);
+    const preview=await page.getAttribute('#orb-reference img','src');
+    assert.match(preview,/^data:image\/jpeg/);
+    await pickPhoto(true);
+    await page.click('#orb-text-only');
+    assert.equal(await page.locator('#orb-reference img.orb-thumb').count(),0);
+    assert.equal(await page.innerText('#orb-reference b'),'「林地里的方块」');
+    await pickPhoto(true);
+    await page.click('#orb-reference summary');
+    assert.equal(await page.innerText('.orb-text-preview'),'林地里的方块');
+    assert.equal(requests.length,2);
+    await page.fill('#adjust textarea','结合图文解释');
+    const mixed=page.waitForResponse(r=>r.url().endsWith('/api/pack/chat-stream'));
+    await page.press('#adjust textarea','Enter');
+    assert.ok((await mixed).ok());
+    assert.deepEqual(requests[2].context.reference,{
+      kind:'image',image:preview,text:'林地里的方块',use_vision:true,
+    });
+    await page.waitForSelector('#orb-chat[aria-busy=false]',{state:'attached'});
+    assert.equal(await page.innerText('#bc-error'),'');
+    // A multi-image panel uses the visible layout, with private areas masked.
+    await page.locator('#picker-probe').evaluate(async panel=>{
+      const photo=panel.querySelector('img'), second=photo.cloneNode();
+      panel.replaceChildren(photo,second);
+      panel.style.cssText+=';display:flex;gap:8px;width:200px;height:72px;background:#fff';
+      const mask=document.createElement('div');
+      mask.setAttribute('data-private','');
+      mask.style.cssText='position:absolute;inset:0;background:#00ff00;pointer-events:none';
+      panel.append(mask);
+      await second.decode();
+    });
+    await page.click('#orb-pick');
+    const left=page.locator('#picker-probe img').first();
+    await left.hover();
+    await page.keyboard.press('ArrowUp');
+    await left.click({button:'right'});
+    await page.waitForSelector('.orb-crop canvas');
+    const pixels=await page.locator('.orb-crop canvas').evaluate(c=>{
+      const ctx=c.getContext('2d');
+      return [40,160].map(x=>Array.from(ctx.getImageData(x,30,1,1).data.slice(0,3)));
+    });
+    assert.deepEqual(pixels,[[255,0,255],[255,0,255]]);
+    await page.click('.orb-crop [data-cancel]');
+    assert.equal(requests.length,3);
     assert.deepEqual(errors, []);
-    console.log('PASS viewport, reverse rectangle, right-click text, parent/child selection, privacy and explicit submission');
+    console.log('PASS viewport, rectangle, text, photo, mixed references, text-only option and privacy');
   } finally {
     await browser.close();
   }

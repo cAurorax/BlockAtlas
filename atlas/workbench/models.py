@@ -50,6 +50,7 @@ class SelectedText(Input):
 class Frame(Input):
     kind: Literal["frame", "image"]
     image: str = Field(min_length=16, max_length=2_500_000, repr=False)
+    text: str = Field(default="", max_length=3000, repr=False)
     second: float = Field(default=0, ge=0, le=86400)
     cropped: bool = False
     # Accepted from older clients only. The saved model capability is authoritative.
@@ -104,6 +105,11 @@ class Context(Input):
     online: bool = True
     next_batch: Literal["mod", "shader"] | None = None
     wiki: bool = False
+
+    @property
+    def quotes_text(self) -> bool:
+        ref = self.reference
+        return isinstance(ref, SelectedText) or (isinstance(ref, Frame) and bool(ref.text))
 
 
 class Import(BaseModel):

@@ -13,9 +13,8 @@ export function canQuote(el) {
     (!el.checkVisibility || el.checkVisibility({opacityProperty:true, visibilityProperty:true}));
 }
 
-export function elementText(el) {
-  if (!canQuote(el)) return '';
-  const parts = [];
+export function elementContent(el) {
+  const parts = [], media = [];
   let length = 0, words = 0;
   function append(text) {
     if (!text) return;
@@ -33,22 +32,33 @@ export function elementText(el) {
     if (style.display === 'none' || style.visibility !== 'visible' || style.opacity === '0' ||
         style.contentVisibility === 'hidden') return;
     if (node.matches('br')) return append('\n');
+    // Read the pixels, not the alt text or filename, for actual media.
+    // Keep small decorative icons out of otherwise textual references.
+    if (node.matches('img,video,canvas,svg') || style.backgroundImage.includes('url(')) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width && rect.height && rect.bottom>0 && rect.right>0 &&
+          rect.left<innerWidth && rect.top<innerHeight) {
+        media.push({node, size:Math.max(rect.width,rect.height)});
+      }
+      if (node.matches('img,video,canvas,svg')) return;
+    }
     const block = !style.display.startsWith('inline') && style.display !== 'contents';
     if (block) append('\n');
-    const start = words;
+    const start = words, previousMedia = media.length;
     for (const child of node.childNodes) {
       if (length > 12000) throw Error('内容过长，请按 ↓ 缩小选区。');
       visit(child);
     }
     // Icon-only controls have no rendered text. Use their accessible name.
-    if (words === start) {
+    if (words === start && previousMedia === media.length) {
       append(node.getAttribute('aria-label') || node.getAttribute('alt') || node.getAttribute('title'));
     }
     if (block) append('\n');
     else if (node.matches(control)) append(' ');
   }
   visit(el);
-  return parts.join('').split('\n').map(line => line.trim().replace(/\s+/g,' ')).filter(Boolean).join('\n');
+  const text = parts.join('').split('\n').map(line => line.trim().replace(/\s+/g,' ')).filter(Boolean).join('\n');
+  return {text, media:media.filter(item=>!text || item.size>=32).map(item=>item.node)};
 }
 
 // Prefer a whole control to a glyph inside it. Stay within the current view.
