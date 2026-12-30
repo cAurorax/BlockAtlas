@@ -501,14 +501,6 @@
   margin: 7px 0 12px;
 }
 
-.launch-auto-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
 .launch-reason-chips {
   display: flex;
   gap: 6px;

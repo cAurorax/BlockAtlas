@@ -100,12 +100,20 @@ async function launchSettings(p) {
   const saved = check => p.waitForResponse(r => r.url().endsWith('/launch/settings') && r.ok() &&
     r.request().method()==='PUT' && check(r.request().postDataJSON()));
   await p.click('[data-memory-mode=auto]');
+  assert.equal(await p.locator('#lv-memory-body button,#lv-memory-range').count(),0);
+  const suggested = parseInt(await p.innerText('#lv-ram-mb'),10);
   assert.equal(await p.locator('#lv-autosave,#lv-advanced,#lv-jump-log').count(),0);
   assert.match(await p.locator('#lv-memory-body .horse-bar').evaluate(el=>getComputedStyle(el).backgroundImage),/jump_bar_background\.png/);
   await p.click('[data-adv-tab=jvm]');
   await p.fill('#lv-jvm-input','-Dkeep=123');
   const stage = await p.waitForSelector('#lv-beacon-stage',{state:'attached'});
+  await p.click('[data-memory-mode=manual]');
+  assert.equal(await p.inputValue('#lv-memory-number'),String(suggested));
+  await p.press('#lv-memory-range','Home');
   await p.click('[data-memory-adopt]');
+  assert.equal(await p.inputValue('#lv-memory-number'),String(suggested));
+  await p.click('[data-memory-mode=auto]');
+  assert.equal(await p.locator('#lv-memory-body button,#lv-memory-range').count(),0);
   assert(await stage.evaluate(el=>el.isConnected));
   assert.equal(await p.inputValue('#lv-jvm-input'),'-Dkeep=123');
   await p.fill('#lv-jvm-input','');
