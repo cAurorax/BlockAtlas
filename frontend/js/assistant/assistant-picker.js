@@ -1,6 +1,7 @@
 // A right click only quotes text. Only explicit image gestures produce pixels.
 import {pageSnapshot} from './page-snapshot.js';
-import {canvasImage, encodeUpload} from './assistant-image.js';
+import {canvasImage} from './assistant-image.js';
+import {reviewCapture} from './capture-review.js';
 import {canQuote, createSpotlight, elementText, keyboardElements, textTarget} from './element-picker.js';
 
 import {startTextDrag} from './assistant-text.js';
@@ -101,15 +102,20 @@ export function resourceSelection(el,state,quote=''){
     icon:shader?'shaders':'mod',thumb:(el.querySelector('.mp-hero img')||el.querySelector('img:not(.mc-item)'))?.getAttribute('src')};
 }
 
-function attachment(original,second,video){
+async function attachment(canvas,signal,{second,pageShot,region}={}){
+  const result=await reviewCapture(canvas,{signal,pageShot,region});
+  if(!result)return null;
+  const {image,sizeLabel,cropped}=result;
   const frame=second!==undefined;
-  const label=frame?clock(second)+' · 原始帧':'图片';
-  const {image,sizeLabel}=encodeUpload(original);
   const data={kind:frame?'frame':'image',image};
   if(frame)data.second=Math.round(second*1000)/1000;
-  return {label,data,original,video,thumb:image,sizeLabel,icon:frame?'video':'shot'};
+  if(cropped)data.cropped=true;
+  const title=pageShot?'网页截图':frame?clock(second):'图片';
+  const label=title+(cropped?' · 选区':frame?' · 原始帧':'');
+  return {label,data,pageShot,thumb:image,sizeLabel,icon:frame?'video':'shot'};
 }
-export async function capture(source){
+
+export async function capture(source,signal){
   if(source instanceof HTMLVideoElement){
     source.pause();
     if(source.readyState<2||source.seeking){
@@ -126,72 +132,17 @@ export async function capture(source){
         ready();
       });
     }
-    return attachment(canvasImage(source,source.videoWidth,source.videoHeight),source.currentTime,source);
+    return attachment(canvasImage(source,source.videoWidth,source.videoHeight),signal,{second:source.currentTime});
   }
   if(source instanceof HTMLImageElement){
     await source.decode();
-    return attachment(canvasImage(source,source.naturalWidth,source.naturalHeight));
+    return attachment(canvasImage(source,source.naturalWidth,source.naturalHeight),signal);
   }
   if(!source||!/^image\/(png|jpeg|webp)$/.test(source.type)||source.size>32*1024*1024)
     throw Error('请选择 32 MB 内的 JPG、PNG 或 WebP 图片。');
   const bitmap=await createImageBitmap(source);
-  try{return attachment(canvasImage(bitmap,bitmap.width,bitmap.height))}
+  try{return attachment(canvasImage(bitmap,bitmap.width,bitmap.height),signal)}
   finally{bitmap.close()}
-}
-
-export function cropSelection(ref,onSave){
-  const dialog=document.createElement('dialog');
-  dialog.className='orb-crop';
-  dialog.setAttribute('aria-label','裁剪引用画面');
-  dialog.innerHTML=`<header><strong>选取画面</strong><button type="button" aria-label="取消裁剪" class="ghost">×</button></header>
-    <div class="orb-image"><img alt="原始画面" draggable="false"><i hidden></i></div>
-    <div class="orb-crop-foot"><button type="button" class="ghost" data-full>使用整帧</button>
-    <small role="status">拖动框选需要的部分</small><button type="button" data-ok>确定</button></div>`;
-  const img=dialog.querySelector('img'),mark=dialog.querySelector('i'),note=dialog.querySelector('small');
-  const src=ref.original;
-  img.src=src.toDataURL('image/jpeg',.94);
-  let box=ref.box, anchor;
-  const draw=()=>{
-    mark.hidden=!box;
-    if(!box){note.textContent='拖动框选需要的部分';return}
-    const [x,y,r,b]=box;
-    Object.assign(mark.style,{left:x*100+'%',top:y*100+'%',width:(r-x)*100+'%',height:(b-y)*100+'%'});
-    note.textContent=`${Math.round((r-x)*src.width)} × ${Math.round((b-y)*src.height)}`;
-  };
-  const clamp=x=>Math.min(1,Math.max(0,x));
-  const point=e=>{
-    const rect=img.getBoundingClientRect();
-    return [clamp((e.clientX-rect.x)/rect.width),clamp((e.clientY-rect.y)/rect.height)];
-  };
-  img.onpointerdown=e=>{anchor=point(e);img.setPointerCapture(e.pointerId);e.preventDefault()};
-  img.onpointermove=e=>{
-    if(!anchor)return;
-    const [x,y]=anchor,[r,b]=point(e);
-    box=[Math.min(x,r),Math.min(y,b),Math.max(x,r),Math.max(y,b)];
-    draw();
-  };
-  img.onpointerup=img.onpointercancel=()=>{anchor=null};
-  dialog.querySelector('header button').onclick=()=>dialog.close();
-  dialog.querySelector('[data-full]').onclick=()=>{box=null;draw()};
-  dialog.querySelector('[data-ok]').onclick=()=>{
-    try{
-      const canvas=box?canvasImage(src,src.width,src.height,box):src;
-      const next=attachment(canvas,ref.data.second,ref.video);
-      if(ref.pageShot){
-        next.pageShot=true;
-        next.region=ref.region;
-        next.label=box||ref.region?'网页截图 · 选区':'网页截图';
-      }
-      else if(box){next.label=next.label.replace('原始帧','选区').replace('图片','图片选区')}
-      if(box||ref.region)next.data.cropped=true;
-      onSave({...next,original:src,box});
-      dialog.close();
-    }catch(err){note.textContent=err.message}
-  };
-  dialog.onclose=()=>dialog.remove();
-  document.body.append(dialog);
-  dialog.showModal();
-  draw();
 }
 
 const modTitle='.mp-hero h1';
@@ -259,8 +210,8 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
     bar.hidden=true;
     document.body.classList.remove('orb-picking');
   };
-  let cancelled=false;
-  const cancel=()=>{cancelled=true;close();onCancel()};
+  const review=new AbortController();
+  const cancel=()=>{review.abort();close();onCancel()};
   function quoteElement(el){
     if(!el?.isConnected || !host.contains(el)){
       hint.textContent='这里没有可引用的文字，请换一个元素';
@@ -281,13 +232,8 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
     close();
     try{
       let ref;
-      if(shot){
-        const canvas=await shot;
-        const image=region?canvasImage(canvas,canvas.width,canvas.height,region):canvas;
-        ref={...attachment(image),pageShot:true,region:!!region,label:region?'网页截图 · 选区':'网页截图'};
-        if(region)ref.data.cropped=true;
-      }
-      else if(el.matches('.vt-stage,video'))ref=await capture(el.matches('video')?el:el.querySelector('video'));
+      if(shot)ref=await attachment(await shot,review.signal,{pageShot:true,region});
+      else if(el.matches('.vt-stage,video'))ref=await capture(el.matches('video')?el:el.querySelector('video'),review.signal);
       else if(el.matches(modTitle))ref=resourceSelection(el.closest('.mp-page'),state);
       else if(el.matches(postText))ref=textSelection(quote??el.innerText);
       else if(quote || el.matches(paragraphs)){
@@ -295,7 +241,7 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
         if(!text)throw Error('请选择介绍里的文字。');
         ref=resourceSelection(el.closest('.mp-page,.resource'),state,text);
       }
-      else if(el.matches('img'))ref=await capture(el);
+      else if(el.matches('img'))ref=await capture(el,review.signal);
       else if(el.matches('#post-content'))ref=draftSelection();
       else if(el.matches(postTitle)){
         const postId=el.closest('.journal-card').dataset.postId;
@@ -304,9 +250,9 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
         ref={label:'动态 · '+(post.title||post.content).slice(0,24),icon:'mine',
           data:{kind:'post',title:(post.title||'').slice(0,80),text:post.content.slice(0,3000),tags:post.tags.slice(0,5)}};
       }else ref=resourceSelection(el,state);
-      if(!cancelled)onSelect(ref);
+      if(!review.signal.aborted){if(ref)onSelect(ref);else onCancel()}
     }catch(err){
-      if(cancelled)return;
+      if(review.signal.aborted)return;
       toast(shot?'网页截图失败，请重试或手动粘贴截图。':
         err.name==='SecurityError'?'该媒体不允许读取画面。':err.message);
       onCancel();
@@ -343,7 +289,7 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
     drag.rect={left:Math.min(x,drag.x),top:Math.min(y,drag.y),width,height};
     target=null;
     spotlight(null,drag.rect);
-    hint.textContent=Math.round(width)+' × '+Math.round(height)+' · 松开截图';
+    hint.textContent=Math.round(width)+' × '+Math.round(height)+' · 松开调整选区';
   };
   window.addEventListener('pointerdown',e=>{
     if(bar.contains(e.target))return;

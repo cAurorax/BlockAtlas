@@ -151,7 +151,8 @@ async function test(p) {
   await p.setInputFiles('#orb-file', showcase);
   await expectText('#bc-error','请选择');
   await p.setInputFiles('#orb-file', 'frontend/images/mod-preview/jei-recipe-gui.png');
-  await p.waitForSelector('#orb-crop');
+  await p.click('.orb-crop [data-ok]');
+  await p.waitForSelector('#orb-remove');
   await click('#orb-remove');
   assert.ok(!await p.isVisible('#orb-reference'));
   assert.deepEqual(errors, []);

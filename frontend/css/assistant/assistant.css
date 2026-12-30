@@ -186,10 +186,9 @@ body.rail-open #assistant-root {display:none!important}
 #assistant-window :is(.orb-chip,.orb-wiki-chip)>div {min-width:0}
 #assistant-window :is(.orb-chip,.orb-wiki-chip) b {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 #assistant-window .orb-chip img.orb-thumb {width:auto;max-width:85px;height:32px;object-fit:contain;border-radius:2px}
-#assistant-window .orb-chip:has(#orb-crop) img.orb-thumb {height:46px}
+#assistant-window .orb-chip:has(.orb-image-size) img.orb-thumb {height:46px}
 #assistant-window .orb-image-size {display:block;font-size:11px;color:var(--ink-soft);overflow-wrap:anywhere}
 #assistant-window :is(.orb-chip,.orb-wiki-chip) button {padding:1px;min-height:0;background:none;border:0}
-#assistant-window .orb-chip #orb-crop {color:var(--green-bright);font-size:12px}
 #assistant-window .orb-chip details {font-size:12px;color:var(--ink-soft)}
 #assistant-window .orb-chip summary {cursor:pointer;color:var(--green-bright)}
 #assistant-window .orb-chip .orb-text-preview {max-height:min(16vh,120px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
@@ -306,14 +305,45 @@ body.orb-picking #content .mp-desc::selection {background:#4a772c;color:white}
 #assistant-window #orb-log-state button {color:var(--green-bright);font-size:12px;flex-shrink:0}
 #assistant-window #orb-log-state {font-size:12px;display:flex;align-items:center;gap:5px;justify-content:space-between}
 dialog.orb-crop {
-  width:fit-content;max-width:96vw;max-height:95dvh;padding:12px;background:var(--surface-1);
-  color:var(--ink);border:1px solid var(--line);border-radius:7px;box-shadow:var(--shadow-lg);
+  position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;
+  padding:0;border:0;border-radius:0;box-shadow:none;overflow:hidden;background:#101419;
+  touch-action:none;overscroll-behavior:contain;user-select:none;animation:none;
 }
-.orb-crop::backdrop {background:#000a}
-.orb-crop header,.orb-crop-foot {display:flex;justify-content:space-between;align-items:center;gap:10px}
-.orb-image {width:fit-content;max-width:100%;position:relative;overflow:hidden;margin:10px auto}
-.orb-image img {display:block;max-width:min(88vw,1080px);max-height:67dvh;touch-action:none;cursor:crosshair;user-select:none}
-.orb-image i {pointer-events:none;position:absolute;outline:2px solid var(--green-bright);box-shadow:0 0 0 200vmax #0008}
+dialog.orb-crop[open] {display:grid;place-items:center;animation:none}
+.orb-crop::backdrop {background:#101419;backdrop-filter:none}
+.orb-crop .orb-image {position:relative;cursor:crosshair;touch-action:none}
+.orb-crop canvas {display:block;max-width:94vw;max-height:81dvh;pointer-events:none}
+.orb-page-shot .orb-image,.orb-page-shot canvas {width:100%;height:100%;max-width:none;max-height:none}
+.orb-region {
+  position:absolute;outline:2px solid var(--green-bright);outline-offset:-2px;
+  box-shadow:0 0 0 150vmax rgb(7 13 23 / 54%);
+}
+.orb-region i {position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%)}
+.orb-region i::after {
+  content:'';width:8px;height:8px;border-radius:2px;background:var(--green-bright);
+  box-shadow:0 0 0 1px #183224,0 1px 3px #0005;
+}
+.orb-region :is([data-grip=n],[data-grip=s]) {width:100%;height:14px;left:50%;cursor:ns-resize}
+.orb-region :is([data-grip=w],[data-grip=e]) {width:14px;height:100%;top:50%;cursor:ew-resize}
+.orb-region :is([data-grip=nw],[data-grip=se],[data-grip=sw],[data-grip=ne]) {width:18px;height:18px;z-index:1;cursor:nwse-resize}
+.orb-region :is([data-grip=ne],[data-grip=sw]) {cursor:nesw-resize}
+.orb-region [data-grip*=n] {top:0}
+.orb-region [data-grip*=s] {top:100%}
+.orb-region [data-grip*=e] {left:100%}
+.orb-region [data-grip*=w] {left:0}
+.orb-crop-foot {
+  position:fixed;z-index:2;display:flex;gap:3px;align-items:center;padding:5px;
+  background:#20262d;color:#f3f6f8;border:1px solid #ffffff30;border-radius:8px;
+  box-shadow:0 3px 14px #0006;max-width:calc(100vw - 16px);
+}
+.orb-crop-foot small {font:500 13px/1.4 system-ui;font-variant-numeric:tabular-nums;padding:0 10px 0 7px;border-right:1px solid #ffffff35}
+.orb-crop .orb-crop-foot button {
+  width:34px;height:32px;padding:0;border:0;background:none;box-shadow:none;color:#d4dbe2;
+}
+.orb-crop .orb-crop-foot button:hover {background:#ffffff19;filter:none}
+.orb-crop .orb-crop-foot [data-cancel] {color:#ff8883}
+.orb-crop .orb-crop-foot [data-ok] {color:#a8ed85;background:#a8ed8515}
+.orb-crop .orb-crop-foot svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #app .benches {grid-template-columns:minmax(0,1fr)}
 @media(min-width:950px){
   #app .pack-inventory #pack-components {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}

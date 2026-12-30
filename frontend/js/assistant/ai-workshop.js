@@ -5,7 +5,7 @@ import {usagePanel,bindUsage} from './assistant-usage.js';
 import {conversationMarkup,streamTurn,replyText,quoteLabel} from './bench-chat.js';
 import {item} from '../shared/items.js';
 import {createShell,control,svg} from './assistant-shell.js';
-import {pages,pageInfo,draftSelection,editDraft,capture,cropSelection,startPicking,resourceSelection} from './assistant-picker.js';
+import {pages,pageInfo,draftSelection,editDraft,capture,startPicking,resourceSelection} from './assistant-picker.js';
 
 const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 const buttons=control('ai-new','new','新对话')+control('orb-history','history','历史会话')+
@@ -213,7 +213,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     slot.hidden=!ref;
     slot.replaceChildren();
     if(ref){
-      const pic=ref.original?ref.thumb:asset(ref.thumb);
+      const pic=ref.data.image?ref.thumb:asset(ref.thumb);
       const thumb=pic?`<img class="orb-thumb" src="${pic}" alt="">`:item(ref.icon,21);
       const label=quoteLabel(ref.label);
       slot.innerHTML=`<div class="orb-chip${hasLog()?' orb-log':''}">${thumb}<div><b title="${esc(ref.label)}">${esc(label)}</b>
@@ -222,14 +222,10 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
         ${ref.sizeLabel?`<small class="orb-image-size">${esc(ref.sizeLabel)}</small>`:''}
         ${ref.pageShot?'<small>发送前请检查画面中的隐私信息</small>':''}
         ${hasLog()?`<small>${ref.excerpt?'仅附所选行，发送前脱敏':ref.lines+' 行 · 发送时仅附脱敏摘要'}</small>`:''}
-        ${ref.original?`<button type="button" id="orb-crop" class="ghost">裁剪</button>
-        ${imageUnsupported()?'<button type="button" id="orb-visual" class="ghost">模型设置</button>':''}`:''}</div>
+        ${ref.data.image&&imageUnsupported()?'<button type="button" id="orb-visual" class="ghost">模型设置</button>':''}</div>
         ${hasLog()?'<button type="button" class="ghost" data-log-pick>换日志</button>':''}${control('orb-remove','close','移除引用')}</div>`;
       $('#orb-remove').onclick=()=>{setReference();showError();focus()};
-      if(ref.original){
-        $('#orb-crop').onclick=()=>cropSelection(ref,setReference);
-        if($('#orb-visual'))$('#orb-visual').onclick=()=>settings($('#orb-visual'));
-      }
+      if($('#orb-visual'))$('#orb-visual').onclick=()=>settings($('#orb-visual'));
     }
     suggest();storeDraft();composer();
   }
@@ -247,7 +243,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
         data.body=resourceSelection(pageEl,{modSlug:data.slug},data.quote).data.body;
       }
     }
-    if(reference?.original){
+    if(reference?.data.image){
       if(imageUnsupported())throw Error(imageWarning);
       data.use_vision=true;
     }
@@ -321,7 +317,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     for(const [turn,edit] of edits)if(!ids.has(edit.thread))edits.delete(turn);
     if(active!==list[0].id||confirmTargets?.some(id=>!ids.has(id)))resetHistory();
     if(selectedThreads)for(const id of selectedThreads)if(!ids.has(id))selectedThreads.delete(id);
-    if(visionChanged&&reference?.original)setReference(reference);
+    if(visionChanged&&reference?.data.image)setReference(reference);
     if(active!==list[0].id){
       active=list[0].id;
       // The first thread can finish loading after the player starts typing.
@@ -386,13 +382,13 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       onUpdate(kind,next){
         if(!current())return;
         config[kind]=next;
-        if(reference?.original)setReference(reference);
-        status();showError(reference?.original&&imageUnsupported()?imageWarning:'');
+        if(reference?.data.image)setReference(reference);
+        status();showError(reference?.data.image&&imageUnsupported()?imageWarning:'');
       }});
   }
   function select(ref){
     if(!current())return;
-    setReference(ref);hideTools();showError(ref?.original&&imageUnsupported()?imageWarning:'');focus();
+    setReference(ref);hideTools();showError(ref?.data.image&&imageUnsupported()?imageWarning:'');focus();
   }
   function pick(){
     hideTools();showError();
@@ -516,7 +512,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     const typed=input.value;
     const question=nextBatch?'换一批，保留之前的要求':typed.trim()||(reference?.excerpt?'请解释选中的日志行，并说明是否需要处理。':
       hasLog()?'请诊断这份启动日志，说明原因并给出排查建议。':
-      reference?.original?'请分析这张图片，看看里面可能用到了哪些 Mod。':
+      reference?.data.image?'请分析这张图片，看看里面可能用到了哪些 Mod。':
       reference?.data.kind==='text'?'请解释选中的文字。':'');
     if(!question)return focus();
     let ctx;
@@ -597,11 +593,11 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     const file=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));
     if(!file||busy)return;
     e.preventDefault();e.stopPropagation();
-    capture(file).then(select).catch(report);
+    capture(file,signal).then(ref=>{if(ref)select(ref)}).catch(report);
   };
   $('#orb-file').onchange=e=>{
     const file=e.target.files[0];e.target.value='';
-    if(file)capture(file).then(select).catch(report);
+    if(file)capture(file,signal).then(ref=>{if(ref)select(ref)}).catch(report);
   };
   $('#orb-tools').onclick=toolMenu;
   $('#orb-back').onclick=()=>{
@@ -800,5 +796,5 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     focus();
   }
   return {pageChanged,compose,open(){shell.show()},
-    destroy(){workspaceSize.disconnect();cancelPick?.();shell.destroy();document.querySelector('.orb-crop')?.close();drafts.clear();edits.clear()}};
+    destroy(){workspaceSize.disconnect();cancelPick?.();shell.destroy();drafts.clear();edits.clear()}};
 }

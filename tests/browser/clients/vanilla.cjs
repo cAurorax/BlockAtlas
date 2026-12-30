@@ -262,7 +262,8 @@ async function navigation(p) {
   const upload=p.waitForEvent('filechooser');
   await p.click('#orb-context-tools [data-upload]');
   await (await upload).setFiles(path.resolve(__dirname,'../../../frontend/images/mod-preview/jei-recipe-gui.png'));
-  await p.waitForSelector('#orb-crop');
+  await p.click('.orb-crop [data-ok]');
+  await p.waitForSelector('#orb-remove');
   assert.equal(await p.inputValue("#adjust textarea"),"等设置好再发");
   await p.click('#orb-remove');
   await p.click('#orb-hide');

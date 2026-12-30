@@ -41,7 +41,8 @@ async function retries(p,send){
 
   const attach=async()=>{
     await p.setInputFiles('#orb-file',path.resolve(__dirname,'../../../frontend/images/mod-preview/jei-recipe-gui.png'));
-    await p.waitForSelector('#orb-crop');
+    await p.click('.orb-crop [data-ok]');
+    await p.waitForSelector('#orb-remove');
   };
   await attach();
   const photo=await fail('分析图片',()=>input.fill('这是另一个问题'));

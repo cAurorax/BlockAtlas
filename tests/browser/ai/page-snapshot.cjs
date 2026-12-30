@@ -30,7 +30,9 @@ const {launchBrowser} = require('../runtime.cjs');
         await page.keyboard.press('Shift+Tab');
         await page.keyboard.press('Enter');
       }
-      await page.waitForSelector('#orb-crop');
+      await page.click('.orb-crop [data-ok]');
+      await page.waitForSelector('#orb-remove');
+      assert.equal(await page.locator('#orb-crop').count(),0);
       assert.match(await page.innerText('#orb-reference'), /网页截图/);
       assert.equal(await page.locator('.orb-highlight').count(), 0);
       assert.equal(requests.length, 0);
@@ -53,8 +55,17 @@ const {launchBrowser} = require('../runtime.cjs');
       require('node:fs').writeFileSync(require('node:path').join(process.env.ATLAS_UI_EVIDENCE,'web-shot.jpg'),
         Buffer.from(first.split(',')[1],'base64'));
     }
-    await page.click('#orb-crop');
-    await page.click('.orb-crop [data-ok]');
+    await page.fill('#adjust textarea','保留草稿');
+    for(const close of ['cancel','Escape']){
+      await page.click('#orb-pick');
+      await page.click(brand);
+      await page.waitForSelector('.orb-crop[open]');
+      if(close==='cancel')await page.click('.orb-crop [data-cancel]');
+      else await page.keyboard.press('Escape');
+      await page.waitForSelector('#assistant-window');
+      assert.equal(await page.inputValue('#adjust textarea'),'保留草稿');
+      assert.equal(await page.getAttribute('#orb-reference img','src'),first);
+    }
     await page.click('#orb-remove');
     // A colored marker below the fold lets us check scroll offset and private fields.
     await page.evaluate(() => {
@@ -70,8 +81,8 @@ const {launchBrowser} = require('../runtime.cjs');
     const [, , red, green, blue] = await sample(scrolled, rect.x+55, rect.y+30);
     assert.ok(red > 220 && green < 30 && blue > 220, 'Scrolled viewport should omit the password field');
     await page.click('#orb-remove');
-    // Start on a field and drag backwards. The attachment itself must contain
-    // only the chosen rectangle, even if "use full frame" is clicked later.
+    // Start on a field and drag backwards. Adjust the frozen crop before
+    // confirming. Mutations behind the dialog must not affect the upload.
     await page.click('#orb-pick');
     await page.mouse.move(rect.x+130,rect.y+60);
     await page.mouse.down();
@@ -80,10 +91,33 @@ const {launchBrowser} = require('../runtime.cjs');
     assert.equal(region.width,120);
     assert.equal(region.height,50);
     await page.mouse.up();
-    await page.waitForSelector('#orb-crop');
+    await page.waitForSelector('.orb-crop[open]');
+    assert.equal(await page.locator('#orb-remove').count(),0);
+    assert.equal(await page.locator('.orb-region [data-grip]').count(),8);
+    const move=async (selector,dx,dy)=>{
+      const box=await page.locator(selector).boundingBox();
+      const x=box.x+box.width/2,y=box.y+box.height/2;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+dx,y+dy,{steps:6});
+      await page.mouse.up();
+    };
+    const size=()=>page.innerText('.orb-crop-foot small');
+    assert.equal(await size(),'120 × 50');
+    await move('[data-grip=e]',10,0);
+    assert.equal(await size(),'130 × 50');
+    await move('[data-grip=nw]',10,10);
+    assert.equal(await size(),'120 × 40');
+    const before=await page.locator('.orb-region').boundingBox();
+    await move('.orb-region',5,-5);
+    const after=await page.locator('.orb-region').boundingBox();
+    assert.ok(Math.abs(after.x-before.x-5)<1 && Math.abs(after.y-before.y+5)<1);
+    await page.locator('#test-region').evaluate(el=>el.style.background='black');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#orb-remove');
     const cropped=await page.getAttribute('#orb-reference img','src');
     const [w,h,r,g,b]=await sample(cropped,680,420);
-    assert.deepEqual([w,h],[120,50]);
+    assert.deepEqual([w,h],[120,40]);
     assert.ok(r>220 && g<30 && b>220);
     assert.equal(await page.locator('.orb-spotlight').count(),0);
     assert.equal(requests.length,0);
