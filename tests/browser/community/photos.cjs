@@ -37,6 +37,22 @@ async function verify(page) {
   const id = await uploadAlbum(page);
   await page.reload();
   const card = page.locator(`[data-post-id="${id}"]`);
+  // The collapsed cover is a single DOM image. Select the whole post to
+  // attach both photos and its caption without the author's avatar.
+  await page.click('#orb-open');
+  await page.click('#orb-pick');
+  const cover=card.locator('[data-photo]');
+  await cover.hover();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  assert.ok(await card.evaluate(el=>el.classList.contains('orb-highlight')));
+  await cover.click({button:'right'});
+  await page.waitForSelector('.orb-gallery [data-attach]:enabled');
+  assert.equal(await page.locator('.orb-gallery-item').count(),2);
+  await page.click('.orb-gallery summary');
+  assert.equal(await page.innerText('.orb-gallery details div'),'图片边界测试');
+  await page.click('.orb-gallery [data-cancel]');
+  await page.click('#orb-hide');
   await card.locator('[data-photo]').click();
   const stage = page.locator('#lb-stage');
   const img = page.locator('#lb-img');

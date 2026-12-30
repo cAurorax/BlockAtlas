@@ -107,7 +107,7 @@ export function reviewCapture(canvas, {region, pageShot, signal}) {
     try {
       const cropped = !isFull();
       const image = cropped ? canvasImage(canvas,canvas.width,canvas.height,box) : canvas;
-      result = {...encodeUpload(image),cropped};
+      result = {...encodeUpload(image),cropped,box};
       dialog.close();
     } catch (err) {
       note.textContent = err.message;

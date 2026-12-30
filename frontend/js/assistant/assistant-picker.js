@@ -2,6 +2,7 @@
 import {pageSnapshot} from './page-snapshot.js';
 import {canvasImage} from './assistant-image.js';
 import {reviewCapture} from './capture-review.js';
+import {imageReference, maxImages, reviewImages} from './image-attachments.js';
 import {canQuote, createSpotlight, elementContent, keyboardElements, textTarget} from './element-picker.js';
 
 import {startTextDrag} from './assistant-text.js';
@@ -115,9 +116,9 @@ async function attachment(canvas,signal,{second,pageShot,region}={}){
   return {label,data,pageShot,thumb:image,sizeLabel,icon:frame?'video':'shot'};
 }
 
-export async function capture(source,signal){
+async function sourceCanvas(source){
   if(source instanceof HTMLCanvasElement)
-    return attachment(canvasImage(source,source.width,source.height),signal);
+    return canvasImage(source,source.width,source.height);
   if(source instanceof HTMLVideoElement){
     source.pause();
     if(source.readyState<2||source.seeking){
@@ -134,27 +135,43 @@ export async function capture(source,signal){
         ready();
       });
     }
-    return attachment(canvasImage(source,source.videoWidth,source.videoHeight),signal,{second:source.currentTime});
+    return canvasImage(source,source.videoWidth,source.videoHeight);
   }
   if(source instanceof HTMLImageElement){
     await source.decode();
-    return attachment(canvasImage(source,source.naturalWidth,source.naturalHeight),signal);
+    return canvasImage(source,source.naturalWidth,source.naturalHeight);
+  }
+  if(source instanceof Element){
+    // CSS and SVG artwork has no native image bitmap. Isolate just this node.
+    const rect=source.getBoundingClientRect(),w=document.documentElement.clientWidth,h=innerHeight;
+    const box=[Math.max(0,rect.left/w),Math.max(0,rect.top/h),Math.min(1,rect.right/w),Math.min(1,rect.bottom/h)];
+    const canvas=await pageSnapshot(source);
+    return canvasImage(canvas,canvas.width,canvas.height,box);
   }
   if(!source||!/^image\/(png|jpeg|webp)$/.test(source.type)||source.size>32*1024*1024)
     throw Error('请选择 32 MB 内的 JPG、PNG 或 WebP 图片。');
   const bitmap=await createImageBitmap(source);
-  try{return attachment(canvasImage(bitmap,bitmap.width,bitmap.height),signal)}
+  try{return canvasImage(bitmap,bitmap.width,bitmap.height)}
   finally{bitmap.close()}
 }
 
-// Single images keep their native detail. For graphics drawn with CSS/SVG
-// or several pictures, show only the selected element in the review window.
-async function captureElement(el,media,signal){
-  if(media.length===1 && media[0].matches('img,canvas,video'))return capture(media[0],signal);
-  const rect=el.getBoundingClientRect(),w=document.documentElement.clientWidth,h=innerHeight;
-  const box=[Math.max(0,rect.left/w),Math.max(0,rect.top/h),Math.min(1,rect.right/w),Math.min(1,rect.bottom/h)];
-  const canvas=await pageSnapshot(el);
-  return attachment(canvasImage(canvas,canvas.width,canvas.height,box),signal);
+async function capture(source,signal){
+  const canvas=await sourceCanvas(source);
+  return attachment(canvas,signal,{second:source instanceof HTMLVideoElement?source.currentTime:undefined});
+}
+
+export async function captureImages(sources,signal,text='',limit=maxImages){
+  if(sources.length===1){
+    const ref=await capture(sources[0],signal);
+    if(ref && text){
+      ref.data.text=text;
+      ref.label+=' · 引用 '+[...text].length+' 字';
+    }
+    return ref;
+  }
+  const items=await reviewImages(sources,sourceCanvas,signal,text,limit);
+  if(!items)return null;
+  return items.length?imageReference(items,text):textSelection(text);
 }
 
 const modTitle='.mp-hero h1';
@@ -163,6 +180,31 @@ const postText='.journal-card .post-excerpt,.journal-card .journal-copy > p';
 const textAreas=[postText,'.mp-prose[data-ready],.mp-desc,.resource[data-kind="mod"] > p'].join(',');
 const paragraphs=[postText,'.mp-prose[data-ready] :is(p,li,h1,h2,h3,h4,h5,h6,pre,summary,tr,blockquote),.mp-desc,.resource[data-kind="mod"] > p'].join(',');
 const selectors=[paragraphs,modTitle,postTitle,'#post-content,.vt-stage,#previews video,#previews img,.resource,.packrow,.journal-card video,.journal-card img[data-photo]'].join(',');
+
+// The feed only mounts the first photo of an album. Expand the +N cover
+// when the player selects the photo group or the whole post, never a lone img.
+function postAlbum(el,state){
+  if(!el.matches('.journal-card,.post-thumb'))return;
+  const card=el.closest('.journal-card');
+  const cover=card?.querySelector('img[data-photo]');
+  if(!cover || !canQuote(cover))return;
+  const post=state.posts.find(item=>String(item.id)===card.dataset.postId);
+  const photos=post?.media;
+  if(!photos?.length || photos.some(item=>item.kind!=='image') || photos[0].url!==cover.dataset.photo)return;
+  const displayed=[...card.querySelectorAll('img[data-photo]')];
+  if(displayed.some(img=>!canQuote(img)))return;
+  return {
+    text:el===card?[post.title,post.content].filter(Boolean).join('\n'):'',
+    media:photos.map(({url})=>{
+      const existing=displayed.find(img=>img.dataset.photo===url);
+      if(existing)return existing;
+      const image=new Image();
+      image.src=url;
+      return image;
+    }),
+  };
+}
+
 export function startPicking({root,state,onSelect,onCancel,toast,imageUnsupported}){
   const log=$('#modal[open] #lv-log-wrap');
   if(log)return pickLogLines(log,{onSelect,onCancel,toast});
@@ -231,7 +273,7 @@ export function startPicking({root,state,onSelect,onCancel,toast,imageUnsupporte
     }
     let textRef,media;
     try{
-      const content=elementContent(el);
+      const content=postAlbum(el,state)||elementContent(el);
       media=content.media;
       if(content.text)textRef=textSelection(content.text);
     }catch(err){hint.textContent=err.message;return}
@@ -242,17 +284,17 @@ export function startPicking({root,state,onSelect,onCancel,toast,imageUnsupporte
       onSelect(textRef);
       return;
     }
+    if(media.length>maxImages){
+      hint.textContent=`选中了 ${media.length} 张图片，每次最多 ${maxImages} 张，请缩小选区`;
+      return;
+    }
     // Read geometry before leaving picking mode changes the page layout.
-    const pending=captureElement(el,media,review.signal);
+    const pending=captureImages(media.length?media:[el],review.signal,textRef?.data.text);
     close();
     try{
       const ref=await pending;
       if(review.signal.aborted)return;
       if(!ref)return onCancel();
-      if(textRef){
-        ref.data.text=textRef.data.text;
-        ref.label+=' · 引用 '+[...ref.data.text].length+' 字';
-      }
       onSelect(ref);
     }catch(err){
       if(review.signal.aborted)return;

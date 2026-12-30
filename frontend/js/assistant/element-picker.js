@@ -36,8 +36,8 @@ export function elementContent(el) {
     // Keep small decorative icons out of otherwise textual references.
     if (node.matches('img,video,canvas,svg') || style.backgroundImage.includes('url(')) {
       const rect = node.getBoundingClientRect();
-      if (rect.width && rect.height && rect.bottom>0 && rect.right>0 &&
-          rect.left<innerWidth && rect.top<innerHeight) {
+      const inView=rect.bottom>0 && rect.right>0 && rect.left<innerWidth && rect.top<innerHeight;
+      if (rect.width && rect.height && (inView || node.matches('img,canvas'))) {
         media.push({node, size:Math.max(rect.width,rect.height)});
       }
       if (node.matches('img,video,canvas,svg')) return;

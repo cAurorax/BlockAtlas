@@ -193,6 +193,50 @@ body.rail-open #assistant-root {display:none!important}
 #assistant-window .orb-chip summary {cursor:pointer;color:var(--green-bright)}
 #assistant-window .orb-chip #orb-text-only {color:var(--green-bright);font-size:12px;text-decoration:underline}
 #assistant-window .orb-chip .orb-text-preview {max-height:min(16vh,120px);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#assistant-window .orb-chip:has(.orb-strip) {width:100%}
+#assistant-window .orb-chip:has(.orb-strip)>div {flex:1}
+#assistant-window .orb-strip {display:flex;gap:6px;padding:5px 0;overflow-x:auto;scrollbar-width:thin}
+#assistant-window .orb-strip span {position:relative;flex:0 0 54px}
+#assistant-window .orb-strip img {display:block;width:54px;height:54px;object-fit:contain;background:#141a20;border-radius:4px}
+#assistant-window .orb-strip button,.orb-gallery-item button[data-delete] {
+  position:absolute;right:2px;top:2px;display:grid;place-items:center;width:21px;height:21px;
+  background:#101418db;color:#fff;min-height:0;padding:0;border:none;border-radius:50%;font:18px/1 system-ui;box-shadow:none;
+}
+#assistant-window .orb-strip button:hover,.orb-gallery-item button[data-delete]:hover {background:#ae3f3b}
+dialog.orb-gallery {
+  width:min(600px,94vw);max-height:90dvh;box-sizing:border-box;padding:0;overflow:hidden;
+  background:var(--surface-1);color:var(--ink);border:1px solid var(--line-strong);border-radius:10px;
+}
+dialog.orb-gallery[open] {display:flex;flex-direction:column}
+.orb-gallery header,.orb-gallery footer {display:flex;align-items:center;gap:10px;padding:14px 18px}
+.orb-gallery header {justify-content:space-between;border-bottom:1px solid var(--line)}
+.orb-gallery header span,.orb-gallery footer small {color:var(--ink-soft);font-size:13px}
+.orb-gallery footer {border-top:1px solid var(--line)}
+.orb-gallery footer small {margin-right:auto}
+.orb-gallery footer button {white-space:nowrap;flex:none}
+.orb-gallery-body {padding:16px 18px;overflow:auto;overscroll-behavior:contain}
+.orb-gallery details {margin-bottom:12px;font-size:14px;line-height:1.6}
+.orb-gallery summary {cursor:pointer;color:var(--green-bright)}
+.orb-gallery details div {white-space:pre-wrap;overflow-wrap:anywhere;max-height:18dvh;overflow:auto}
+.orb-gallery-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.orb-gallery-item {position:relative}
+.orb-gallery-item button[data-crop] {
+  display:block;width:100%;aspect-ratio:4/3;padding:0;overflow:hidden;border-radius:6px;
+  border:1px solid var(--line-strong);background:#101419;box-shadow:none;position:relative;
+}
+.orb-gallery-item button[data-crop]:is(:hover,:focus-visible) {border-color:var(--green-bright);transform:none}
+.orb-gallery-item img {display:block;width:100%;height:100%;object-fit:contain}
+.orb-gallery-item span,.orb-gallery-item b {
+  position:absolute;left:6px;top:6px;border-radius:4px;background:#0b1017d9;
+  padding:3px 7px;font:600 12px/1.4 system-ui;color:white;
+}
+.orb-gallery-item b {inset:auto 6px 6px auto;color:#bded91}
+.orb-gallery-item button[data-delete] {top:6px;right:6px;width:26px;height:26px}
+@media(max-width:500px){
+  .orb-gallery-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .orb-gallery footer {flex-wrap:wrap;justify-content:flex-end}
+  .orb-gallery footer small {flex-basis:100%}
+}
 /* Fixed tracks keep the target under the pointer throughout a click. */
 #assistant-window #orb-context-tools {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:38px;
