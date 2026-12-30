@@ -5,7 +5,8 @@ import {usagePanel,bindUsage} from './assistant-usage.js';
 import {conversationMarkup,streamTurn,replyText,quoteLabel} from './bench-chat.js';
 import {item} from '../shared/items.js';
 import {createShell,control,svg} from './assistant-shell.js';
-import {pages,pageInfo,draftSelection,editDraft,capture,startPicking,resourceSelection,textSelection} from './assistant-picker.js';
+import {pages,pageInfo,draftSelection,editDraft,captureImages,startPicking,resourceSelection,textSelection} from './assistant-picker.js';
+import {imageReference,maxImages} from './image-attachments.js';
 
 const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 const buttons=control('ai-new','new','新对话')+control('orb-history','history','历史会话')+
@@ -29,7 +30,7 @@ const body=`${usagePanel}<div class="orb-workspace">
         <small class="bc-length" hidden></small><button type="button" id="orb-stop" class="ghost" hidden aria-label="停止回答" title="停止回答"></button><button type="submit" class="small">发送</button>
       </div>
     </form>
-    <input id="orb-file" type="file" hidden accept="image/png,image/jpeg,image/webp">
+    <input id="orb-file" type="file" multiple hidden accept="image/png,image/jpeg,image/webp">
     <input id="orb-log-file" type="file" hidden accept=".log,.txt,text/plain">
   </section>
   <aside id="orb-threads" aria-label="历史会话" hidden>
@@ -86,6 +87,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   $('#orb-tools').setAttribute('aria-controls','orb-context-tools');
   const logState=$('#orb-log-state'),logFile=$('#orb-log-file');
   const hasLog=()=>reference?.data.kind==='log';
+  const visual=ref=>!!(ref?.data.image || ref?.data.images);
   const wiki=$('#orb-wiki');
   $('#orb-wiki-remove').onclick=()=>{retry.clear();wiki.hidden=true;storeDraft();composer();focus()};
   const page=()=>pageInfo(state);
@@ -205,7 +207,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     counter.textContent=input.value.length+' / 400';
   }
   function setReference(ref){
-    if(ref?.data.image && ref.data.text && imageUnsupported()){
+    if(visual(ref) && ref.data.text && imageUnsupported()){
       ref={...textSelection(ref.data.text),notice:'当前模型不支持图片，仅引用文字'};
     }
     cancelLogPick();
@@ -217,11 +219,13 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     slot.replaceChildren();
     if(ref){
       const pic=ref.data.image?ref.thumb:asset(ref.thumb);
-      const thumb=pic?`<img class="orb-thumb" src="${pic}" alt="">`:item(ref.icon,21);
+      const images=ref.data.images;
+      const thumb=images?'':pic?`<img class="orb-thumb" src="${pic}" alt="">`:item(ref.icon,21);
       const label=quoteLabel(ref.label);
-      const mixed=ref.data.image && ref.data.text;
+      const mixed=visual(ref) && ref.data.text;
       const previewText=mixed || (ref.data.kind==='text' && (ref.data.text.length>16 || ref.data.text.includes('\n')));
       slot.innerHTML=`<div class="orb-chip${hasLog()?' orb-log':''}">${thumb}<div><b title="${esc(ref.label)}">${esc(label)}</b>
+        ${images?`<div class="orb-strip">${images.map(({image},index)=>`<span><img src="${image}" alt="图片 ${index+1}"><button type="button" data-remove-image="${index}" aria-label="移除第 ${index+1} 张图片">×</button></span>`).join('')}</div>`:''}
         ${ref.notice?`<small class="orb-image-size">${esc(ref.notice)}</small>`:''}
         ${previewText?`<details><summary>查看引用全文 · ${[...ref.data.text].length} 字</summary><div class="orb-text-preview">${esc(ref.data.text)}</div></details>`:''}
         ${mixed?'<button type="button" id="orb-text-only">只保留文字</button>':''}
@@ -229,9 +233,12 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
         ${ref.sizeLabel?`<small class="orb-image-size">${esc(ref.sizeLabel)}</small>`:''}
         ${ref.pageShot?'<small>发送前请检查画面中的隐私信息</small>':''}
         ${hasLog()?`<small>${ref.excerpt?'仅附所选行，发送前脱敏':ref.lines+' 行 · 发送时仅附脱敏摘要'}</small>`:''}
-        ${ref.data.image&&imageUnsupported()?'<button type="button" id="orb-visual" class="ghost">模型设置</button>':''}</div>
+        ${visual(ref)&&imageUnsupported()?'<button type="button" id="orb-visual" class="ghost">模型设置</button>':''}</div>
         ${hasLog()?'<button type="button" class="ghost" data-log-pick>换日志</button>':''}${control('orb-remove','close','移除引用')}</div>`;
       $('#orb-remove').onclick=()=>{setReference();showError();focus()};
+      slot.querySelectorAll('[data-remove-image]').forEach(button=>{
+        button.onclick=()=>select(imageReference(images.filter((_,i)=>i!==Number(button.dataset.removeImage)),ref.data.text));
+      });
       if($('#orb-text-only'))$('#orb-text-only').onclick=()=>select(textSelection(ref.data.text));
       if($('#orb-visual'))$('#orb-visual').onclick=()=>settings($('#orb-visual'));
     }
@@ -251,7 +258,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
         data.body=resourceSelection(pageEl,{modSlug:data.slug},data.quote).data.body;
       }
     }
-    if(reference?.data.image){
+    if(visual(reference)){
       if(imageUnsupported())throw Error(imageWarning);
       data.use_vision=true;
     }
@@ -325,7 +332,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     for(const [turn,edit] of edits)if(!ids.has(edit.thread))edits.delete(turn);
     if(active!==list[0].id||confirmTargets?.some(id=>!ids.has(id)))resetHistory();
     if(selectedThreads)for(const id of selectedThreads)if(!ids.has(id))selectedThreads.delete(id);
-    if(visionChanged&&reference?.data.image)setReference(reference);
+    if(visionChanged&&visual(reference))setReference(reference);
     if(active!==list[0].id){
       active=list[0].id;
       // The first thread can finish loading after the player starts typing.
@@ -390,13 +397,13 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       onUpdate(kind,next){
         if(!current())return;
         config[kind]=next;
-        if(reference?.data.image)setReference(reference);
-        status();showError(reference?.data.image&&imageUnsupported()?imageWarning:'');
+        if(visual(reference))setReference(reference);
+        status();showError(visual(reference)&&imageUnsupported()?imageWarning:'');
       }});
   }
   function select(ref){
     if(!current())return;
-    setReference(ref);hideTools();showError(reference?.data.image&&imageUnsupported()?imageWarning:'');focus();
+    setReference(ref);hideTools();showError(visual(reference)&&imageUnsupported()?imageWarning:'');focus();
   }
   function pick(){
     hideTools();showError();
@@ -520,7 +527,8 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     const typed=input.value;
     const question=nextBatch?'换一批，保留之前的要求':typed.trim()||(reference?.excerpt?'请解释选中的日志行，并说明是否需要处理。':
       hasLog()?'请诊断这份启动日志，说明原因并给出排查建议。':
-      reference?.data.image && reference.data.text?'请结合图片和引用的文字，解释这部分内容。':
+      visual(reference) && reference.data.text?'请结合图片和引用的文字，解释这部分内容。':
+      reference?.data.images?'请按顺序分析这些图片，比较它们的异同。':
       reference?.data.image?'请分析这张图片，看看里面可能用到了哪些 Mod。':
       reference?.data.kind==='text'?'请解释选中的文字。':'');
     if(!question)return focus();
@@ -598,15 +606,31 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
   input.onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();form.requestSubmit()}
   };
+  async function attachFiles(files){
+    if(!files.length || busy)return;
+    const previous=reference,thread=active;
+    const prior=previous?.data;
+    const existing=prior?.images || (prior?.kind==='image'?[prior]:[]);
+    const text=(prior?.kind==='text'||existing.length)?prior.text:'';
+    const limit=maxImages-existing.length;
+    if(!limit)return showError(`每次最多附 ${maxImages} 张图片，请先移除部分图片。`);
+    if(files.length>maxImages)return showError(`每次最多选择 ${maxImages} 张图片，请减少后重试。`);
+    try{
+      const ref=await captureImages(files,signal,text,limit);
+      if(!ref || active!==thread || previous!==reference || !current())return;
+      if(!existing.length)return select(ref);
+      if(visual(ref))select(imageReference([...existing,...(ref.data.images || [ref.data])],text));
+    }catch(err){report(err)}
+  }
   input.onpaste=e=>{
-    const file=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));
-    if(!file||busy)return;
+    const files=[...e.clipboardData.files].filter(f=>f.type.startsWith('image/'));
+    if(!files.length||busy)return;
     e.preventDefault();e.stopPropagation();
-    capture(file,signal).then(ref=>{if(ref)select(ref)}).catch(report);
+    attachFiles(files);
   };
   $('#orb-file').onchange=e=>{
-    const file=e.target.files[0];e.target.value='';
-    if(file)capture(file,signal).then(ref=>{if(ref)select(ref)}).catch(report);
+    const files=[...e.target.files];e.target.value='';
+    attachFiles(files);
   };
   $('#orb-tools').onclick=toolMenu;
   $('#orb-back').onclick=()=>{

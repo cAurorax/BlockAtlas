@@ -66,7 +66,7 @@ export function bindQuoteMenu({signal, compose, toast}) {
     if (event.defaultPrevented || menu?.contains(target) || document.querySelector('#assistant-root.is-picking')) return;
     close();
     // Keep native handling for credentials, complex editors and media controls.
-    if (!(target instanceof Element) || target.closest(protectedFields+',select,[contenteditable],.orb-crop')) return;
+    if (!(target instanceof Element) || target.closest(protectedFields+',select,[contenteditable],.orb-crop,.orb-gallery')) return;
     const selection = selectionAt(target);
     if (!selection || (!selection.text && target.closest('a[href],img,video,audio,.vt-player'))) return;
     event.preventDefault();

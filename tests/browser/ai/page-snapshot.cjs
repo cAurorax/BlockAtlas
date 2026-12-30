@@ -221,32 +221,89 @@ const {launchBrowser} = require('../runtime.cjs');
     });
     await page.waitForSelector('#orb-chat[aria-busy=false]',{state:'attached'});
     assert.equal(await page.innerText('#bc-error'),'');
-    // A multi-image panel uses the visible layout, with private areas masked.
+    // Each attachment has its own crop and deletion state. Private children
+    // never enter the gallery, and only confirmed bytes reach chat.
     await page.locator('#picker-probe').evaluate(async panel=>{
-      const photo=panel.querySelector('img'), second=photo.cloneNode();
-      panel.replaceChildren(photo,second);
-      panel.style.cssText+=';display:flex;gap:8px;width:200px;height:72px;background:#fff';
-      const mask=document.createElement('div');
-      mask.setAttribute('data-private','');
-      mask.style.cssText='position:absolute;inset:0;background:#00ff00;pointer-events:none';
-      panel.append(mask);
-      await second.decode();
+      panel.replaceChildren();
+      panel.style.cssText+=';display:flex;gap:8px;background:white';
+      for(const color of ['red','lime','blue','magenta','black']){
+        const canvas=document.createElement('canvas');
+        canvas.width=160;canvas.height=120;
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle=color;ctx.fillRect(0,0,160,120);
+        const img=new Image();
+        img.src=canvas.toDataURL();
+        if(color==='black')img.setAttribute('data-private','');
+        panel.append(img);
+        await img.decode();
+      }
+      panel.append('对比建筑');
     });
     await page.click('#orb-pick');
     const left=page.locator('#picker-probe img').first();
     await left.hover();
+    await page.waitForSelector('#picker-probe img.orb-highlight');
     await page.keyboard.press('ArrowUp');
     await left.click({button:'right'});
-    await page.waitForSelector('.orb-crop canvas');
-    const pixels=await page.locator('.orb-crop canvas').evaluate(c=>{
-      const ctx=c.getContext('2d');
-      return [40,160].map(x=>Array.from(ctx.getImageData(x,30,1,1).data.slice(0,3)));
-    });
-    assert.deepEqual(pixels,[[255,0,255],[255,0,255]]);
+    const tiles=page.locator('.orb-gallery-item');
+    const attach=page.locator('.orb-gallery [data-attach]:enabled');
+    await attach.waitFor();
+    assert.equal(await tiles.count(),4);
+    const previews=()=>tiles.locator('img').evaluateAll(imgs=>imgs.map(i=>i.src));
+    const originals=await previews();
+    await tiles.nth(1).locator('[data-delete]').click();
+    assert.deepEqual(await previews(),[originals[0],originals[2],originals[3]]);
+    const crop=async (index,dx,dy)=>{
+      await tiles.nth(index).locator('[data-crop]').click();
+      await page.waitForSelector('.orb-crop[open]');
+      await move('[data-grip=se]',dx,dy);
+      const expected=await size();
+      await page.click('.orb-crop [data-ok]');
+      await page.waitForSelector('.orb-crop',{state:'detached'});
+      return expected;
+    };
+    assert.equal(await crop(0,-40,-20),'120 × 100');
+    assert.equal(await crop(2,-20,-40),'140 × 80');
+    await tiles.first().locator('[data-crop]').click();
+    assert.equal(await size(),'120 × 100');
+    await page.click('.orb-crop [data-full]');
     await page.click('.orb-crop [data-cancel]');
+    await page.waitForSelector('.orb-crop',{state:'detached'});
+    const final=await previews();
+    assert.notEqual(final[0],originals[0]);
+    assert.equal(final[1],originals[2]);
+    assert.notEqual(final[2],originals[3]);
+    await attach.click();
+    await page.waitForSelector('.orb-strip');
+    await page.locator('[data-remove-image]').nth(1).click();
+    assert.equal(await page.locator('.orb-strip img').count(),2);
     assert.equal(requests.length,3);
+    await page.fill('#adjust textarea','对比两张图片');
+    const batch=page.waitForResponse(r=>r.url().endsWith('/api/pack/chat-stream'));
+    await page.press('#adjust textarea','Enter');
+    assert.ok((await batch).ok());
+    const group=requests[3].context.reference;
+    assert.equal(group.kind,'images');
+    assert.equal(group.text,'对比建筑');
+    assert.deepEqual(group.images.map(({cropped})=>cropped),[true,true]);
+    assert.ok(group.images.length===2 && group.images[0].image===final[0] && group.images[1].image===final[2]);
+    await page.waitForSelector('#orb-chat[aria-busy=false]',{state:'attached'});
+    assert.equal(await page.innerText('#bc-error'),'');
+    const local=originals.slice(0,2).map((src,i)=>({
+      name:i+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(src.split(',')[1],'base64'),
+    }));
+    await page.setInputFiles('#orb-file',local);
+    await attach.waitFor();
+    assert.equal(await tiles.count(),2);
+    await attach.click();
+    await page.waitForSelector('.orb-strip');
+    await page.setInputFiles('#orb-file',local[0]);
+    await page.click('.orb-crop [data-ok]');
+    await page.locator('.orb-strip img').nth(2).waitFor();
+    await page.click('#orb-remove');
+    assert.equal(requests.length,4);
     assert.deepEqual(errors, []);
-    console.log('PASS viewport, rectangle, text, photo, mixed references, text-only option and privacy');
+    console.log('PASS screenshots, single and multiple attachments, independent crops, deletion, ordered payload, uploads and privacy');
   } finally {
     await browser.close();
   }
