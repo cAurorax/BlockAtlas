@@ -522,11 +522,8 @@ export async function launchView({ api, toast, userId = 0 }) {
     if (!memoryBody) return;
     memoryBody.querySelectorAll("[data-memory-adopt]").forEach((button) => {
       button.onclick = () => {
-        const wasManual = draft.memory_mode === "manual";
-        draft.memory_mode = "manual";
         draft.memory_mb = boot.recommendation?.suggested_mb || 4096;
-        if (wasManual) syncMemoryInputs();
-        else syncMemoryBody();
+        syncMemoryInputs();
         saveSoon();
       };
     });

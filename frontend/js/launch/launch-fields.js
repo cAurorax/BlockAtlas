@@ -55,10 +55,7 @@ export function memoryBodyMarkup(data, recommendation, limits) {
         <span class="sync-pill ${tierTone}" id="lv-ram-tier">${esc(tierText)}</span>
       </div>
       ${gauge(suggested)}${ticks}
-      <div class="launch-auto-foot">
-        <div class="launch-reason-chips">${chips || `<span class="launch-chip-mini">已按 ${esc(recommendation.mod_count ?? 0)} 个 Mod 动态分配</span>`}</div>
-        <button type="button" class="small ghost" data-memory-adopt>切到手动滑条</button>
-      </div>`;
+      <div class="launch-reason-chips">${chips || `<span class="launch-chip-mini">已按 ${esc(recommendation.mod_count ?? 0)} 个 Mod 动态分配</span>`}</div>`;
   }
   const mb = Number(data.memory_mb || suggested);
   const [tierText, tierTone] = memoryTier(mb);
