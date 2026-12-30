@@ -235,7 +235,7 @@ body.orb-picking #content .mp-prose[data-ready] *::selection,
 body.orb-picking #content .mp-desc::selection {background:#4a772c;color:white}
 #assistant-root .orb-spotlight {
   position:fixed;pointer-events:none;border-radius:3px;
-  outline:2px solid #2684ff;outline-offset:-1px;
+  outline:2px solid var(--green-bright);outline-offset:-1px;
   box-shadow:0 0 0 150vmax rgb(7 13 23 / 48%);
 }
 
