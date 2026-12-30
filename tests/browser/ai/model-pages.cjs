@@ -139,6 +139,24 @@ if(dir)require('node:fs').mkdirSync(dir,{recursive:true});
  // A disabled image capability must stop the request before upload.
  let sent=0;
  await page.route('**/api/pack/chat-stream',route=>{sent++;return route.abort()});
+ await page.click('#orb-pick');
+ await page.evaluate(()=>{
+   const panel=document.createElement('div');
+   panel.id='mixed-card';
+   panel.style.cssText='position:fixed;left:20px;top:150px;z-index:200;padding:12px';
+   panel.innerHTML='<canvas width="60" height="40"></canvas><p>测试图文引用</p>';
+   document.querySelector('#content').append(panel);
+ });
+ const caption=page.locator('#mixed-card p');
+ await caption.hover();
+ await page.waitForSelector('#mixed-card p.orb-highlight');
+ await page.keyboard.press('ArrowUp');
+ await caption.click({button:'right'});
+ await page.locator('#orb-reference').filter({hasText:'仅引用文字'}).waitFor();
+ assert.equal(await page.innerText('#orb-reference b'),'「测试图文引用」');
+ assert.equal(await page.locator('.orb-crop,#orb-reference .orb-thumb').count(),0);
+ await page.click('#orb-remove');
+ await page.locator('#mixed-card').evaluate(el=>el.remove());
  await page.setInputFiles('#orb-file',require('node:path').resolve(__dirname,'../../../frontend/images/mod-preview/jei-recipe-gui.png'));
  await page.click('.orb-crop [data-ok]');
  await page.waitForSelector('#orb-remove');

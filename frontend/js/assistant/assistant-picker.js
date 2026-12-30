@@ -1,8 +1,8 @@
-// A right click only quotes text. Only explicit image gestures produce pixels.
+// Right-click references containing media require a local preview before attaching.
 import {pageSnapshot} from './page-snapshot.js';
 import {canvasImage} from './assistant-image.js';
 import {reviewCapture} from './capture-review.js';
-import {canQuote, createSpotlight, elementText, keyboardElements, textTarget} from './element-picker.js';
+import {canQuote, createSpotlight, elementContent, keyboardElements, textTarget} from './element-picker.js';
 
 import {startTextDrag} from './assistant-text.js';
 import {pickLogLines} from '../launch/launch-log.js';
@@ -116,6 +116,8 @@ async function attachment(canvas,signal,{second,pageShot,region}={}){
 }
 
 export async function capture(source,signal){
+  if(source instanceof HTMLCanvasElement)
+    return attachment(canvasImage(source,source.width,source.height),signal);
   if(source instanceof HTMLVideoElement){
     source.pause();
     if(source.readyState<2||source.seeking){
@@ -145,13 +147,23 @@ export async function capture(source,signal){
   finally{bitmap.close()}
 }
 
+// Single images keep their native detail. For graphics drawn with CSS/SVG
+// or several pictures, show only the selected element in the review window.
+async function captureElement(el,media,signal){
+  if(media.length===1 && media[0].matches('img,canvas,video'))return capture(media[0],signal);
+  const rect=el.getBoundingClientRect(),w=document.documentElement.clientWidth,h=innerHeight;
+  const box=[Math.max(0,rect.left/w),Math.max(0,rect.top/h),Math.min(1,rect.right/w),Math.min(1,rect.bottom/h)];
+  const canvas=await pageSnapshot(el);
+  return attachment(canvasImage(canvas,canvas.width,canvas.height,box),signal);
+}
+
 const modTitle='.mp-hero h1';
 const postTitle='.journal-card h3.post-text';
 const postText='.journal-card .post-excerpt,.journal-card .journal-copy > p';
 const textAreas=[postText,'.mp-prose[data-ready],.mp-desc,.resource[data-kind="mod"] > p'].join(',');
 const paragraphs=[postText,'.mp-prose[data-ready] :is(p,li,h1,h2,h3,h4,h5,h6,pre,summary,tr,blockquote),.mp-desc,.resource[data-kind="mod"] > p'].join(',');
 const selectors=[paragraphs,modTitle,postTitle,'#post-content,.vt-stage,#previews video,#previews img,.resource,.packrow,.journal-card video,.journal-card img[data-photo]'].join(',');
-export function startPicking({root,state,onSelect,onCancel,toast}){
+export function startPicking({root,state,onSelect,onCancel,toast,imageUnsupported}){
   const log=$('#modal[open] #lv-log-wrap');
   if(log)return pickLogLines(log,{onSelect,onCancel,toast});
   const host=root.closest('dialog[open]')||document.fullscreenElement||$('#app');
@@ -162,7 +174,7 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
   const spotlight=createSpotlight(bar,abort.signal);
   let target,hovered,drag,releaseTimer,point;
   const levels=[];
-  const instructions=host.id==='app'?'左键拖动截图 · 右键引用文字 · ↑↓ 调整范围':'右键引用文字 · ↑↓ 调整范围';
+  const instructions=host.id==='app'?'左键拖动截图 · 右键引用图文 · ↑↓ 调整范围':'右键引用图文 · ↑↓ 调整范围';
   const hint=bar.querySelector('span');
   const resetDrag=()=>{
     clearTimeout(releaseTimer);
@@ -212,18 +224,44 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
   };
   const review=new AbortController();
   const cancel=()=>{review.abort();close();onCancel()};
-  function quoteElement(el){
-    if(!el?.isConnected || !host.contains(el)){
-      hint.textContent='这里没有可引用的文字，请换一个元素';
+  async function quoteElement(el,textOnly=false){
+    if(!el?.isConnected || !host.contains(el) || !canQuote(el)){
+      hint.textContent='这里没有可引用的内容，请换一个元素';
       return;
     }
+    let textRef,media;
     try{
-      const text=elementText(el);
-      if(!text){hint.textContent='这里没有可引用的文字，请换一个元素';return}
-      const ref=textSelection(text);
+      const content=elementContent(el);
+      media=content.media;
+      if(content.text)textRef=textSelection(content.text);
+    }catch(err){hint.textContent=err.message;return}
+    if(textOnly && !textRef){hint.textContent='这里没有文字，右键可以引用画面';return}
+    if(textRef && (textOnly || !media.length || imageUnsupported())){
       close();
+      if(!textOnly && media.length)textRef.notice='当前模型不支持图片，仅引用文字';
+      onSelect(textRef);
+      return;
+    }
+    // Read geometry before leaving picking mode changes the page layout.
+    const pending=captureElement(el,media,review.signal);
+    close();
+    try{
+      const ref=await pending;
+      if(review.signal.aborted)return;
+      if(!ref)return onCancel();
+      if(textRef){
+        ref.data.text=textRef.data.text;
+        ref.label+=' · 引用 '+[...ref.data.text].length+' 字';
+      }
       onSelect(ref);
-    }catch(err){hint.textContent=err.message}
+    }catch(err){
+      if(review.signal.aborted)return;
+      if(textRef)onSelect({...textRef,notice:'无法读取画面，仅引用文字'});
+      else{
+        toast(err.name==='SecurityError'?'该媒体不允许读取画面。':'无法读取选中画面，请尝试拖动截图。');
+        onCancel();
+      }
+    }
   }
   async function pick(el,quote=null,region=null){
     if(!el?.isConnected)return;
@@ -356,7 +394,7 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
     if(e.key==='Enter'&&target){
       stop(e);
       if(!e.shiftKey && (target===brand || target.matches(selectors)))pick(target);
-      else quoteElement(target);
+      else quoteElement(target,e.shiftKey);
       return;
     }
     if(target && ['ArrowUp','ArrowDown'].includes(e.key)){

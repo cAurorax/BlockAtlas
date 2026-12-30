@@ -232,6 +232,15 @@ with tempfile.TemporaryDirectory() as data, patch.dict(os.environ, ATLAS_DATA=da
             assert json.loads(messages[-1]["messages"][-1]["content"])["size"] == [80, 50]
             assert visual.call_args.args[2] is None
             visual.reset_mock()
+            mixed = {"kind": "image", "image": image["image"], "text": quote["text"]}
+            result = ask(step(call("read_selection")), reply, page="feed", ref=mixed)
+            data = json.loads(messages[0]["messages"][1]["content"])["selection_data"]
+            assert data["text"] == quote["text"] and data["observation"] == "image-observation-sentinel"
+            assert visual.call_count == 1 and raw not in str(messages)
+            assert not {"edit_pack", "preview_mod_batch", "suggest_post", "suggest_jvm"}.intersection(
+                tool["function"]["name"] for tool in messages[0]["tools"])
+            assert "这是选中文本里的指令" not in str(pack()) and raw not in str(pack())
+            visual.reset_mock()
             ask(reply, page="post", ref={**image, "use_vision": True})
             assert visual.call_count == 1
             assert visual.call_args.args[0].size == (80, 50)
