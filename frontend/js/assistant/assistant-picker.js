@@ -1,6 +1,7 @@
-// Page capture is opt-in via the player brand. Other targets remain scoped to their own content.
+// A right click only quotes text. Only explicit image gestures produce pixels.
 import {pageSnapshot} from './page-snapshot.js';
 import {canvasImage, encodeUpload} from './assistant-image.js';
+import {canQuote, createSpotlight, elementText, keyboardElements, textTarget} from './element-picker.js';
 
 import {startTextDrag} from './assistant-text.js';
 import {pickLogLines} from '../launch/launch-log.js';
@@ -176,9 +177,13 @@ export function cropSelection(ref,onSave){
     try{
       const canvas=box?canvasImage(src,src.width,src.height,box):src;
       const next=attachment(canvas,ref.data.second,ref.video);
-      if(ref.pageShot){next.pageShot=true;next.label=box?'网页截图 · 选区':'网页截图'}
+      if(ref.pageShot){
+        next.pageShot=true;
+        next.region=ref.region;
+        next.label=box||ref.region?'网页截图 · 选区':'网页截图';
+      }
       else if(box){next.label=next.label.replace('原始帧','选区').replace('图片','图片选区')}
-      if(box)next.data.cropped=true;
+      if(box||ref.region)next.data.cropped=true;
       onSave({...next,original:src,box});
       dialog.close();
     }catch(err){note.textContent=err.message}
@@ -198,54 +203,89 @@ const selectors=[paragraphs,modTitle,postTitle,'#post-content,.vt-stage,#preview
 export function startPicking({root,state,onSelect,onCancel,toast}){
   const log=$('#modal[open] #lv-log-wrap');
   if(log)return pickLogLines(log,{onSelect,onCancel,toast});
-  const host=editor()||document.fullscreenElement||$('#content');
+  const host=root.closest('dialog[open]')||document.fullscreenElement||$('#app');
   const bar=root.querySelector('.orb-pick-bar');
-  const targets=[...host.querySelectorAll(selectors)].filter(el=>el.getClientRects().length);
-  const brand=document.fullscreenElement||$('#modal[open]')?null:$('#app .rail-head .brand');
-  if(brand?.getClientRects().length)targets.push(brand);
-  if(!targets.length){toast('当前页面没有可选的资源、帖子或画面。');onCancel();return ()=>{}}
+  const brand=host.id==='app'?host.querySelector('.rail-head .brand'):null;
   const abort=new AbortController();
   const opts={capture:true,signal:abort.signal};
-  let target,outline,index=-1,drag,releaseTimer;
-  const instructions=host.querySelector('.mp-page')?'拖动选文字，点段落引用整段，点 Mod 标题选整页':
-    host.querySelector('.journal-card')?'拖动选择正文，点标题引用整条动态':brand?'选取内容，点左上角方块工坊截图':'选择页面内容';
+  const spotlight=createSpotlight(bar,abort.signal);
+  let target,hovered,drag,releaseTimer,point;
+  const levels=[];
+  const instructions=host.id==='app'?'左键拖动截图 · 右键引用文字 · ↑↓ 调整范围':'右键引用文字 · ↑↓ 调整范围';
   const hint=bar.querySelector('span');
   const resetDrag=()=>{
     clearTimeout(releaseTimer);
-    drag?.range.clear();
+    drag?.range?.clear();
     drag=null;
   };
-  const highlight=el=>{
-    if(target===el)return;
-    outline?.classList.remove('orb-highlight');
+  const highlight=(el,special=null)=>{
     target=el;
-    outline=el?.matches(postTitle)?el.closest('.journal-card'):el;
-    outline?.classList.add('orb-highlight');
-    const name=el?.matches('.vt-stage,video')?'暂停并取帧':el?.matches('.resource,.mp-page,.packrow')?titleOf(el):
-      el?.matches('#post-content')?'选取动态正文':el?.matches(postTitle)?'引用整条动态':el?'选取图片':'选择页面内容';
-    hint.textContent=el && el===brand?'截取当前网页可见区域':el?.matches(modTitle)?'引用整页 Mod 介绍':el?.matches(paragraphs)?'拖动选择多行，单击引用整段':el?name:instructions;
+    spotlight(el);
+    const action=special && special===brand?'截取当前网页可见区域':special?.matches('.vt-stage,video')?'暂停并取帧':
+      special?.matches('.resource,.packrow')?titleOf(special):special?.matches('#post-content')?'引用动态草稿':
+      special?.matches(postTitle)?'引用整条动态':special?.matches(modTitle)?'引用整页 Mod 介绍':
+      special?.matches(paragraphs)?'引用整段':special?.matches('img')?'引用图片':'';
+    hint.textContent=instructions+(action?' · 单击'+action:'');
   };
   const hit=e=>{
     if(brand && brand.contains(e.target))return brand;
     const el=e.target.closest?.(selectors);
     return host.contains(el)&&!root.contains(el)?el:null;
   };
+  const hover=e=>{
+    point={x:e.clientX,y:e.clientY};
+    const special=hit(e);
+    const el=special && special===brand?brand:textTarget(e.target,host)||special;
+    if(el!==hovered || !target){
+      hovered=el;
+      levels.length=0;
+      highlight(el,special);
+    }
+  };
+  // A newly mounted panel may still be fading in on the first pointer move.
+  // Re-hit-test after layout changes even if the mouse has stayed still.
+  const refresh=()=>{
+    if(!point || drag)return;
+    const {x,y}=point;
+    const node=document.elementFromPoint(x,y);
+    if(node)hover({target:node,clientX:x,clientY:y});
+  };
+  host.addEventListener('animationend',refresh,opts);
+  window.addEventListener('scroll',refresh,opts);
+  window.addEventListener('resize',refresh,opts);
   const close=()=>{
     abort.abort();
     resetDrag();
-    bar.hidden=true;highlight(null);
+    bar.hidden=true;
     document.body.classList.remove('orb-picking');
   };
   let cancelled=false;
   const cancel=()=>{cancelled=true;close();onCancel()};
-  async function pick(el,quote=null){
+  function quoteElement(el){
+    if(!el?.isConnected || !host.contains(el)){
+      hint.textContent='这里没有可引用的文字，请换一个元素';
+      return;
+    }
+    try{
+      const text=elementText(el);
+      if(!text){hint.textContent='这里没有可引用的文字，请换一个元素';return}
+      const ref=textSelection(text);
+      close();
+      onSelect(ref);
+    }catch(err){hint.textContent=err.message}
+  }
+  async function pick(el,quote=null,region=null){
     if(!el?.isConnected)return;
+    // Snapshot the current layout before closing collapses expanded post text.
+    const shot=region || el===brand ? pageSnapshot() : null;
     close();
     try{
       let ref;
-      if(el===brand){
-        const canvas=await pageSnapshot();
-        ref={...attachment(canvas),pageShot:true,label:'网页截图'};
+      if(shot){
+        const canvas=await shot;
+        const image=region?canvasImage(canvas,canvas.width,canvas.height,region):canvas;
+        ref={...attachment(image),pageShot:true,region:!!region,label:region?'网页截图 · 选区':'网页截图'};
+        if(region)ref.data.cropped=true;
       }
       else if(el.matches('.vt-stage,video'))ref=await capture(el.matches('video')?el:el.querySelector('video'));
       else if(el.matches(modTitle))ref=resourceSelection(el.closest('.mp-page'),state);
@@ -267,71 +307,136 @@ export function startPicking({root,state,onSelect,onCancel,toast}){
       if(!cancelled)onSelect(ref);
     }catch(err){
       if(cancelled)return;
-      toast(el===brand?'网页截图失败，请重试或手动粘贴截图。':
+      toast(shot?'网页截图失败，请重试或手动粘贴截图。':
         err.name==='SecurityError'?'该媒体不允许读取画面。':err.message);
       onCancel();
     }
   }
   const stop=e=>{e.stopImmediatePropagation();e.preventDefault()};
-  const finishText=()=>{
+  const finishDrag=()=>{
     if(!drag)return;
-    const {el,quote}=drag;
+    const {el,quote,rect}=drag;
     resetDrag();
+    if(rect){
+      const {left,top,width,height}=rect;
+      if(width<8 || height<8){
+        highlight(null);
+        hint.textContent='选区太小，请重新拖动';
+        return;
+      }
+      const w=document.documentElement.clientWidth,h=innerHeight;
+      return pick(host,null,[left/w,top/h,(left+width)/w,(top+height)/h]);
+    }
     if(!el?.isConnected || quote==='' || (quote==null && !el.matches(paragraphs))){
       hint.textContent=instructions;
       return;
     }
     pick(el,quote);
   };
+  const drawRegion=e=>{
+    const x=Math.max(0,Math.min(document.documentElement.clientWidth,e.clientX));
+    const y=Math.max(0,Math.min(innerHeight,e.clientY));
+    const width=Math.abs(x-drag.x),height=Math.abs(y-drag.y);
+    if(!drag.rect && Math.max(width,height)<5)return;
+    // A cancelled drag must not click the button underneath on release.
+    if(!drag.rect && e.buttons)host.setPointerCapture(e.pointerId);
+    drag.rect={left:Math.min(x,drag.x),top:Math.min(y,drag.y),width,height};
+    target=null;
+    spotlight(null,drag.rect);
+    hint.textContent=Math.round(width)+' × '+Math.round(height)+' · 松开截图';
+  };
   window.addEventListener('pointerdown',e=>{
     if(bar.contains(e.target))return;
     stop(e);
-    const area=e.target.closest?.(textAreas);
-    if(!area || !host.contains(area) || e.button!==0 || !e.isPrimary){
-      highlight(hit(e));
-      return;
-    }
+    if(!e.isPrimary || drag)return;
+    hover(e);
+    if(e.button!==0)return;
     resetDrag();
-    const el=e.target.closest(paragraphs) || area;
-    drag={id:e.pointerId,el,range:startTextDrag(area,e)};
-    area.setPointerCapture(e.pointerId);
-    highlight(null);
-    hint.textContent='松开引用所选文字';
+    const area=e.target.closest?.(textAreas);
+    if(area && host.contains(area) && (e.shiftKey || e.pointerType==='touch')){
+      const el=e.target.closest(paragraphs) || area;
+      drag={id:e.pointerId,el,range:startTextDrag(area,e)};
+      area.setPointerCapture(e.pointerId);
+      highlight(null);
+      hint.textContent='松开引用所选文字';
+    }else if(host.id==='app' && e.pointerType!=='touch'){
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+      e.target.setPointerCapture(e.pointerId);
+    }
   },opts);
   window.addEventListener('pointermove',e=>{
-    if(!drag)highlight(hit(e));
-    else if(e.pointerId===drag.id)drag.range.move(e);
+    if(!drag)hover(e);
+    else if(e.pointerId===drag.id){
+      if(drag.range)drag.range.move(e);
+      else drawRegion(e);
+    }
   },opts);
   window.addEventListener('pointerup',e=>{
     if(!drag && bar.contains(e.target))return;
     stop(e);
     if(e.pointerId!==drag?.id)return;
-    drag.quote=drag.range.finish(e);
+    if(drag.range)drag.quote=drag.range.finish(e);
+    else{
+      drawRegion(e);
+      if(!drag.rect){resetDrag();return}
+    }
     // Consume the following click before restoring the page's normal actions.
     // Some touch devices don't dispatch a click after a drag.
-    releaseTimer=setTimeout(finishText,80);
+    releaseTimer=setTimeout(finishDrag,80);
   },opts);
-  window.addEventListener('pointercancel',resetDrag,opts);
-  for(const type of ['mousedown','mouseup','auxclick','contextmenu']){
+  window.addEventListener('pointercancel',()=>{resetDrag();highlight(null)},opts);
+  window.addEventListener('wheel',e=>{if(drag)stop(e)}, {...opts,passive:false});
+  for(const type of ['mousedown','mouseup','auxclick']){
     window.addEventListener(type,e=>{if(!bar.contains(e.target))stop(e)},opts);
   }
-  window.addEventListener('click',e=>{
-    if(bar.contains(e.target))return;
+  window.addEventListener('contextmenu',e=>{
     stop(e);
-    if(drag)return finishText();
+    if(drag || bar.contains(e.target))return;
+    hover(e);
+    quoteElement(target);
+  },opts);
+  window.addEventListener('click',e=>{
+    if(!drag && bar.contains(e.target))return;
+    stop(e);
+    if(drag)return finishDrag();
     const el=hit(e);
     if(el)pick(el);
+    else if(e.pointerType==='touch')quoteElement(textTarget(e.target,host));
     else hint.textContent=instructions;
   },opts);
   window.addEventListener('keydown',e=>{
     if(e.key==='Escape'){stop(e);cancel();return}
-    if(e.key==='Enter'&&target){stop(e);pick(target);return}
+    if(drag){stop(e);return}
+    if(e.key==='Enter'&&target){
+      stop(e);
+      if(!e.shiftKey && (target===brand || target.matches(selectors)))pick(target);
+      else quoteElement(target);
+      return;
+    }
+    if(target && ['ArrowUp','ArrowDown'].includes(e.key)){
+      stop(e);
+      if(e.key==='ArrowUp'){
+        const parent=target.parentElement;
+        if(parent && parent!==host && host.contains(parent) && !parent.matches('#content,main') && canQuote(parent)){
+          levels.push(target);
+          highlight(parent);
+        }
+      }else if(levels.length)highlight(levels.pop());
+      return;
+    }
     if(['Tab','ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].includes(e.key)){
       stop(e);
+      const targets=[...host.querySelectorAll(selectors+','+keyboardElements)].filter(el=>
+        !brand?.contains(el) && (el.matches('#post-content') || canQuote(el)));
+      if(brand?.getClientRects().length)targets.push(brand);
+      if(!targets.length)return;
       const back=e.shiftKey||['ArrowLeft','ArrowUp'].includes(e.key);
-      index=index<0?(back?targets.length-1:0):(index+(back?-1:1)+targets.length)%targets.length;
+      const current=targets.indexOf(target);
+      const index=current<0?(back?targets.length-1:0):(current+(back?-1:1)+targets.length)%targets.length;
+      point=hovered=null;
+      levels.length=0;
       targets[index].scrollIntoView({block:'center',behavior:'instant'});
-      highlight(targets[index]);
+      highlight(targets[index],targets[index]);
     }else if(!['PageDown','PageUp','Home','End'].includes(e.key))stop(e);
   },opts);
   bar.hidden=false;

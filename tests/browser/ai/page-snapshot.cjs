@@ -70,6 +70,24 @@ const {launchBrowser} = require('../runtime.cjs');
     const [, , red, green, blue] = await sample(scrolled, rect.x+55, rect.y+30);
     assert.ok(red > 220 && green < 30 && blue > 220, 'Scrolled viewport should omit the password field');
     await page.click('#orb-remove');
+    // Start on a field and drag backwards. The attachment itself must contain
+    // only the chosen rectangle, even if "use full frame" is clicked later.
+    await page.click('#orb-pick');
+    await page.mouse.move(rect.x+130,rect.y+60);
+    await page.mouse.down();
+    await page.mouse.move(rect.x+10,rect.y+10,{steps:8});
+    const region=await page.locator('.orb-spotlight').boundingBox();
+    assert.equal(region.width,120);
+    assert.equal(region.height,50);
+    await page.mouse.up();
+    await page.waitForSelector('#orb-crop');
+    const cropped=await page.getAttribute('#orb-reference img','src');
+    const [w,h,r,g,b]=await sample(cropped,680,420);
+    assert.deepEqual([w,h],[120,50]);
+    assert.ok(r>220 && g<30 && b>220);
+    assert.equal(await page.locator('.orb-spotlight').count(),0);
+    assert.equal(requests.length,0);
+    await page.click('#orb-remove');
     await page.setViewportSize({width:390,height:844});
     const mobile = await shot(brand + ' .vx-brand-cube');
     assert.deepEqual((await sample(mobile, 10, 10)).slice(0,2), [390,844]);
@@ -83,8 +101,51 @@ const {launchBrowser} = require('../runtime.cjs');
     assert.equal(requests.length, 1);
     assert.equal(requests[0].context.reference.kind, 'image');
     assert.ok(requests[0].context.reference.image === keyboard);
+    await page.waitForSelector('#orb-chat[aria-busy=false]',{state:'attached'});
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    await page.click('#orb-pick');
+    await page.hover('#create-post');
+    await page.mouse.down();
+    await page.mouse.move(780,390,{steps:5});
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    assert.equal(await page.locator('#post-form,.orb-spotlight,#orb-crop').count(),0);
+    await page.click('#orb-pick');
+    // An unregistered element added after picking starts, including nested
+    // private content, hidden text, and an icon-only control.
+    await page.evaluate(()=>{
+      const panel=document.createElement('section');
+      panel.id='picker-probe';
+      panel.innerHTML='<button aria-label="检查版本"><span aria-hidden="true">?</span></button>'+
+        '<p>当前版本 1.20.1</p><input value="private"><textarea>secret</textarea>'+
+        '<b hidden>hidden</b><span style="display:none">invisible</span>'+
+        '<div data-private>nested secret</div><span contenteditable>editing</span>';
+      panel.style.cssText='position:fixed;top:160px;left:300px;background:white;z-index:100';
+      panel.querySelector('button').onclick=()=>{window.probeClicked=true};
+      document.querySelector('#content').append(panel);
+    });
+    const probe=page.locator('#picker-probe button');
+    await probe.hover();
+    await page.waitForSelector('#picker-probe button.orb-highlight');
+    await page.keyboard.press('ArrowUp');
+    assert.ok(await page.isVisible('#picker-probe.orb-highlight'));
+    await page.keyboard.press('ArrowDown');
+    await page.waitForSelector('#picker-probe button.orb-highlight');
+    await page.keyboard.press('ArrowUp');
+    await probe.click({button:'right'});
+    await page.waitForSelector('#orb-reference b');
+    assert.equal(await page.evaluate(()=>!!window.probeClicked),false);
+    assert.equal(await page.locator('#orb-crop,#orb-quote-menu,.orb-spotlight').count(),0);
+    await page.click('#orb-reference summary');
+    assert.equal(await page.innerText('.orb-text-preview'),'检查版本\n当前版本 1.20.1');
+    assert.equal(requests.length,1);
+    await page.fill('#adjust textarea','说明这个区域');
+    const sent=page.waitForResponse(r=>r.url().endsWith('/api/pack/chat-stream'));
+    await page.press('#adjust textarea','Enter');
+    assert.ok((await sent).ok());
+    assert.deepEqual(requests[1].context.reference,{kind:'text',text:'检查版本\n当前版本 1.20.1'});
     assert.deepEqual(errors, []);
-    console.log('PASS brand icon, text and keyboard screenshot, crop, remove, explicit image submission');
+    console.log('PASS viewport, reverse rectangle, right-click text, parent/child selection, privacy and explicit submission');
   } finally {
     await browser.close();
   }

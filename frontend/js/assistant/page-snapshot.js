@@ -105,7 +105,8 @@ export async function pageSnapshot() {
     (_, src) => 'url("' + (backgrounds.get(new URL(src, location.origin).href) || '') + '")');
   for (const el of copy.querySelectorAll('[style*="url("]')) el.setAttribute('style', embed(el.getAttribute('style')));
   const css = embed(Array.from(document.styleSheets, styles).join('\n').replaceAll(':root', 'html'));
-  style.textContent = css + '\n*{animation:none!important;transition:none!important}';
+  style.textContent = css + '\n*{animation:none!important;transition:none!important}' +
+    '\nbody.orb-picking #content .journal-card h3.post-text{outline:none}';
   const markup = new XMLSerializer().serializeToString(html);
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
     '"><foreignObject width="100%" height="100%">' + markup + '</foreignObject></svg>';

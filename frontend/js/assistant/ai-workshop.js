@@ -183,7 +183,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
     }
     const viewingLog=modal.open&&modal.querySelector('#lv-log-wrap');
     $('#orb-page').textContent='当前页面 · '+(viewingLog?'运行日志':pages[name]||'方块工坊');
-    $('#orb-pick').title=viewingLog?'选择日志行':'选取页面内容，点左上角方块工坊截取网页';
+    $('#orb-pick').title=viewingLog?'选择日志行':'左键拖动截图，右键引用元素文字，单击视频取帧';
     const editor=modal.open&&modal.querySelector('#post-form');
     let cleared=false;
     for(const [key,edit] of edits){
@@ -217,6 +217,7 @@ export function mountAssistant({state,api,toast,esc,asset,fmtDownloads,modal,onP
       const thumb=pic?`<img class="orb-thumb" src="${pic}" alt="">`:item(ref.icon,21);
       const label=quoteLabel(ref.label);
       slot.innerHTML=`<div class="orb-chip${hasLog()?' orb-log':''}">${thumb}<div><b title="${esc(ref.label)}">${esc(label)}</b>
+        ${ref.data.kind==='text' && (ref.data.text.length>16 || ref.data.text.includes('\n'))?`<details><summary>查看引用全文 · ${[...ref.data.text].length} 字</summary><div class="orb-text-preview">${esc(ref.data.text)}</div></details>`:''}
         ${ref.summaryOnly?'<small>已附摘要与链接，正文加载后会一并发送</small>':ref.data.body?'<small>随问题发送引用、Modrinth 链接和页面介绍</small>':''}
         ${ref.sizeLabel?`<small class="orb-image-size">${esc(ref.sizeLabel)}</small>`:''}
         ${ref.pageShot?'<small>发送前请检查画面中的隐私信息</small>':''}

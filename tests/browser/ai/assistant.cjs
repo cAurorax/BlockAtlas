@@ -159,7 +159,7 @@ async function test(p){
   const fav='.resource[data-preview=jei] [data-bm]';
   const old=await p.getAttribute(fav,'aria-pressed');
   await p.hover(fav);
-  await wait('.orb-highlight[data-preview=jei]');
+  await wait(fav+'.orb-highlight');
   await save(p,'picking');
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('.orb-highlight').count(),0);
@@ -255,10 +255,12 @@ async function test(p){
       return [point(0,7),point(1,14)];
     });
     await p.mouse.move(...(reverse?end:start));
+    await p.keyboard.down('Shift');
     await p.mouse.down();
     await p.mouse.move(...(reverse?start:end),{steps:14});
     assert.equal(await p.evaluate(()=>getSelection().toString().replace(/\s+/g,' ')), 'browser Crafting table');
     await p.mouse.up();
+    await p.keyboard.up('Shift');
     await wait('#orb-reference .orb-chip');
     assert.ok(!await p.isVisible('.mp-quote'));
     const selected=(await send('解释这些行')).context.reference;

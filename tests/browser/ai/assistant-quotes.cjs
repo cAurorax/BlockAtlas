@@ -48,12 +48,14 @@ module.exports = async function testQuotes(browser, url) {
     await click('#orb-pick');
     const title = p.locator('.journal-card h3.post-text').first();
     await title.hover();
-    if (process.env.ATLAS_UI_EVIDENCE) await p.locator('.journal-card.orb-highlight').screenshot({
+    if (process.env.ATLAS_UI_EVIDENCE) await p.locator('.journal-card').first().screenshot({
       path:process.env.ATLAS_UI_EVIDENCE+'/quote-title.png',
     });
     assert.equal(await title.evaluate(el=>getComputedStyle(el).outlineWidth),'1px');
-    assert.ok(await p.isVisible('.journal-card.orb-highlight'));
+    assert.ok(await p.isVisible('.journal-card .orb-highlight'));
+    await p.keyboard.down('Shift');
     await drag('.post-excerpt',3,3+quote.length);
+    await p.keyboard.up('Shift');
     await chip.waitFor();
     assert.equal(await chip.textContent(),'「'+quote+'」');
     assert.equal(requests.length,0);
