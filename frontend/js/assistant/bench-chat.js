@@ -61,7 +61,7 @@ export function conversationMarkup(s, esc, asset, fmtDownloads, edits) {
   if(!s.messages.length)return `<div class="bc-welcome">${sprite('ai',36)}<h3>需要什么帮助？</h3><div class="orb-ideas"></div></div>`;
   return s.messages.map(([q,a,,steps,meta={}],i)=>{
     const ref=meta.reference;
-    const reference=ref?`<small class="orb-quote" title="${esc(ref.label)}">${sprite(({draft:'edit',excerpt:'edit',text:'book',log:'console',frame:'video',image:'shot',post:'mine',shader:'shaders'})[ref.kind]||'mod',15)}${esc(quoteLabel(ref.label))}</small>`:'';
+    const reference=ref?`<small class="orb-quote" title="${esc(ref.label)}">${sprite(({draft:'edit',excerpt:'edit',text:'book',log:'console',frame:'video',image:'shot',images:'shot',post:'mine',shader:'shaders'})[ref.kind]||'mod',15)}${esc(quoteLabel(ref.label))}</small>`:'';
     const sources=cards && i===latest?'':resourceSources(meta.sources,esc);
     const add=ref?.slug&&ref.slug!=='fabric-api'&&!s.mods.includes(ref.slug)&&!meta.plan?`<button class="small ghost" data-plan-add="${esc(ref.slug)}" data-name="${esc(ref.label)}">预览加入草稿</button>`:'';
     const edit=edits.get(meta.turn);

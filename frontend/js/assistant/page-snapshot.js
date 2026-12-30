@@ -52,8 +52,9 @@ function inlineMedia(node, copy) {
   }
 }
 
-export async function pageSnapshot() {
+export async function pageSnapshot(focus = null) {
   const app = document.querySelector('#app');
+  if (focus && !app.contains(focus)) throw Error('请在玩家页面选取图片。');
   const width = document.documentElement.clientWidth, height = innerHeight;
   const inert = document.implementation.createHTMLDocument('');
   const html = inert.importNode(document.documentElement, false);
@@ -70,6 +71,13 @@ export async function pageSnapshot() {
   const backgrounds = new Map();
   copy.querySelectorAll('*').forEach((clone, i) => {
     const node = originals[i];
+    // Preserve layout, but exclude unrelated layers (e.g. a floating header
+    // obscuring the card) and protected subtrees from element snapshots.
+    if (focus && ((!focus.contains(node) && !node.contains(focus)) ||
+        node.matches('[data-private],input,textarea,select,[contenteditable],.model-form,#lv-log-wrap,[inert]'))) {
+      clone.style.setProperty('opacity','0','important');
+      return;
+    }
     if (node.matches('img,video,canvas')) inlineMedia(node, clone);
     if (node.matches('input,textarea,[contenteditable]')) {
       if (node.matches('input,textarea')) clone.value = '';
@@ -90,7 +98,8 @@ export async function pageSnapshot() {
       }
     }
   });
-  copy.querySelectorAll('script,iframe,object,embed,source,#assistant-root,dialog,[data-private]').forEach(node => node.remove());
+  copy.querySelectorAll('script,iframe,object,embed,source,#assistant-root,dialog').forEach(node => node.remove());
+  if (!focus) copy.querySelectorAll('[data-private]').forEach(node => node.remove());
   // SVG image documents cannot load external images. Embed local artwork only.
   await Promise.all([...backgrounds.keys()].map(async src => {
     const img = new Image();
@@ -105,7 +114,8 @@ export async function pageSnapshot() {
     (_, src) => 'url("' + (backgrounds.get(new URL(src, location.origin).href) || '') + '")');
   for (const el of copy.querySelectorAll('[style*="url("]')) el.setAttribute('style', embed(el.getAttribute('style')));
   const css = embed(Array.from(document.styleSheets, styles).join('\n').replaceAll(':root', 'html'));
-  style.textContent = css + '\n*{animation:none!important;transition:none!important}';
+  style.textContent = css + '\n*{animation:none!important;transition:none!important}' +
+    '\nbody.orb-picking #content .journal-card h3.post-text{outline:none}';
   const markup = new XMLSerializer().serializeToString(html);
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
     '"><foreignObject width="100%" height="100%">' + markup + '</foreignObject></svg>';

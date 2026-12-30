@@ -47,13 +47,28 @@ class SelectedText(Input):
     text: str = Field(min_length=1, max_length=3000, repr=False)
 
 
-class Frame(Input):
+class Visual(Input):
+    text: str = Field(default="", max_length=3000, repr=False)
+    # Accepted from older clients only. The saved model capability is authoritative.
+    use_vision: bool = False
+
+
+class Frame(Visual):
     kind: Literal["frame", "image"]
     image: str = Field(min_length=16, max_length=2_500_000, repr=False)
     second: float = Field(default=0, ge=0, le=86400)
     cropped: bool = False
-    # Accepted from older clients only. The saved model capability is authoritative.
-    use_vision: bool = False
+
+
+class ImageAttachment(Input):
+    # 384 KiB encoded as base64 plus the data URL prefix.
+    image: str = Field(min_length=16, max_length=524_320, repr=False)
+    cropped: bool = False
+
+
+class ImageSet(Visual):
+    kind: Literal["images"]
+    images: list[ImageAttachment] = Field(min_length=2, max_length=9, repr=False)
 
 
 class LaunchLog(Input):
@@ -98,12 +113,17 @@ class Context(Input):
     game_state: GameState | None = Field(default=None, exclude=True, repr=False)
     device: DeviceSnapshot | None = Field(default=None, repr=False, exclude=True)
     page: Page
-    reference: ModResource | ShaderResource | Text | SelectedText | Frame | LaunchLog | None = Field(
+    reference: ModResource | ShaderResource | Text | SelectedText | Frame | ImageSet | LaunchLog | None = Field(
         default=None, discriminator="kind"
     )
     online: bool = True
     next_batch: Literal["mod", "shader"] | None = None
     wiki: bool = False
+
+    @property
+    def quotes_text(self) -> bool:
+        ref = self.reference
+        return isinstance(ref, SelectedText) or (isinstance(ref, Visual) and bool(ref.text))
 
 
 class Import(BaseModel):

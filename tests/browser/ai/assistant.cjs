@@ -159,7 +159,7 @@ async function test(p){
   const fav='.resource[data-preview=jei] [data-bm]';
   const old=await p.getAttribute(fav,'aria-pressed');
   await p.hover(fav);
-  await wait('.orb-highlight[data-preview=jei]');
+  await wait(fav+'.orb-highlight');
   await save(p,'picking');
   await p.keyboard.press('Escape');
   assert.equal(await p.locator('.orb-highlight').count(),0);
@@ -255,10 +255,12 @@ async function test(p){
       return [point(0,7),point(1,14)];
     });
     await p.mouse.move(...(reverse?end:start));
+    await p.keyboard.down('Shift');
     await p.mouse.down();
     await p.mouse.move(...(reverse?start:end),{steps:14});
     assert.equal(await p.evaluate(()=>getSelection().toString().replace(/\s+/g,' ')), 'browser Crafting table');
     await p.mouse.up();
+    await p.keyboard.up('Shift');
     await wait('#orb-reference .orb-chip');
     assert.ok(!await p.isVisible('.mp-quote'));
     const selected=(await send('解释这些行')).context.reference;
@@ -432,14 +434,14 @@ async function test(p){
   await video.evaluate(v=>v.closest('.vt-player').requestFullscreen());
   await wait('.vt-player #orb-open');
   await open();await click('#orb-pick');await click('.vt-big-play');
-  await wait('#orb-crop');
+  await wait('.orb-crop canvas');
   assert.ok(await video.evaluate(v=>v.paused));
   const check=await video.evaluate(async v=>{
     const c=document.createElement('canvas'),w=v.videoWidth,h=v.videoHeight,k=Math.min(1,1600/Math.max(w,h));
     c.width=Math.round(w*k);c.height=Math.round(h*k);
     c.getContext('2d').drawImage(v,0,0,w,h,0,0,c.width,c.height);
     const {encodeUpload}=await import(document.querySelector('script[src$="/js/app.js"]').src.replace('/app.js','/assistant/assistant-image.js'));
-    const equal=encodeUpload(c).image===document.querySelector('.orb-thumb').src;
+    const equal=encodeUpload(c).image===encodeUpload(document.querySelector('.orb-crop canvas')).image;
     document.querySelector('#overlay-probe').remove();
     return {equal,width:c.width,height:c.height,time:v.currentTime};
   });
@@ -449,9 +451,7 @@ async function test(p){
   await wait('body > #assistant-root');
   await save(p,'frame');
   const before=requests.length;
-  await click('#orb-crop');
-  const image=p.locator('.orb-image img');
-  await image.evaluate(i=>i.decode());
+  const image=p.locator('.orb-image canvas');
   const box=await image.boundingBox();
   await p.mouse.move(box.x+.6*box.width,box.y+.1*box.height);
   await p.mouse.down();await p.mouse.move(box.x+.95*box.width,box.y+.85*box.height,{steps:7});await p.mouse.up();
@@ -459,6 +459,8 @@ async function test(p){
   await save(p,'crop');
   await click('.orb-crop [data-ok]');
   assert.equal(requests.length,before);
+  await wait('.orb-thumb');
+  assert.equal(await p.locator('#orb-crop').count(),0);
   const preview=await p.locator('.orb-thumb').evaluate(img=>img.src);
   const frame=await send('画面中的 Mod 是什么？');
   assert.ok(frame.context.reference.image===preview,'Only the confirmed crop should be sent');
@@ -473,7 +475,8 @@ async function test(p){
   assert.ok(!JSON.stringify(await pack()).includes('data:image'));
   console.log('PASS true paused frame and crop',check.width,check.height,'=>',...size);
   await p.setInputFiles('#orb-file',path.resolve(__dirname,'../../../frontend/images/mod-preview/jei-recipe-gui.png'));
-  await wait('#orb-crop');
+  await click('.orb-crop [data-ok]');
+  await wait('#orb-remove');
   assert.ok(await p.isEnabled('#adjust [type=submit]'));
   const photo=await send('');
   assert.equal(photo.context.reference.kind,'image');
@@ -496,6 +499,7 @@ async function test(p){
     return file.size;
   });
   assert(sourceBytes>8*1024*1024);
+  await click('.orb-crop [data-ok]');
   await wait('.orb-image-size');
   const uploadSize=await p.innerText('.orb-image-size');
   const wasOnline=(await p.getAttribute('#orb-network','aria-pressed'))==='true';

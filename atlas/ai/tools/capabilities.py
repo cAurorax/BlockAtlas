@@ -9,7 +9,7 @@ from atlas.ai.recommendations.queries import (
     SHADER_RULES,
     SHADER_TOOL,
 )
-from atlas.workbench.models import Frame, LaunchLog, ModResource, SelectedText
+from atlas.workbench.models import Frame, LaunchLog, ModResource
 
 from .guide import tool as guide
 from .protocol import function
@@ -68,7 +68,7 @@ recent_mod 是本会话先前明确选中的项目，可用于“它”等连续
 def configure_tools(context, has_pool, payload):
     """Apply the capability allowlist before any model-generated call is accepted."""
     ref = context.reference
-    quotation = isinstance(ref, SelectedText)
+    quotation = context.quotes_text
     tools = list(READ)
     if not quotation:
         tools.append(JVM)

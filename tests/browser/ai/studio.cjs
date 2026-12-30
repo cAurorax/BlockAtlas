@@ -29,7 +29,6 @@ async function playerFlow(page) {
   await openTools(page);
   await page.keyboard.press('Escape');
   await page.setInputFiles('#orb-file', path.resolve(__dirname, '../../../frontend/images/mod-preview/jei-recipe-gui.png'));
-  await page.click('#orb-crop');
   await page.click('.orb-crop [data-ok]');
   await page.locator('.orb-crop').waitFor({state: 'hidden'});
   await page.waitForSelector('#orb-remove');

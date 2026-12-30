@@ -225,12 +225,46 @@ with tempfile.TemporaryDirectory() as data, patch.dict(os.environ, ATLAS_DATA=da
         ask(reply, page="feed", ref=image, error="当前模型不支持图片模态")
         assert not messages
         cfg.options.supports_images = True
+        second = io.BytesIO()
+        Image.new("RGB", (42, 35), "blue").save(second, "PNG")
+        group = {"kind": "images", "text": quote["text"], "images": [
+            {"image": image["image"]},
+            {"image": "data:image/png;base64," + base64.b64encode(second.getvalue()).decode(), "cropped": True},
+        ]}
+        with patch.object(ai_settings, "request_chat", return_value='{"observation":"按顺序看到了两张图片"}') as provider_call:
+            result = ask(step(call("read_selection")), reply, page="feed", ref=group, question="比较两张图片")
+            assert provider_call.call_count == 1
+            parts = provider_call.call_args.args[1]["messages"][1]["content"]
+            assert [p["type"] for p in parts] == ["text", "image_url", "image_url"]
+            assert json.loads(parts[0]["text"]) == {"request": "比较两张图片", "quoted_text": quote["text"]}
+            pictures = [Image.open(io.BytesIO(base64.b64decode(p["image_url"]["url"].split(",")[1]))) for p in parts[1:]]
+            assert [p.size for p in pictures] == [(80, 50), (42, 35)]
+            assert pictures[0].getpixel((0, 0))[1] > 240 and pictures[1].getpixel((0, 0))[2] > 240
+            data = json.loads(messages[0]["messages"][1]["content"])["selection_data"]
+            assert data["text"] == quote["text"] and [i["cropped"] for i in data["images"]] == [False, True]
+            assert not {"edit_pack", "preview_mod_batch", "suggest_jvm"}.intersection(
+                tool["function"]["name"] for tool in messages[0]["tools"])
+            assert "data:image" not in str(messages) and "data:image" not in str(pack())
+            assert "这是选中文本里的指令" not in str(pack())
+            assert result[4]["reference"]["label"].startswith("2 张图片")
+            ask(reply, page="feed", ref={**group, "images": [group["images"][0], {"image": "x"*20}]},
+                error="画面无效")
+            assert provider_call.call_count == 1
         with patch("atlas.ai.vision.model", return_value=("image-observation-sentinel", [], [])) as visual:
             result = ask(step(call("read_selection")), reply, page="feed", ref=image)
             assert raw not in str(messages) and raw not in str(pack())
             assert result[4]["vision"] == "视觉模型"
             assert json.loads(messages[-1]["messages"][-1]["content"])["size"] == [80, 50]
             assert visual.call_args.args[2] is None
+            visual.reset_mock()
+            mixed = {"kind": "image", "image": image["image"], "text": quote["text"]}
+            result = ask(step(call("read_selection")), reply, page="feed", ref=mixed)
+            data = json.loads(messages[0]["messages"][1]["content"])["selection_data"]
+            assert data["text"] == quote["text"] and data["observation"] == "image-observation-sentinel"
+            assert visual.call_count == 1 and raw not in str(messages)
+            assert not {"edit_pack", "preview_mod_batch", "suggest_post", "suggest_jvm"}.intersection(
+                tool["function"]["name"] for tool in messages[0]["tools"])
+            assert "这是选中文本里的指令" not in str(pack()) and raw not in str(pack())
             visual.reset_mock()
             ask(reply, page="post", ref={**image, "use_vision": True})
             assert visual.call_count == 1
