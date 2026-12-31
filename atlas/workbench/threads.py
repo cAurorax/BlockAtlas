@@ -199,7 +199,17 @@ def install(app, db, current, action, action_type):
                 chat_turns.active.set(control)
                 ai_settings.live_events.set(emit)
                 chat_turns.check()
-                action(action_type(op="chat", **b.model_dump(exclude={"context"}), context=b.context), u)
+                result = action(action_type(op="chat", **b.model_dump(exclude={"context"}), context=b.context), u)
+                if isinstance(result, dict):
+                    msgs = result.get("messages") or []
+                    if (
+                        msgs
+                        and len(msgs[-1]) >= 5
+                        and isinstance(msgs[-1][4], dict)
+                        and msgs[-1][4].get("turn") == b.request_id
+                        and msgs[-1][4].get("game_commands")
+                    ):
+                        enqueue({"commands": msgs[-1][4]["game_commands"]})
                 enqueue({"done": True})
             except chat_turns.TurnStopped:
                 enqueue({"stopped": True})

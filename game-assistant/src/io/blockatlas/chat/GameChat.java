@@ -16,6 +16,7 @@ public final class GameChat implements ClientModInitializer {
                 InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, "key.categories.blockatlas_chat"));
         var session = new ChatSession();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            session.tickCommands(client);
             boolean take = false, show = false;
             while (capture.wasPressed()) take = true;
             while (open.wasPressed()) show = true;

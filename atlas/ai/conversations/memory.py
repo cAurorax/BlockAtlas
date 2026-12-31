@@ -14,6 +14,7 @@ _TASKS = {
     "inspect_pack": "草稿检查",
     "inspect_jvm": "启动参数",
     "suggest_jvm": "启动参数",
+    "suggest_game_commands": "游戏指令",
     "suggest_post": "动态润色",
     "search_vanilla_wiki": "原版玩法",
     "search_workshop_guide": "工坊操作",

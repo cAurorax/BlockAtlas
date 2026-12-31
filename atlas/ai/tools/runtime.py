@@ -52,6 +52,7 @@ def dispatch(session, cfg, payload):
     functions, user = session.prepare(payload)
     messages = payload["messages"]
     retried_jvm = False
+    retried_commands = False
     for turn in range(MAX_TOOL_ROUNDS + 1):
         if turn == MAX_TOOL_ROUNDS:
             payload["tool_choice"] = "none"
@@ -101,6 +102,28 @@ def dispatch(session, cfg, payload):
                     return session.suggest_post(args)
                 except ValueError as exc:
                     raise ToolInputError() from exc
+            elif name == "suggest_game_commands":
+                try:
+                    suggestion, err = session.suggest_game_commands(args)
+                except ValueError as exc:
+                    raise ToolInputError() from exc
+                if suggestion:
+                    return suggestion
+                if retried_commands:
+                    raise HTTPException(422, f"建议的游戏指令未通过安全校验：{err}")
+                retried_commands = True
+                session.progress("重新调整游戏指令", tool=name)
+                results.append(
+                    (
+                        call,
+                        {
+                            "error": (
+                                f"指令未通过校验：{err}。"
+                                "请按允许的指令格式、单条不超过 256 字符重新调用 suggest_game_commands。"
+                            )
+                        },
+                    )
+                )
             else:
                 try:
                     suggestion = session.suggest_jvm(args)

@@ -16,8 +16,10 @@ final class ChatSession {
     });
     private final ChatApi api = new ChatApi();
     private final Map<String, String> drafts = new HashMap<>();
+    final CommandRunner runner = new CommandRunner();
     ChatApi.State state;
     ChatApi.Question pending;
+    ChatApi.CommandProposal proposal;
     String answer = "", progress = "", error = "";
     boolean wiki, changing, stopping;
     boolean shareState = true;
@@ -37,6 +39,7 @@ final class ChatSession {
     private void apply(ChatApi.State next) {
         if (!active().equals(next.active().id())) {
             wiki = false;
+            proposal = null;
             drafts.keySet().removeIf(id -> next.threads().stream().noneMatch(t -> t.id().equals(id)));
         }
         if (!next.equals(state)) revision++;
@@ -48,6 +51,7 @@ final class ChatSession {
         error = e instanceof ChatApi.Failure ? e.getMessage() : "连接中断，请检查启动器服务";
         if (e instanceof ChatApi.Failure f && (f.code == 401 || f.code == 403)) {
             state = null;
+            proposal = null;
             drafts.clear();
             revision++;
         }
@@ -85,6 +89,7 @@ final class ChatSession {
         changing = true;
         generation++;
         String previous = active();
+        proposal = null;
         error = "";
         var client = MinecraftClient.getInstance();
         IO.execute(() -> {
@@ -109,6 +114,7 @@ final class ChatSession {
         progress = screenshot == null ? "正在思考…" : "正在发送游戏截图…";
         draft("");
         wiki = false;
+        proposal = null;
         answer = error = "";
         revision++;
         var client = MinecraftClient.getInstance();
@@ -151,10 +157,37 @@ final class ChatSession {
             return;
         }
         if (event.reset()) answer = "";
+        if (event.commands() != null && event.commands().commands() != null
+                && !event.commands().commands().isEmpty()) {
+            proposal = event.commands();
+            if (answer.isEmpty() && proposal.summary() != null) answer = proposal.summary();
+        }
         if (event.status() != null) progress = event.status();
         if (event.progress() != null) progress = event.progress().label();
         if (event.delta() != null) { answer += event.delta(); progress = "正在回答…"; }
         revision++;
+    }
+
+    boolean executeProposal(MinecraftClient client) {
+        if (proposal == null) return false;
+        if (!runner.enqueue(client, proposal.commands())) {
+            error = "无法执行指令：当前世界未开启作弊或指令未通过安全校验";
+            revision++;
+            return false;
+        }
+        proposal = null;
+        error = "";
+        revision++;
+        return true;
+    }
+
+    void dismissProposal() {
+        proposal = null;
+        revision++;
+    }
+
+    void tickCommands(MinecraftClient client) {
+        runner.tick(client);
     }
 
     private void finish() {
