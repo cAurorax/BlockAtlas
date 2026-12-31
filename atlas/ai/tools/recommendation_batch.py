@@ -15,7 +15,7 @@ from atlas.ai.recommendations.queries import (
 
 from .protocol import validated_calls
 
-WRITES = {"edit_pack", "suggest_post", "suggest_jvm"}
+WRITES = {"edit_pack", "suggest_post", "suggest_jvm", "suggest_game_commands"}
 KIND = {"recommend": "mod", "preview_mod_batch": "mod", "recommend_shaders": "shader"}
 
 

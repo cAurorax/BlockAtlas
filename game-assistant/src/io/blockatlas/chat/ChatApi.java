@@ -23,7 +23,9 @@ final class ChatApi {
     }
     record Question(String thread_id, String request_id, String value, boolean wiki, String screenshot,
                     GameState game_state) {}
-    record Event(String delta, String status, Progress progress, boolean reset, String error, boolean done, boolean stopped) {}
+    record CommandProposal(String summary, List<String> commands) {}
+    record Event(String delta, String status, Progress progress, boolean reset, String error, boolean done,
+                 boolean stopped, CommandProposal commands) {}
     record Progress(String label) {}
 
     static final class Failure extends IOException {

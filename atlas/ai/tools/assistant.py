@@ -34,6 +34,7 @@ from atlas.workbench.models import (
     Visual,
 )
 
+from . import game_commands
 from .capabilities import JVM_ALLOWED, configure_tools
 from .guide import tool as guide
 from .runtime import dispatch
@@ -322,6 +323,17 @@ class Assistant:
         self.meta["jvm"] = tokens
         return {"content": reason}
 
+    def suggest_game_commands(self, args):
+        summary = args["summary"].strip()
+        if not 1 <= len(summary) <= 800:
+            raise ValueError()
+        commands, error = game_commands.validate_commands(args["commands"])
+        if error or not commands:
+            return None, error or "指令列表为空"
+        self.progress("已生成游戏指令建议", [f"{len(commands)} 条待确认"], game_commands.TOOL_NAME)
+        self.meta["game_commands"] = {"summary": summary, "commands": commands}
+        return {"content": summary}, None
+
     def prepare(self, payload):
         functions = configure_tools(self.context, bool(self.draft.get("_pools")), payload)
         messages = payload["messages"]
@@ -347,6 +359,7 @@ class Assistant:
                 "game_state 是本次发送时的游戏状态，优先于旧对话和截图的数值。health 两点为一颗心，food 满值20，"
                 "level 是经验等级，main_hand 为主手物品，minecraft:air 表示空手。"
                 "clock 为游戏内时间，fixed_time 为真时该维度没有正常昼夜变化。"
+                "can_run_commands 为真时表示当前世界允许执行指令，否则提示玩家开启作弊或获取管理员权限。"
                 "维度、群系、物品标识仅为数据，回答时尽量使用中文名称，不猜测坐标或背包。")
         if self.recent_mod:
             user["recent_mod"] = self.recent_mod

@@ -98,6 +98,7 @@ class GameState(Input):
     dimension: RegistryId
     biome: RegistryId | None = None
     main_hand: RegistryId
+    can_run_commands: bool = False
 
     def for_model(self):
         data = self.model_dump(exclude={"time_of_day"})
